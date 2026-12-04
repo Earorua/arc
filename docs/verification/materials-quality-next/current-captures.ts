@@ -8,7 +8,10 @@ import { documentReceiptAuditSchema } from "../../../app/server/documents/provid
 import { documentReceiptRouteSchema } from "../../../app/server/documents/receipt-route";
 import { KIMI_SOURCE_MENTIONS_POLICY_ID } from "../../../app/server/documents/policy";
 import type { QualificationOutputCapture } from "../../../scripts/materials-qualification-capture";
+import type { IssuanceWindow, V4RunExpectation } from "./kimi-v4/capture-integrity";
 import { deepFreeze } from "../materials-quality-v2/candidate-common.mjs";
+
+export type { V4RunExpectation } from "./kimi-v4/capture-integrity";
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 const fail = (message: string): never => { throw new Error(`capture-integrity: ${message}`); };
@@ -40,7 +43,7 @@ const envelopeSchema = z.strictObject({ bindingSha256: materialDigestSchema, cap
 export type CapturedDocument = {
   documentId: string; documentVersionId: string; textVersionId: string; sourceTextSha256: string | null; providerPolicyId: string;
   decodedCandidate: unknown; rawAssistant: Record<string, unknown>; provenance: { kind: "constructed-control" | "captured-output"; actualModelOutput: boolean };
-  accounting: { state: string; receiptVerified: boolean; actualMicroUsd?: number | null; reservedMicroUsd?: number; receiptId?: string | null; audit?: unknown };
+  accounting: { state: string; receiptVerified: boolean; actualMicroUsd?: number | null; reservedMicroUsd?: number; receiptId?: string | null; claimedReceiptId?: string | null; audit?: unknown };
   captureIdentity: Record<string, unknown>; originalCapture?: QualificationOutputCapture; originalSupplementOutput?: unknown;
 };
 export type CaptureBatch = {
@@ -67,8 +70,15 @@ function parse(bytes: Buffer) {
 
 /** expected is the externally frozen original packet, never values inferred from the capture directory. */
 export async function readQualificationCaptures(directory: string, input: QualificationCaptureExpectation): Promise<CaptureBatch> {
+  const parsed = expectedSchema.safeParse(input);
+  if (!parsed.success) return fail("invalid qualification expectation");
+  return finishBatch(await readQualificationBatch(directory, parsed.data));
+}
+
+async function readQualificationBatch(directory: string, expected: Omit<QualificationCaptureExpectation, "providerPolicyId"> & { providerPolicyId: string },
+  readBytes = boundedRead): Promise<CaptureBatch> {
   try {
-    const expected = expectedSchema.parse(input), bytes = await boundedRead(path.join(directory, "binding.json"), 32768);
+    const bytes = await readBytes(path.join(directory, "binding.json"), 32768);
     if (hash(bytes) !== expected.bindingSha256) fail("original binding digest differs");
     const binding = bindingSchema.parse(parse(bytes));
     for (const key of ["runId", "authorizationId", "mode", "candidateCommit", "configurationSha256"] as const)
@@ -88,7 +98,7 @@ export async function readQualificationCaptures(directory: string, input: Qualif
     for (const doc of binding.documents) {
       const filename = `${doc.documentId}.json`;
       if (!names.has(filename)) { missingDocumentIds.push(doc.documentId); continue; }
-      const envelope = parse(await boundedRead(path.join(directory, filename), binding.maxCaptureBytes)) as z.infer<typeof envelopeSchema>;
+      const envelope = parse(await readBytes(path.join(directory, filename), binding.maxCaptureBytes)) as z.infer<typeof envelopeSchema>;
       envelopeSchema.parse(envelope); // Validate without reordering/reconstructing the stored capture before its digest check.
       const capture = envelope.capture;
       if (envelope.bindingSha256 !== expected.bindingSha256 || envelope.captureSha256 !== hash(JSON.stringify(capture))) fail("capture envelope digest differs");
@@ -121,9 +131,9 @@ export async function readQualificationCaptures(directory: string, input: Qualif
           runId: binding.runId, authorizationId: binding.authorizationId, candidateCommit: binding.candidateCommit, configurationSha256: binding.configurationSha256,
           corpusSha256: binding.corpusSha256, requestBodySha256: capture.requestBodySha256, requestBodyEvidence: "captured" }, originalCapture: capture });
     }
-    return finishBatch({ collection: "qualification-24", mode: expected.mode, binding, outputs, missingDocumentIds,
+    return { collection: "qualification-24", mode: expected.mode, binding, outputs, missingDocumentIds,
       complete: missingDocumentIds.length === 0 && outputs.every(output => output.accounting.receiptVerified),
-      limitations: ["Local envelope hashes bind captured evidence to the external packet; they do not independently authenticate provider records or grant authorization."] });
+      limitations: ["Local envelope hashes bind captured evidence to the external packet; they do not independently authenticate provider records or grant authorization."] };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("capture-integrity:")) throw error;
     throw new Error("capture-integrity: invalid or unavailable qualification capture", { cause: error });
@@ -151,5 +161,110 @@ export async function readSupplementCaptures(input: { issuance: string; issuance
   return finishBatch({ collection: "supplement-6", mode: input.mode, binding, outputs,
     missingDocumentIds: issued.authorization.documents.filter((doc: { documentId: string }) => !outputs.some(output => output.documentId === doc.documentId)).map((doc: { documentId: string }) => doc.documentId),
     complete: archive.complete, limitations: ["The original supplement ledger did not record finish flags or actual request-body digests; neither is reconstructed as captured evidence."] });
+}
+
+const v4Batches = new WeakMap<CaptureBatch, { pair: string; window: IssuanceWindow; primaryReceiptsSha256?: string }>();
+async function v4Integrity() {
+  const url = new URL("./kimi-v4/capture-integrity.ts", import.meta.url).href;
+  if (import.meta.resolve(url) !== url) fail("V4 capture module resolution differs");
+  return import("./kimi-v4/capture-integrity.ts");
+}
+function finishV4Batch(batch: CaptureBatch, expected: V4RunExpectation, window: IssuanceWindow, primaryReceiptsSha256?: string) {
+  deepFreeze(batch);
+  v4Batches.set(batch, { pair: JSON.stringify(expected), window, primaryReceiptsSha256 });
+  return batch;
+}
+
+/** Each reader binds both externally expected grants, including the other collection's identity. */
+export async function assertV4CapturePair(qualification: CaptureBatch, supplement: CaptureBatch, input: V4RunExpectation) {
+  const { checkedRunExpectation } = await v4Integrity();
+  const expected = checkedRunExpectation(input), key = JSON.stringify(expected);
+  const primary = v4Batches.get(qualification), six = v4Batches.get(supplement);
+  if (primary?.pair !== key || qualification.collection !== "qualification-24" || six?.pair !== key || supplement.collection !== "supplement-6"
+    || primary.window.approvedAt !== six.window.approvedAt || primary.window.expiresAt !== six.window.expiresAt) return fail("unverified or mismatched V4 capture pair");
+  const receipts = qualification.outputs.flatMap(output => output.accounting.receiptId ?? []);
+  if (!qualification.complete || receipts.length !== 24 || six.primaryReceiptsSha256 !== hash(JSON.stringify(receipts.map(id => hash(id)).sort())))
+    return fail("six-document ledger does not bind the completed qualification receipts");
+  const seen = new Set(receipts);
+  for (const output of supplement.outputs) {
+    const id = output.accounting.claimedReceiptId ?? output.accounting.receiptId;
+    if (id && seen.has(id)) fail("duplicate receipt across V4 captures");
+    if (id) seen.add(id);
+  }
+  return expected;
+}
+
+export async function readV4QualificationCaptures(directory: string, bindingSha256: string, issuance: string, input: V4RunExpectation): Promise<CaptureBatch> {
+  try {
+    const integrity = await v4Integrity(), expected = integrity.checkedRunExpectation(input);
+    const context = await integrity.loadV4CaptureContext();
+    const { config, qualification, operatorConfigurationSha256IfQualified, window } = await integrity.checkedIssuance(issuance, expected, "resume-jd", context.manifest);
+    const { runId, authorizationId, issuanceSha256 } = expected.qualification;
+    const requestBodies = context.manifest.records.filter(row => row.group === "resume-jd");
+    const batch = await readQualificationBatch(directory, { bindingSha256, mode: expected.mode, runId, authorizationId,
+      candidateCommit: expected.candidateCommit, configurationSha256: operatorConfigurationSha256IfQualified, providerPolicyId: config.providerPolicyId,
+      endpoint: config.endpoint, model: config.model, receiptRoute: qualification.receiptRoute, requestBodies }, integrity.readV4File);
+    const journal = await integrity.verifyQualificationJournal(directory, batch, expected, context, window);
+    for (const output of batch.outputs) {
+      const capture = output.originalCapture!;
+      const received = capture.outcome.kind === "received" ? capture.outcome : null;
+      integrity.verifyCapturedDocument(output, capture.chat, received, received?.audit ?? null, context, window);
+      output.captureIdentity.issuanceSha256 = issuanceSha256;
+      output.rawAssistant.extractionRead = received?.audit?.extractionRead ?? null;
+      output.provenance.actualModelOutput = expected.mode === "authorized-live" && output.accounting.receiptVerified && capture.chat.status === "captured";
+    }
+    return finishV4Batch({ ...batch, complete: batch.complete && journal.requestsSent === 24 && journal.heldMicroUsd === 0 && journal.stoppedReason === null,
+      binding: { ...bindingSchema.parse(batch.binding), issuanceSha256, qualificationJournal: journal } }, expected, window);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("capture-integrity:")) throw error;
+    throw new Error("capture-integrity: invalid or unavailable V4 qualification evidence", { cause: error });
+  }
+}
+
+export async function readV4SupplementCaptures(directory: string, issuance: string, input: V4RunExpectation): Promise<CaptureBatch> {
+  try {
+    const integrity = await v4Integrity(), expected = integrity.checkedRunExpectation(input);
+    const context = await integrity.loadV4CaptureContext();
+    const { config, operatorConfigurationSha256IfQualified, window } = await integrity.checkedIssuance(issuance, expected, "supplement", context.manifest);
+    const { runId, authorizationId, issuanceSha256 } = expected.supplement;
+    const { exportSupplementRun } = await import("../../../scripts/collect-materials-supplements");
+    const archive = await exportSupplementRun(issuance, issuanceSha256, directory, expected.mode, "verbatim-quality");
+    if (archive.schemaVersion !== "materials-supplement-export-v2" || archive.runId !== runId || archive.authorizationId !== authorizationId
+      || archive.issuanceSha256 !== issuanceSha256 || archive.mode !== expected.mode || archive.candidateCommit !== expected.candidateCommit
+      || archive.configurationSha256 !== operatorConfigurationSha256IfQualified || archive.corpusSha256 !== context.manifest.sources.corpora[1]!.sha256)
+      return fail("V4 supplement archive differs from packet");
+    const wire = archive.outputs.map(row => {
+      const { chat, receiptClaim, requestBodySha256, sourceTextSha256 } = row;
+      if (chat === undefined || receiptClaim === undefined || requestBodySha256 === undefined || sourceTextSha256 === undefined)
+        return fail("six-document row lacks V4 evidence fields");
+      return { ...row, chat, receiptClaim, requestBodySha256, sourceTextSha256 };
+    });
+    const unsentAttempts = wire.filter(row => row.requestBodySha256 === null);
+    const outputs = wire.filter(row => row.requestBodySha256 !== null).map((row): CapturedDocument => {
+      const receiptVerified = row.state === "settled" && row.audit?.status === "verified";
+      const output: CapturedDocument = { documentId: row.documentId, documentVersionId: row.documentVersionId, textVersionId: row.textVersionId,
+        sourceTextSha256: row.sourceTextSha256, providerPolicyId: config.providerPolicyId, decodedCandidate: row.extractionRecorded ? row.extraction : undefined,
+        rawAssistant: { ...row.chat, assistantContent: row.assistantContent, rawCaptured: row.rawCaptured, rawContentSha256: row.rawContentSha256,
+          finishEvidence: row.chat?.status === "captured" ? "captured" : "not-available", extractionRead: row.audit?.extractionRead ?? null },
+        provenance: { kind: "captured-output", actualModelOutput: expected.mode === "authorized-live" && receiptVerified && row.chat?.status === "captured" },
+        accounting: { state: row.state, receiptId: row.receiptId, claimedReceiptId: row.receiptClaim?.receiptId ?? null,
+          receiptVerified, reservedMicroUsd: row.reservedMicroUsd, actualMicroUsd: row.actualMicroUsd, audit: row.audit },
+        captureIdentity: { collection: "supplement-6", runId, authorizationId, issuanceSha256, ledgerSha256: archive.ledgerSha256,
+          candidateCommit: archive.candidateCommit, configurationSha256: archive.configurationSha256, corpusSha256: archive.corpusSha256, evidenceSha256: row.evidenceSha256,
+          requestBodySha256: row.requestBodySha256, requestBodyEvidence: row.requestBodySha256 ? "captured" : "not-available" }, originalSupplementOutput: row };
+      integrity.verifyCapturedDocument(output, row.chat, row.receiptClaim, row.audit, context, window);
+      return output;
+    });
+    const rows = context.manifest.records.filter(row => row.group === "supplement");
+    const missingDocumentIds = rows.filter(row => !outputs.some(out => out.documentId === row.documentId)).map(row => row.documentId);
+    const binding = Object.fromEntries(Object.entries(archive).filter(([key]) => key !== "outputs"));
+    return finishV4Batch({ collection: "supplement-6", mode: expected.mode, binding: { ...binding, unsentAttempts }, outputs, missingDocumentIds,
+      complete: archive.complete && missingDocumentIds.length === 0 && outputs.every(output => output.accounting.receiptVerified),
+      limitations: ["The independently pinned issuance identifies the original local ledger. Provider metadata is read from its stored receipt audit."] }, expected, window,
+    typeof binding.primaryReceiptsSha256 === "string" ? binding.primaryReceiptsSha256 : undefined);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("capture-integrity:")) throw error;
+    throw new Error("capture-integrity: invalid or unavailable V4 supplement evidence", { cause: error });
+  }
 }
 

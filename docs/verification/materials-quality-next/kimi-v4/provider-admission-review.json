@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "materials-v4-synthetic-provider-admission-review-v1",
+  "baseline": "a48b9a8f8bfcd0a123d14d6423602b2927d23a6b",
+  "commit": "aea45e84ab0d19cb569a05ca76991080ca34d00f",
+  "change": {
+    "path": "worker/document-executor/provider-http.ts",
+    "beforeSha256": "34d56cd94111cba52412bbb9946e41a31a74ae8ac5137af323a4dda554f8345d",
+    "afterSha256": "6b0f95f61c283aaa74f0b8f5f7dcd04ac26e9847f18e2a30a1382dd6729294fd"
+  },
+  "previousProduct": {
+    "files": 443,
+    "sha256": "43b67b381da356cf829476b07dec5a153200a086ab58e65a0a9f5c20ba6f6eb1"
+  },
+  "product": {
+    "files": 443,
+    "sha256": "58687c47e26d39154b9eceaffbb84b6714cdca4eb688e211239a00139678d6aa"
+  },
+  "scope": "Only explicit verbatim-quality collection can use the two frozen V4 configurations. Ordinary product admission and historical policy boundaries remain closed to V4.",
+  "verification": {
+    "independentReview": "Checked the frozen routing, budgets and receipt identity, production and legacy entry points, and required send and capture hooks.",
+    "dedicatedTestsPassed": 9,
+    "relatedTestsPassed": 264,
+    "nativeSourceOverlap": 0,
+    "courseDependencyOverlap": 0,
+    "nativeSourceClosureSha256": "2e71f7c3a525734e0cadc52c7a9e6acf7beda49f88fdd754d755fe70d4f41d81",
+    "reviewedCourseSnapshotSha256": "bf5a670ac1be78c4e8000a895384b2eb5366b1534b19c5571b051115f37c132b",
+    "reusedEnglishUiCases": 6,
+    "reusedNativeCases": 14
+  },
+  "realModelCalls": 0,
+  "releaseApproved": false
+}

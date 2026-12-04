@@ -8,11 +8,12 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 import corpus from "../fixtures/documents/supplement-quality-corpus.json";
+import verbatimManifest from "../../docs/verification/materials-quality-next/kimi-v4/request-bindings.json";
 import { supplementCorpusSha256 } from "../../scripts/score-materials-supplements";
 import * as collector from "../../scripts/collect-materials-supplements";
 import * as ledger from "../../scripts/materials-supplement-ledger";
 import { fixtureGenerationResponse } from "../helpers/document-generation-response";
-import type { DocumentFetch } from "../../worker/document-executor/provider-http";
+import { HttpDocumentAnalysisProvider, type DocumentFetch } from "../../worker/document-executor/provider-http";
 import { documentAcceptanceConfigurationDigest } from "../../worker/document-executor/acceptance-policy";
 import { KIMI_SOURCE_SPAN_POLICY_ID } from "../../worker/document-executor/source-span-extraction";
 import { build } from "esbuild";
@@ -544,6 +545,8 @@ it("exports actual captured output read-only and rejects altered source, documen
   const before = readFileSync(join(directory, "ledger.sqlite"));
   const result = await collector.exportSupplementRun(raw, sha(raw), directory, "offline-test");
   expect(readFileSync(join(directory, "ledger.sqlite"))).toEqual(before);
+  expect(result.outputs[0]).not.toHaveProperty("chat");
+  expect(result.outputs[0]).not.toHaveProperty("requestBodySha256");
   expect(result).toMatchObject({ schemaVersion: "materials-supplement-export-v1", candidateCommit: candidate,
     issuanceSha256: sha(raw), mode: "offline-test", complete: true, outputs: [
       expect.objectContaining({ documentId: "supplement-01", assistantContent: "{invalid", extraction: null,
@@ -733,4 +736,172 @@ it("refuses a second simultaneous start and a failed durable reservation never r
   await expect(collect(next, directory, concurrent)).rejects.toThrow();
   expect(concurrent).not.toHaveBeenCalled();
   await expect(collect(next, directory, concurrent)).rejects.toThrow("supplement-run-unavailable");
+});
+
+const verbatimPurpose = "verbatim-quality";
+const primaryReceiptIds = Array.from({ length: 24 }, (_, i) => "gen-completed-primary-" + i);
+const verbatimSettings = verbatimManifest.configurations.supplement;
+const verbatimRecords = verbatimManifest.records.filter(row => row.group === "supplement");
+async function verbatimIssuance(directory: string) {
+  const base = await issued(directory);
+  return { config: verbatimSettings.config, qualification: { ...verbatimSettings.qualification, qualified: true },
+    authorization: { ...base.authorization, configurationSha256: verbatimSettings.operatorConfigurationSha256IfQualified, maxMetadataReadsPerDocument: 3 } };
+}
+const verbatimBody = ' \n{"format":"source-spans-v3","items":[],"reviewPoints":[]} ';
+function verbatimResponse(index: number, id = "gen-verbatim-" + index, nativeFinishReason: unknown = null) {
+  return Response.json({ id, model: verbatimSettings.config.model, provider: "Modal", usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.000007 },
+    choices: [{ finish_reason: index === 1 ? "length" : "stop", native_finish_reason: nativeFinishReason, message: { content: verbatimBody } }],
+    finish_reason: index === 2 ? "max_tokens" : null, native_finish_reason: index === 3 ? "end_turn" : null });
+}
+const verbatimGeneration = (id: string) => fixtureGenerationResponse(id, verbatimSettings.config.model, verbatimSettings.qualification.receiptRoute);
+const verbatimCollect = (raw: string, directory: string, fetch: DocumentFetch, beforeSend = vi.fn(async () => {})) =>
+  collector.collectSupplementRun(raw, environment(raw), { ...options(directory, fetch), purpose: verbatimPurpose, beforeSend, primaryReceiptIds });
+const verbatimArchive = (raw: string, directory: string) => collector.exportSupplementRun(raw, sha(raw), directory, "offline-test", verbatimPurpose);
+
+it("requires the V4 purpose, frozen six-document configuration and caller guard before accessing a credential or sending", async () => {
+  const directory = temporaryDirectory(), grant = await verbatimIssuance(directory), raw = JSON.stringify(grant);
+  const settings = { config: grant.config, qualification: grant.qualification }, fetch = transport();
+  const keyRead = vi.fn(() => credential), env = Object.defineProperty(environment(raw), "ARC_SUPPLEMENT_PROVIDER_API_KEY", { get: keyRead });
+  const guarded = { ...options(directory, fetch), beforeSend: vi.fn(async () => {}) };
+  await expect(collector.inspectSupplementSettings(settings, verbatimPurpose)).resolves.toMatchObject({
+    configurationSha256: verbatimSettings.operatorConfigurationSha256IfQualified, documents: grant.authorization.documents, reservationMicroUsd: 72_960 });
+  await expect(collector.inspectSupplementSettings(settings)).rejects.toThrow();
+  await expect(collector.inspectSupplementSettings({ config, qualification }, verbatimPurpose)).rejects.toThrow();
+  await expect(collector.inspectSupplementSettings({ ...settings, config: { ...settings.config, httpTimeoutMs: 5010 } }, verbatimPurpose)).rejects.toThrow();
+  expect(() => collector.supplementCaptureBinding(raw, sha(raw), "offline-test")).toThrow();
+  for (const opts of [guarded, { ...guarded, purpose: "current-quality" }, { ...options(directory, fetch), purpose: verbatimPurpose, primaryReceiptIds },
+    { ...guarded, purpose: verbatimPurpose }, ...[[], [...primaryReceiptIds.slice(1), primaryReceiptIds[1]!], [...primaryReceiptIds.slice(1), "bad/receipt"]]
+      .map(scope => ({ ...guarded, purpose: verbatimPurpose, primaryReceiptIds: scope } as const))] as const) {
+    await expect(collector.collectSupplementRun(raw, env, opts)).rejects.toThrow("supplement-authorization-invalid");
+  }
+  expect(keyRead).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
+  expect(inspectDb(directory, "SELECT 1 FROM collection_runs")).toEqual([]);
+});
+
+it("archives the six actual V4 POST digests, four finish fields, raw content and paired receipts with verified decodes including null", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const fetch = transport(index => verbatimResponse(index, undefined, index === 4 ? "stop" : null), verbatimGeneration);
+  const guard = vi.fn(async () => {});
+  const result = await verbatimCollect(raw, directory, fetch, guard);
+  expect(result).toMatchObject({ requestsSent: 6, status: "quality-failed", mode: "offline-test", settledMicroUsd: 42, heldMicroUsd: 0 });
+  expect(guard).toHaveBeenCalledTimes(6);
+  expect(guard.mock.calls).toEqual(verbatimRecords.map(row => [{ documentId: row.documentId, url: endpoint, redirect: "manual", bodySha256: row.requestBodySha256 }]));
+  const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(posts.map(([, init]) => sha(String(init?.body)))).toEqual(verbatimRecords.map(row => row.requestBodySha256));
+  expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(Array.from({ length: 6 }, () => ["POST", "GET"]).flat());
+  const before = readFileSync(join(directory, "ledger.sqlite"));
+  const archive = await verbatimArchive(raw, directory);
+  expect(readFileSync(join(directory, "ledger.sqlite"))).toEqual(before);
+  expect(archive).toMatchObject({ schemaVersion: "materials-supplement-export-v2", mode: "offline-test", complete: true, status: "quality-failed" });
+  const reads = ["parsed", "output-limit", "output-limit", "incomplete-finish", "parsed", "parsed"];
+  expect(archive.outputs).toHaveLength(6);
+  for (const [i, row] of verbatimRecords.entries()) {
+    expect(archive.outputs[i]).toMatchObject({ documentId: row.documentId, documentVersionId: row.documentVersionId, textVersionId: row.textVersionId,
+      sourceTextSha256: row.sourceTextSha256, requestBodySha256: row.requestBodySha256, receiptId: "gen-verbatim-" + i, actualMicroUsd: 7,
+      receiptClaim: { receiptId: "gen-verbatim-" + i, inputTokens: 100, outputTokens: 20, actualMicroUsd: 7 },
+      rawCaptured: true, assistantContent: verbatimBody, rawContentSha256: sha(JSON.stringify(verbatimBody)), extractionRecorded: true,
+      extraction: reads[i] === "parsed" ? { schemaVersion: corpus.schemaVersion, items: [],
+        reviewPoints: i === 4 ? corpus.documents[i]!.expectedReviewPoints : expect.any(Array) } : null,
+      chat: { status: "captured", httpStatus: 200, assistantContent: verbatimBody, finishReason: i === 1 ? "length" : "stop",
+        nativeFinishReason: i === 4 ? "stop" : null, topLevelFinishReason: i === 2 ? "max_tokens" : null, topLevelNativeFinishReason: i === 3 ? "end_turn" : null },
+      audit: { status: "verified", extractionRead: reads[i], metadataMicroUsd: 7, pairedReceipt: { chatProvider: "Modal", generationCostUsd: "0.000007" } },
+      evidenceSha256: expect.stringMatching(/^[a-f0-9]{64}$/u) });
+  }
+  await expect(collector.exportSupplementRun(raw, sha(raw), directory, "offline-test")).rejects.toThrow();
+  await expect(verbatimCollect(raw, directory, fetch, guard)).rejects.toThrow("supplement-run-unavailable");
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(6);
+  for (const query of [
+      "UPDATE verbatim_wire_captures SET chat_json=(SELECT chat_json FROM verbatim_wire_captures WHERE document_id='supplement-02') WHERE document_id='supplement-01'",
+      "UPDATE verbatim_wire_captures SET request_body_sha256=(SELECT request_body_sha256 FROM verbatim_wire_captures WHERE document_id='supplement-02') WHERE document_id='supplement-01'",
+      "UPDATE attempts SET audit_json=replace(audit_json,'0.000007','0.0000074') WHERE document_id='supplement-01'",
+      "UPDATE attempts SET chat_json=json_set(chat_json,'$.inputTokens',1) WHERE document_id='supplement-01'",
+      "DELETE FROM verbatim_wire_captures WHERE document_id='supplement-01'",
+  ]) {
+    const db = new DatabaseSync(join(directory, "ledger.sqlite"));
+    try { db.exec(query); } finally { db.close(); }
+    await expect(verbatimArchive(raw, directory)).rejects.toThrow("supplement-capture-mismatch");
+    writeFileSync(join(directory, "ledger.sqlite"), before);
+  }
+});
+
+it("refuses a changed serialized V4 request even when the caller permits the handoff", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const analyze = HttpDocumentAnalysisProvider.prototype.analyze;
+  const changed = vi.spyOn(HttpDocumentAnalysisProvider.prototype, "analyze").mockImplementationOnce(function(this: HttpDocumentAnalysisProvider, input, ...rest) {
+    const other = corpus.documents[1]!;
+    return analyze.call(this, { ...input, text: other.text, segments: other.segments }, ...rest);
+  });
+  const fetch = transport(index => verbatimResponse(index), verbatimGeneration);
+  try {
+    expect(await verbatimCollect(raw, directory, fetch)).toMatchObject({ status: "stopped", requestsSent: 0, heldMicroUsd: 0, settledMicroUsd: 0 });
+  } finally { changed.mockRestore(); }
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await verbatimArchive(raw, directory)).toMatchObject({ complete: false, outputs: [{ state: "released", requestBodySha256: null, chat: null }] });
+});
+
+it.each([{ private: credential }, "provider echo " + "\\u0073" + credential.slice(1)])("keeps an echoed credential in V4 finish metadata out of the billed partial archive", async finish => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const fetch = transport(index => verbatimResponse(index, undefined, finish), verbatimGeneration);
+  expect(await verbatimCollect(raw, directory, fetch)).toMatchObject({ status: "stopped", requestsSent: 1, reason: "capture-failed", settledMicroUsd: 7 });
+  expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST"]);
+  const archive = await verbatimArchive(raw, directory);
+  expect(archive).toMatchObject({ complete: false, outputs: [{ rawCaptured: false, chat: null, requestBodySha256: verbatimRecords[0]!.requestBodySha256,
+    extractionRecorded: false, state: "settled", actualMicroUsd: 7 }] });
+  expect(readFileSync(join(directory, "ledger.sqlite")).includes(Buffer.from(credential))).toBe(false);
+});
+
+it("reopens an interrupted V4 final transition with its original observations and no completed receipt batch", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const db = new DatabaseSync(join(directory, "ledger.sqlite"));
+  try { db.exec("CREATE TRIGGER unavailable BEFORE UPDATE OF state ON attempts BEGIN SELECT RAISE(ABORT,'final transition unavailable'); END"); }
+  finally { db.close(); }
+  const fetch = transport(index => verbatimResponse(index), verbatimGeneration);
+  await expect(verbatimCollect(raw, directory, fetch)).rejects.toThrow("final transition unavailable");
+  expect(await verbatimArchive(raw, directory)).toMatchObject({ complete: false, status: "collecting", outputs: [{
+    state: "reserved", actualMicroUsd: 7, receiptId: "gen-verbatim-0", chat: { finishReason: "stop" }, audit: { status: "verified" },
+    extractionRecorded: true, extraction: { schemaVersion: corpus.schemaVersion }, evidenceSha256: null,
+  }] });
+  await expect(verbatimCollect(raw, directory, fetch)).rejects.toThrow("supplement-run-unavailable");
+  expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "GET"]);
+});
+
+it("can reopen the V4 status-zero response as a held HTTP rejection without an invented assistant or finish", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const fetch = transport(() => Response.error(), verbatimGeneration);
+  expect(await verbatimCollect(raw, directory, fetch)).toMatchObject({ status: "held", requestsSent: 1, heldMicroUsd: 72_960 });
+  expect(await verbatimArchive(raw, directory)).toMatchObject({ complete: false, outputs: [{
+    state: "held", rawCaptured: false, chat: { status: "http-rejected", httpStatus: 0, assistantContent: null, finishReason: null }, extractionRecorded: false,
+  }] });
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("stops V4 on a duplicate receipt and reports both the original and rejected claim from the closed ledger", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const fetch = transport(index => verbatimResponse(index, "gen-duplicate-pair"), verbatimGeneration);
+  expect(await verbatimCollect(raw, directory, fetch)).toMatchObject({ status: "held", reason: "duplicate-receipt",
+    requestsSent: 2, settledMicroUsd: 7, heldMicroUsd: 72_960 });
+  const archive = await verbatimArchive(raw, directory);
+  expect(archive).toMatchObject({ complete: false, outputs: [
+    { state: "settled", extractionRecorded: true, receiptId: "gen-duplicate-pair" },
+    { state: "held", extractionRecorded: false, receiptId: null, receiptClaim: { receiptId: "gen-duplicate-pair" },
+      requestBodySha256: verbatimRecords[1]!.requestBodySha256, chat: { finishReason: "length" }, audit: { status: "duplicate-receipt" } },
+  ] });
+  await expect(verbatimCollect(raw, directory, fetch)).rejects.toThrow("supplement-run-unavailable");
+  expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "GET", "POST"]);
+});
+
+it("holds a V4 supplement that repeats any of the 24 completed primary receipt IDs before its first generation lookup", async () => {
+  const directory = temporaryDirectory(), raw = JSON.stringify(await verbatimIssuance(directory));
+  const duplicate = primaryReceiptIds.at(-1)!;
+  const fetch = transport(index => verbatimResponse(index, duplicate), verbatimGeneration);
+  expect(await verbatimCollect(raw, directory, fetch)).toMatchObject({ status: "held", reason: "duplicate-receipt",
+    requestsSent: 1, settledMicroUsd: 0, heldMicroUsd: 72_960 });
+  expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST"]);
+  const primaryReceiptsSha256 = sha(JSON.stringify(primaryReceiptIds.map(sha).sort()));
+  expect(await verbatimArchive(raw, directory)).toMatchObject({ primaryReceiptsSha256, complete: false, outputs: [
+    { state: "held", extractionRecorded: false, receiptId: null, receiptClaim: { receiptId: duplicate },
+      requestBodySha256: verbatimRecords[0]!.requestBodySha256, audit: { status: "duplicate-receipt", metadataAttempts: 0 } },
+  ] });
+  await expect(verbatimCollect(raw, directory, fetch)).rejects.toThrow("supplement-run-unavailable");
+  expect(fetch).toHaveBeenCalledOnce();
 });

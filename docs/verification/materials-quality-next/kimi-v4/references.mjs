@@ -16,9 +16,11 @@ const reviewedModules = [
 const reviewedCommit = "eb5f7f149be306f2e18e02e770146bb49ca4d953";
 const receiptFile = { path: native + "/v4-offline-20261204.json",
   sha256: "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc" };
+const admissionFile = { path: "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", sha256: "6b98ce69df708613785e0598b7c7ba796128f69b29b21782d23a8f02d6cb9a30" };
 const verified = new WeakMap();
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-const git = args => execFileSync("git", args, { cwd: defaultRoot, windowsHide: true, maxBuffer: 16 * 1024 * 1024 });
+const git = args => execFileSync("git", ["--no-lazy-fetch", "--no-replace-objects", ...args], { cwd: defaultRoot, windowsHide: true,
+  maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_ALLOW_PROTOCOL: "", GIT_TERMINAL_PROMPT: "0" } });
 const productPath = name => /^(app|worker)\//u.test(name);
 const migrationPath = name => /^\d{4}_.+\.sql$/u.test(name) && Number(name.slice(0, 4)) <= 15;
 
@@ -40,6 +42,23 @@ function reviewedApplication(receipt) {
   const product = files.filter(file => productPath(file.path)).map(file => [file.path, file.sha256]);
   assert.deepEqual({ files: product.length, sha256: hash(JSON.stringify(product)) }, receipt.replay.source);
   return files;
+}
+
+function verifyAdmissionChange(receipt, manifest, review) {
+  const path = "worker/document-executor/provider-http.ts";
+  assert.equal(review.baseline, receipt.applicationCommit);
+  assert.equal(review.change.path, path);
+  assert.deepEqual(review.previousProduct, receipt.replay.source);
+  assert.equal(git(["diff", "--no-renames", "--name-only", review.baseline, review.commit, "--", "app", "worker"]).toString().trim(), path);
+  assert.ok(!manifest.sourceClosure.some(file => file.path === path), "Admission change overlaps native planning sources");
+  committed(review.commit, { path, sha256: review.change.afterSha256 });
+  const files = reviewedApplication(receipt);
+  const previous = files.find(file => file.path === path);
+  assert.equal(previous.sha256, review.change.beforeSha256);
+  const current = files.map(file => file === previous ? { path, sha256: review.change.afterSha256 } : file);
+  const product = current.filter(file => productPath(file.path)).map(file => [file.path, file.sha256]);
+  assert.deepEqual(review.product, { files: product.length, sha256: hash(JSON.stringify(product)) });
+  return current;
 }
 
 async function checkInventory(root, files) {
@@ -126,9 +145,10 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   committed(reviewedCommit, agreement.generator);
   committed(reviewedCommit, agreement.regressionTests);
   add(agreement.verifier);
-  reviewedApplication(receipt).forEach(add);
 
   const manifest = nativeObservations(receipt, await read(receipt.archive), await json(agreement.recheckedResult));
+  const admission = await json(admissionFile);
+  verifyAdmissionChange(receipt, manifest, admission).forEach(add);
   manifest.sourceClosure.filter(file => !file.path.startsWith("work/")).forEach(add);
   manifest.migrations.forEach(add);
   add(manifest.evidenceReuse.currentFile);
@@ -184,7 +204,7 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
       integratedReview: receipt.course.review.sha256, currentCapture: receipt.course.snapshot.sha256, v4OfflineReceipt: receiptFile.sha256,
       englishUiTest: receipt.ui.testSha256, englishUiResult: receipt.ui.resultSha256, nativeArchive: receipt.archive.sha256,
       nativeManifest: receipt.native.manifestSha256, nativeCheck: receipt.native.checkSha256, nativeSourceCheck: agreement.recheckedResult.sha256,
-      candidateProduct: receipt.replay.source }, integrityFiles };
+      replayProduct: receipt.replay.source, candidateProduct: admission.product, providerAdmission: admissionFile.sha256 }, integrityFiles };
   deepFreeze(references);
   verified.set(references, root);
   return references;

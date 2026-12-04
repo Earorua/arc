@@ -12,27 +12,33 @@ import { z } from "zod";
 import { materialDigestSchema as digest, materialIdSchema as id, materialTimestampSchema as timestamp } from "../app/contracts/documents";
 import historicalDraft from "../docs/verification/materials-quality-next/request-draft/manifest.json" with { type: "json" };
 import modalDraft from "../docs/verification/materials-quality-next/modal-request-bindings.json" with { type: "json" };
+import verbatimDraft from "../docs/verification/materials-quality-next/kimi-v4/request-bindings.json" with { type: "json" };
 import { assertNoLinks, readRegularFile, safeRelative } from "./lib/restricted-candidate-files.mjs";
 import { readQualificationConfiguration, runDocumentQualification, type MaterialCollectionBeforeSend } from "./materials-qualification-runner";
 import { createQualificationJournal } from "./materials-qualification-journal";
 import { createQualificationOutputWriter } from "./materials-qualification-capture";
 import { inspectDiagnosticPilotSourceManifest } from "./materials-diagnostic-pilot-host";
-import { collectAuthorizedSupplementForOperator, inspectSupplementSettings } from "./collect-materials-supplements";
-import { readPinnedSupplementIssuance } from "./materials-supplement-ledger";
+import { collectAuthorizedSupplementForOperator, collectSupplementRun, inspectSupplementSettings } from "./collect-materials-supplements";
+import { readPinnedSupplementIssuance, supplementFixtureToken } from "./materials-supplement-ledger";
 import { documentAcceptanceConfigurationDigest } from "../worker/document-executor/acceptance-policy";
 import { withDocumentDeadline } from "../worker/document-executor/generation-receipt";
 import type { DocumentFetch } from "../worker/document-executor/provider-http";
-import { loadCurrentQualityRuntime } from "./materials-current-quality-runtime";
+import type { CaptureBatch } from "../docs/verification/materials-quality-next/current-captures";
+import { loadCurrentQualityRuntime, loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "./materials-current-quality-runtime";
 
 export const CURRENT_REQUEST_DRAFT_SHA256 = "06238bde3fbc45aa33efb38da95234cfbb74d34d162bf1941d9ac0c56c964ac7";
 const MODAL_REQUEST_DRAFT_SHA256 = "c16349e254118befba96cb9b729acec998aceaa3d4762ac83a4ebd926a5bf981";
+const VERBATIM_REQUEST_SHA256 = "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981";
+const verbatimVersion = "materials-current-quality-modal-verbatim-v4";
 const historicalDraftPath = "docs/verification/materials-quality-next/request-draft/manifest.json";
 const modalDraftPath = "docs/verification/materials-quality-next/modal-request-bindings.json";
+const verbatimDirectory = "docs/verification/materials-quality-next/kimi-v4/";
 const REQUIRED_RUNTIME_ATTACHMENTS = [
   "docs/verification/materials-quality-next/current-references.mjs",
   "docs/verification/materials-quality-next/current-captures.ts",
   "docs/verification/materials-quality-next/current-adapter.ts",
 ];
+const verbatimAttachments = [...verbatimRuntimeFiles, verbatimDirectory + "provider-admission-review.json"];
 const MAX_WINDOW_MS = 2 * 60 * 60 * 1000, READBACK_MAX_AGE_MS = 15 * 60 * 1000;
 const reasons = {
   "invalid-packet": "Check the externally issued packet, digest and private file permissions.",
@@ -69,10 +75,17 @@ const modalApprovalSchema = historicalApprovalSchema.extend({
   version: z.literal("materials-current-quality-modal-v1"), requestDraftSha256: z.literal(MODAL_REQUEST_DRAFT_SHA256),
   firstReceiptDocumentId: z.literal("resume-01"), implicitCacheAccepted: z.literal(true), screeningAndLegalPreservationAccepted: z.literal(true),
 });
-const approvalSchema = z.discriminatedUnion("version", [historicalApprovalSchema, modalApprovalSchema]);
+const verbatimApprovalSchema = modalApprovalSchema.extend({ version: z.literal(verbatimVersion),
+  requestDraftSha256: z.literal(VERBATIM_REQUEST_SHA256), approvedKeyLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
+const approvalSchema = z.discriminatedUnion("version", [historicalApprovalSchema, modalApprovalSchema, verbatimApprovalSchema]);
 type Approval = z.infer<typeof approvalSchema>;
 function requestDraft(approval: Approval) {
+  if (approval.version === verbatimVersion) return verbatimDraft;
   return approval.version === "materials-current-quality-modal-v1" ? modalDraft : historicalDraft;
+}
+function acceptancePurpose(approval: Approval) {
+  if (approval.version === verbatimVersion) return "verbatim-quality" as const;
+  if (approval.version === "materials-current-quality-modal-v1") return "current-quality" as const;
 }
 const accountSchema = z.strictObject({ creatorUserId: z.string().min(1).nullable(), organizationId: z.string().min(1).nullable(), workspaceId: z.string().min(1) });
 type Account = z.infer<typeof accountSchema>;
@@ -93,15 +106,16 @@ export function readCurrentApproval(raw: string, externalSha256: string, now: Da
   requireMatch(Buffer.byteLength(raw) <= 32_768 && digest.safeParse(externalSha256).success && hash(raw) === externalSha256);
   const approval = approvalSchema.parse(JSON.parse(raw));
   const attachmentPaths = new Set(approval.attachments.map(attachment => attachment.path));
+  const required = approval.version === verbatimVersion ? verbatimAttachments : REQUIRED_RUNTIME_ATTACHMENTS;
   requireMatch(attachmentPaths.size === approval.attachments.length
-    && REQUIRED_RUNTIME_ATTACHMENTS.every(path => attachmentPaths.has(path)), "invalid-packet");
+    && required.every(path => attachmentPaths.has(path)), "invalid-packet");
   inWindow(approval, now);
   requireMatch(approval.qualification.runId !== approval.supplement.runId && approval.qualification.authorizationId !== approval.supplement.authorizationId);
   return approval;
 }
 export function readCurrentCredits(raw: string, approval: Approval, now: Date) {
   requireMatch(Buffer.byteLength(raw) <= 16_384);
-  const schema = approval.version === "materials-current-quality-modal-v1" ? modalReadbackSchema : readbackSchema;
+  const schema = acceptancePurpose(approval) ? modalReadbackSchema : readbackSchema;
   const record = schema.parse(JSON.parse(raw)), at = Date.parse(record.capturedAt);
   requireMatch(at <= now.getTime() && now.getTime() - at <= READBACK_MAX_AGE_MS && record.credentialSha256 === approval.credentialSha256, "account-evidence");
   // This deliberately claims only whole dollars, never that the UI's rounded cents are exact.
@@ -111,7 +125,7 @@ export function readCurrentCredits(raw: string, approval: Approval, now: Date) {
 }
 
 /** Keep source number lexemes; binary floating point cannot round a near-limit balance upward. */
-export function readCurrentKeyAllowance(raw: string, account: Account | null, requiredMicroUsd: number, now: Date, inspectOnly = false) {
+export function readCurrentKeyAllowance(raw: string, account: Account | null, requiredMicroUsd: number, now: Date, inspectOnly = false, approvedKeyLimitMicroUsd?: number) {
   requireMatch(Buffer.byteLength(raw) <= 32_768 && Number.isSafeInteger(requiredMicroUsd) && requiredMicroUsd > 0);
   const literals = new WeakMap<object, string>();
   const parsed = JSON.parse(raw, (_key, value: unknown, context?: { source?: string }) => {
@@ -144,7 +158,9 @@ export function readCurrentKeyAllowance(raw: string, account: Account | null, re
     requireMatch(integer <= BigInt(Number.MAX_SAFE_INTEGER));
     return Number(integer) * (match[1] === "-" ? -1 : 1);
   };
-  const policyMatches = key.limit !== null && key.limit_remaining !== null && micro(key.limit, true) <= 3_000_000 && micro(key.limit) > 0
+  const allowedLimit = key.limit !== null && (approvedKeyLimitMicroUsd === undefined ? micro(key.limit, true) <= 3_000_000
+    : micro(key.limit) === approvedKeyLimitMicroUsd && micro(key.limit, true) === approvedKeyLimitMicroUsd);
+  const policyMatches = key.limit !== null && allowedLimit && key.limit_remaining !== null && micro(key.limit) > 0
     && micro(key.usage) >= 0 && micro(key.byok_usage, true) === 0 && key.limit_reset === null && key.workspace_id !== null
     && !key.is_free_tier && !key.is_management_key && !key.is_provisioning_key && key.allowed_data_regions.includes("global")
     && (!key.expires_at || Date.parse(key.expires_at) > now.getTime());
@@ -174,18 +190,21 @@ export function createCurrentSendGuard(approval: Approval, group: "resume-jd" | 
   now = () => new Date(), checkRoute?: () => Promise<unknown>): MaterialCollectionBeforeSend {
   const draft = requestDraft(approval);
   const rows = draft.records.filter(row => row.group === group), sent = new Set<string>();
-  let latest = Date.parse(approval.approvedAt);
+  let latest = Date.parse(approval.approvedAt), verifying = false;
   return async request => {
     const row = rows[sent.size];
-    requireMatch(row && row.documentId === request.documentId && !sent.has(request.documentId)
+    requireMatch(!verifying && row && row.documentId === request.documentId && !sent.has(request.documentId)
       && request.url === draft.configurations[group].config.endpoint && request.redirect === "manual" && request.bodySha256 === row.requestBodySha256, "source-drift");
-    await verifySource();
-    if (approval.version === "materials-current-quality-modal-v1") {
-      if (!checkRoute) return fail("route-unavailable");
-      await checkRoute();
-    }
-    const current = now(); requireMatch(current.getTime() >= latest); latest = current.getTime(); inWindow(approval, current);
-    sent.add(request.documentId);
+    verifying = true;
+    try {
+      await verifySource();
+      if (acceptancePurpose(approval)) {
+        if (!checkRoute) return fail("route-unavailable");
+        await checkRoute();
+      }
+      const current = now(); requireMatch(current.getTime() >= latest); latest = current.getTime(); inWindow(approval, current);
+      sent.add(request.documentId);
+    } finally { verifying = false; }
   };
 }
 export async function claimCurrentSlot(directory: string, runId: string, packetSha256: string) {
@@ -211,7 +230,7 @@ const fixtureKey = "synthetic-current-operator-key";
 const qualificationEnvironment = (settings: string, key: string) => ({ ARC_DOCUMENT_QUALIFICATION_ENABLED: "true",
   ARC_DOCUMENT_QUALIFICATION_SETTINGS: settings, ARC_DOCUMENT_PROVIDER_API_KEY: key });
 async function runQualification(options: QualificationOptions, key: string, mode: "authorized-live" | "offline-test") {
-  const purpose = options.approval.version === "materials-current-quality-modal-v1" ? "current-quality" : undefined;
+  const purpose = acceptancePurpose(options.approval);
   const env = qualificationEnvironment(options.settings, key), checked = readQualificationConfiguration(env, options.now(), purpose);
   requireMatch(hash(key) === options.approval.credentialSha256);
   const journal = createQualificationJournal(join(options.directory, "qualification"), checked.runId);
@@ -225,8 +244,9 @@ async function runQualification(options: QualificationOptions, key: string, mode
 }
 /** Local response fixtures never receive a live credential or acquire a live label. */
 export function runCurrentQualificationFixture(options: QualificationOptions) {
-  requireMatch(options.approval.credentialSha256 === hash(fixtureKey));
-  return runQualification(options, fixtureKey, "offline-test");
+  const key = options.approval.version === verbatimVersion ? supplementFixtureToken : fixtureKey;
+  requireMatch(options.approval.credentialSha256 === hash(key));
+  return runQualification(options, key, "offline-test");
 }
 
 const checkout = resolve(fileURLToPath(new URL("../", import.meta.url)));
@@ -276,17 +296,18 @@ async function readOperatorEndpoint(transport: DocumentFetch, url: string, maxim
     finally { signal.removeEventListener("abort", cancel); reader.releaseLock(); }
   });
 }
-async function readKey(key: string, account: Account | null, needed: number, inspectOnly = false) {
-  const raw = await readOperatorEndpoint(globalThis.fetch, "https://openrouter.ai/api/v1/key", 32_768, { authorization: `Bearer ${key}` });
-  const readback = { ...readCurrentKeyAllowance(raw, account, needed, new Date(), inspectOnly), responseSha256: hash(raw), checkedAt: new Date().toISOString() };
+async function readKey(key: string, account: Account | null, needed: number, inspectOnly = false, approvedLimit?: number, transport = globalThis.fetch, now = () => new Date()) {
+  const raw = await readOperatorEndpoint(transport, "https://openrouter.ai/api/v1/key", 32_768, { authorization: `Bearer ${key}` });
+  const observed = now();
+  const readback = { ...readCurrentKeyAllowance(raw, account, needed, observed, inspectOnly, approvedLimit), responseSha256: hash(raw), checkedAt: observed.toISOString() };
   const serialized = JSON.stringify(readback);
   requireMatch(!serialized.includes(key) && !serialized.includes(JSON.stringify(key).slice(1, -1)), "key-readback");
   return readback;
 }
 
 /** Only public catalogues are read. The first generation receipt must still establish the actual endpoint UUID. */
-export async function checkCurrentModalCatalogue(transport: DocumentFetch) {
-  const { config, qualification } = modalDraft.configurations["resume-jd"];
+export async function checkCurrentModalCatalogue(transport: DocumentFetch, purpose: "current-quality" | "verbatim-quality" = "current-quality", now = () => new Date()) {
+  const { config, qualification } = (purpose === "verbatim-quality" ? verbatimDraft : modalDraft).configurations["resume-jd"];
   const [standard, zdr] = await Promise.all([
     readOperatorEndpoint(transport, `https://openrouter.ai/api/v1/models/${config.model}/endpoints`, 512 * 1024),
     readOperatorEndpoint(transport, "https://openrouter.ai/api/v1/endpoints/zdr", 4 * 1024 * 1024),
@@ -312,9 +333,10 @@ export async function checkCurrentModalCatalogue(transport: DocumentFetch) {
   requireMatch(strictRow.safety_retention === false, "route-unavailable");
   for (const row of [match(catalogue.data.endpoints), strictRow]) {
     const parsed = endpoint.safeParse(row);
-    requireMatch(parsed.success && ["max_tokens", "response_format"].every(param => parsed.data.supported_parameters.includes(param)), "route-unavailable");
+    const parameters = purpose === "verbatim-quality" ? ["max_tokens", "response_format", "reasoning"] : ["max_tokens", "response_format"];
+    requireMatch(parsed.success && parameters.every(param => parsed.data.supported_parameters.includes(param)), "route-unavailable");
   }
-  return { tag, model: config.model, checkedAt: new Date().toISOString(), standardSha256: hash(standard), strictZdrSha256: hash(zdr) };
+  return { tag, model: config.model, checkedAt: now().toISOString(), standardSha256: hash(standard), strictZdrSha256: hash(zdr) };
 }
 
 function privateDirectories(paths: string[]) {
@@ -339,12 +361,64 @@ foreach($path in [Console]::In.ReadToEnd().Split([char]10)) {
     env: { NODE_ENV: "production", SystemRoot: process.env.SystemRoot, PATH: process.env.PATH } });
 }
 
-export async function inspectCurrentSupplementIssuance(raw: string, issuanceSha256: string) {
-  const supplement = readPinnedSupplementIssuance(raw, issuanceSha256, "authorized-live").issued;
-  const six = await inspectSupplementSettings({ config: supplement.config, qualification: supplement.qualification });
+export async function inspectCurrentSupplementIssuance(raw: string, issuanceSha256: string, purpose?: "verbatim-quality", mode: RunMode = "authorized-live") {
+  const supplement = readPinnedSupplementIssuance(raw, issuanceSha256, mode, purpose).issued;
+  const six = await inspectSupplementSettings({ config: supplement.config, qualification: supplement.qualification }, purpose);
   requireMatch(isDeepStrictEqual(supplement.authorization.documents, six.documents)
     && supplement.authorization.perRequestMicroUsd === six.perRequestMicroUsd, "invalid-packet");
   return { supplement, six };
+}
+
+type RunMode = "authorized-live" | "offline-test";
+type PrimaryCollection = Awaited<ReturnType<typeof runQualification>>;
+
+async function loadGrader(approval: Approval, settings: string) {
+  if (approval.version === verbatimVersion) {
+    const runtime = await loadVerbatimQualityRuntime(), references = await runtime.loadV4ReviewedReferences(checkout);
+    const group = (grant: Approval["qualification"]) => ({ runId: grant.runId, authorizationId: grant.authorizationId, issuanceSha256: grant.issuance.sha256 });
+    const expected = (mode: RunMode) => ({ mode, candidateCommit: approval.candidateCommit, qualification: group(approval.qualification), supplement: group(approval.supplement) });
+    return {
+      primary: (run: PrimaryCollection, mode: RunMode) => runtime.readV4QualificationCaptures(run.captureDirectory, run.bindingSha256, settings, expected(mode)),
+      six: (issuance: string, directory: string, mode: RunMode) => runtime.readV4SupplementCaptures(directory, issuance, expected(mode)),
+      score: (qualification: CaptureBatch, supplement: CaptureBatch, mode: RunMode) => runtime.evaluateV4CapturedQuality({ qualification, supplement }, references, expected(mode)),
+    };
+  }
+  const runtime = await loadCurrentQualityRuntime(), references = await runtime.loadCurrentReviewedReferences(checkout), draft = requestDraft(approval);
+  const config = draft.configurations["resume-jd"];
+  return {
+    primary: (run: PrimaryCollection, mode: RunMode) => runtime.readQualificationCaptures(run.captureDirectory, { bindingSha256: run.bindingSha256,
+      runId: approval.qualification.runId, authorizationId: approval.qualification.authorizationId, mode, candidateCommit: approval.candidateCommit,
+      configurationSha256: run.configurationSha256, providerPolicyId: "materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-v3",
+      endpoint: config.config.endpoint, model: config.config.model, receiptRoute: config.qualification.receiptRoute,
+      requestBodies: draft.records.filter(row => row.group === "resume-jd").map(({ documentId, requestBodySha256 }) => ({ documentId, requestBodySha256 })) }),
+    six: (issuance: string, directory: string, mode: RunMode) => runtime.readSupplementCaptures({ issuance, issuanceSha256: approval.supplement.issuance.sha256, directory, mode }),
+    score: (qualification: CaptureBatch, supplement: CaptureBatch) => runtime.evaluateCurrentQuality({ qualification, supplement }, references),
+  };
+}
+
+async function verifyScopes(approval: Approval, settings: string, supplementRaw: string, mode: RunMode, time: Date) {
+  const draft = requestDraft(approval), purpose = acceptancePurpose(approval);
+  const checked = readQualificationConfiguration(qualificationEnvironment(settings, "configuration-check-only"), time, purpose);
+  const { supplement, six } = await inspectCurrentSupplementIssuance(supplementRaw, approval.supplement.issuance.sha256,
+    purpose === "verbatim-quality" ? purpose : undefined, mode);
+  const publicSettings = JSON.parse(settings) as { config: unknown; qualification: unknown };
+  for (const [actual, group] of [[publicSettings, "resume-jd"], [supplement, "supplement"]] as const) {
+    requireMatch(isDeepStrictEqual(actual.config, draft.configurations[group].config)
+      && isDeepStrictEqual({ ...actual.qualification as Record<string, unknown>, qualified: false }, draft.configurations[group].qualification));
+  }
+  requireMatch(checked.runId === approval.qualification.runId && checked.authorization.id === approval.qualification.authorizationId
+    && checked.authorization.totalBudgetMicroUsd === 2_000_000 && checked.reservationMicroUsd === 72_960
+    && supplement.authorization.runId === approval.supplement.runId && supplement.authorization.id === approval.supplement.authorizationId
+    && supplement.authorization.totalBudgetMicroUsd === 450_000 && supplement.authorization.maxMetadataReadsPerDocument === 3
+    && supplement.authorization.credentialSha256 === approval.credentialSha256 && supplement.authorization.candidateCommit === approval.candidateCommit
+    && supplement.authorization.configurationSha256 === six.configurationSha256
+    && [checked.authorization, supplement.authorization].every(grant => grant.approvedAt === approval.approvedAt && grant.expiresAt === approval.expiresAt));
+  if (approval.version === verbatimVersion) {
+    const primaryConfiguration = await documentAcceptanceConfigurationDigest(checked.config, checked.qualification);
+    requireMatch(primaryConfiguration === verbatimDraft.configurations["resume-jd"].operatorConfigurationSha256IfQualified
+      && six.configurationSha256 === verbatimDraft.configurations.supplement.operatorConfigurationSha256IfQualified);
+  }
+  return { checked, supplementLedgerSha256: supplement.authorization.ledgerSha256 };
 }
 
 async function loadPacket(packetId: string, packetSha256: string) {
@@ -354,7 +428,6 @@ async function loadPacket(packetId: string, packetSha256: string) {
   privateDirectories([directory, join(checkout, "work", "materials-supplement-collection")]);
   const raw = (await pinned(directory, { path: "approved.json", sha256: packetSha256 }, 32_768)).toString("utf8");
   const approval = readCurrentApproval(raw, packetSha256, new Date()); requireMatch(approval.packetId === packetId);
-  const draft = requestDraft(approval);
   const owner = await pinned(directory, approval.ownerApproval, 32_768); requireMatch(owner.length > 0);
   currentStage = "account-evidence";
   const accountRaw = (await pinned(directory, approval.accountReadback, 16_384)).toString("utf8");
@@ -362,33 +435,18 @@ async function loadPacket(packetId: string, packetSha256: string) {
   currentStage = "invalid-packet";
   const settings = (await pinned(directory, approval.qualification.issuance, 32_768)).toString("utf8");
   const supplementRaw = (await pinned(directory, approval.supplement.issuance, 32_768)).toString("utf8");
-  const purpose = approval.version === "materials-current-quality-modal-v1" ? "current-quality" : undefined;
-  const checked = readQualificationConfiguration(qualificationEnvironment(settings, "configuration-check-only"), new Date(), purpose);
-  const { supplement, six } = await inspectCurrentSupplementIssuance(supplementRaw, approval.supplement.issuance.sha256);
+  const scopes = await verifyScopes(approval, settings, supplementRaw, "authorized-live", new Date());
   currentStage = "ledger-unresolved";
-  inspectCurrentSupplementLedger(join(checkout, "work", "materials-supplement-collection"), supplement.authorization.ledgerSha256);
+  inspectCurrentSupplementLedger(join(checkout, "work", "materials-supplement-collection"), scopes.supplementLedgerSha256);
   currentStage = "invalid-packet";
-  const publicSettings = JSON.parse(settings) as { config: unknown; qualification: unknown };
-  for (const [actual, group] of [[publicSettings, "resume-jd"], [supplement, "supplement"]] as const) {
-    const qualification = actual.qualification as Record<string, unknown>;
-    requireMatch(isDeepStrictEqual(actual.config, draft.configurations[group].config)
-      && isDeepStrictEqual({ ...qualification, qualified: false }, draft.configurations[group].qualification));
-  }
-  requireMatch(checked.runId === approval.qualification.runId && checked.authorization.id === approval.qualification.authorizationId
-    && checked.authorization.totalBudgetMicroUsd === 2_000_000 && checked.reservationMicroUsd === 72_960
-    && supplement.authorization.runId === approval.supplement.runId && supplement.authorization.id === approval.supplement.authorizationId
-    && supplement.authorization.totalBudgetMicroUsd === 450_000 && supplement.authorization.maxMetadataReadsPerDocument === 3
-    && supplement.authorization.credentialSha256 === approval.credentialSha256 && supplement.authorization.candidateCommit === approval.candidateCommit
-    && supplement.authorization.configurationSha256 === six.configurationSha256
-    && [checked.authorization, supplement.authorization].every(grant => grant.approvedAt === approval.approvedAt && grant.expiresAt === approval.expiresAt));
-  await unused(directory, checked.runId); await unused(directory, supplement.authorization.runId);
+  await unused(directory, approval.qualification.runId); await unused(directory, approval.supplement.runId);
   const verifySource = async () => {
     currentStage = "source-drift";
     inWindow(approval, new Date());
     await pinned(directory, { path: "approved.json", sha256: packetSha256 }, 32_768);
     for (const attachment of [approval.ownerApproval, approval.accountReadback, approval.qualification.issuance, approval.supplement.issuance, credits.evidence])
       await pinned(directory, attachment);
-    await pinned(checkout, { path: approval.version === "materials-current-quality-modal-v1" ? modalDraftPath : historicalDraftPath,
+    await pinned(checkout, { path: approval.version === verbatimVersion ? verbatimDirectory + "request-bindings.json" : approval.version === "materials-current-quality-modal-v1" ? modalDraftPath : historicalDraftPath,
       sha256: approval.requestDraftSha256 });
     for (const attachment of [approval.sourceManifest, ...approval.attachments]) { requireMatch(attachment.path.startsWith("docs/")); await pinned(checkout, attachment); }
     const actual = await inspectDiagnosticPilotSourceManifest(checkout, approval.candidateCommit);
@@ -399,28 +457,38 @@ async function loadPacket(packetId: string, packetSha256: string) {
     requireMatch(head === approval.packetCommit);
   };
   await verifySource();
-  const runtime = await loadCurrentQualityRuntime();
-  const references = await runtime.loadCurrentReviewedReferences(checkout);
-  return { directory, approval, draft, raw, owner, accountRaw, credits, settings, supplementRaw, checked, verifySource, references, runtime, supplementLedgerSha256: supplement.authorization.ledgerSha256 };
+  const grader = await loadGrader(approval, settings);
+  return { directory, approval, raw, owner, accountRaw, credits, settings, supplementRaw, ...scopes, verifySource, grader };
 }
 
 async function main(mode: string, packetId: string, packetSha256: string) {
   requireMatch(["--verify", "--check", "--execute"].includes(mode));
   const packet = await loadPacket(packetId, packetSha256);
   if (mode === "--verify") return { status: "verified-without-credential", inferenceRequests: 0 };
-  requireMatch(packet.approval.version === "materials-current-quality-modal-v1", "route-unavailable");
   const key = process.env.ARC_CURRENT_MATERIALS_KEY ?? ""; delete process.env.ARC_CURRENT_MATERIALS_KEY;
   requireMatch(key.length >= 8 && hash(key) === packet.approval.credentialSha256
     && ![packet.raw, packet.owner.toString("utf8"), packet.accountRaw, packet.settings, packet.supplementRaw].some(text => text.includes(key)), "key-mismatch");
+  return executeGroups(packet, key, packetSha256, mode === "--check", { mode: "authorized-live", now: () => new Date(),
+    transport: globalThis.fetch, supplementDirectory: join(checkout, "work", "materials-supplement-collection") });
+}
+
+type PreparedPacket = Pick<Awaited<ReturnType<typeof loadPacket>>, "directory" | "approval" | "credits" | "settings" | "supplementRaw" | "supplementLedgerSha256" | "verifySource" | "grader">;
+type CollectionContext = { mode: RunMode; transport: DocumentFetch; now: () => Date; supplementDirectory: string };
+
+async function executeGroups(packet: PreparedPacket, key: string, packetSha256: string, checkOnly: boolean, context: CollectionContext) {
+  const { transport, now, supplementDirectory, mode } = context;
+  const purpose = acceptancePurpose(packet.approval);
+  if (!purpose) return fail("route-unavailable");
+  const approvedLimit = packet.approval.version === verbatimVersion ? packet.approval.approvedKeyLimitMicroUsd : undefined;
   currentStage = "key-readback";
-  const allowance = await readKey(key, packet.credits.account, packet.approval.totalBudgetMicroUsd);
+  const allowance = await readKey(key, packet.credits.account, packet.approval.totalBudgetMicroUsd, false, approvedLimit, transport, now);
   currentStage = "route-unavailable";
-  const checkRoute = () => checkCurrentModalCatalogue(globalThis.fetch);
+  const checkRoute = () => checkCurrentModalCatalogue(transport, purpose, now);
   const catalogue = await checkRoute();
   await packet.verifySource();
-  if (mode === "--check") return { status: "read-only-check-passed", inferenceRequests: 0, creditsPrecision: packet.credits.precision, exactKeyBudgetsChecked: allowance.budgetCount };
+  if (checkOnly) return { status: "read-only-check-passed", inferenceRequests: 0, creditsPrecision: packet.credits.precision, exactKeyBudgetsChecked: allowance.budgetCount };
   currentStage = "ledger-unresolved";
-  inspectCurrentSupplementLedger(join(checkout, "work", "materials-supplement-collection"), packet.supplementLedgerSha256);
+  inspectCurrentSupplementLedger(supplementDirectory, packet.supplementLedgerSha256);
   currentStage = "local-write";
   await writeResult(packet.directory, "startup-funding.json", { key: allowance, catalogue, accountReadbackSha256: packet.approval.accountReadback.sha256,
     creditsPrecision: packet.credits.precision, creditsMinimumMicroUsd: packet.credits.minimumMicroUsd }, key);
@@ -428,41 +496,60 @@ async function main(mode: string, packetId: string, packetSha256: string) {
   await claimCurrentSlot(packet.directory, packet.approval.qualification.runId, packetSha256);
   currentStage = "collection-stopped";
   const qualification = await runQualification({ approval: packet.approval, directory: packet.directory, settings: packet.settings,
-    fetch: globalThis.fetch, now: () => new Date(), verifySource: packet.verifySource, checkRoute }, key, "authorized-live");
-  const captured = await packet.runtime.readQualificationCaptures(qualification.captureDirectory, { bindingSha256: qualification.bindingSha256,
-    runId: packet.checked.runId, authorizationId: packet.checked.authorization.id, mode: "authorized-live", candidateCommit: packet.approval.candidateCommit,
-    configurationSha256: qualification.configurationSha256, providerPolicyId: "materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-v3",
-    endpoint: packet.checked.config.endpoint, model: packet.checked.config.model, receiptRoute: packet.checked.qualification.receiptRoute,
-    requestBodies: packet.draft.records.filter(row => row.group === "resume-jd").map(({ documentId, requestBodySha256 }) => ({ documentId, requestBodySha256 })) });
+    fetch: transport, now, verifySource: packet.verifySource, checkRoute }, key, mode);
+  const captured = await packet.grader.primary(qualification, mode);
   requireMatch(currentQualificationComplete(qualification.result, captured), "collection-stopped");
+  // The primary reader has reconciled every returned ID with the captured chat and its settled journal.
+  const primaryReceiptIds = purpose === "verbatim-quality" ? qualification.result.documents.map(row => row.receiptId!) : undefined;
   requireMatch(packet.credits.minimumMicroUsd - qualification.result.settledMicroUsd >= 450_000, "insufficient-funds");
   currentStage = "ledger-unresolved";
-  inspectCurrentSupplementLedger(join(checkout, "work", "materials-supplement-collection"), packet.supplementLedgerSha256);
+  inspectCurrentSupplementLedger(supplementDirectory, packet.supplementLedgerSha256);
   currentStage = "key-readback";
-  const supplementAllowance = await readKey(key, packet.credits.account, 450_000);
+  const supplementAllowance = await readKey(key, packet.credits.account, 450_000, false, approvedLimit, transport, now);
   currentStage = "route-unavailable";
   const supplementCatalogue = await checkRoute(); await packet.verifySource();
   await writeResult(packet.directory, "supplement-funding.json", { key: supplementAllowance, catalogue: supplementCatalogue, accountReadbackSha256: packet.approval.accountReadback.sha256,
     creditsPrecision: packet.credits.precision, creditsMinimumMicroUsd: packet.credits.minimumMicroUsd - qualification.result.settledMicroUsd }, key);
   await claimCurrentSlot(packet.directory, packet.approval.supplement.runId, packetSha256);
   currentStage = "collection-stopped";
-  const supplement = await collectAuthorizedSupplementForOperator(packet.supplementRaw, { ARC_SUPPLEMENT_COLLECTION_ENABLED: "true",
-    ARC_SUPPLEMENT_ISSUANCE_SHA256: packet.approval.supplement.issuance.sha256, ARC_SUPPLEMENT_PROVIDER_API_KEY: key },
-  createCurrentSendGuard(packet.approval, "supplement", packet.verifySource, () => new Date(), checkRoute));
+  const env = { ARC_SUPPLEMENT_COLLECTION_ENABLED: "true", ARC_SUPPLEMENT_ISSUANCE_SHA256: packet.approval.supplement.issuance.sha256, ARC_SUPPLEMENT_PROVIDER_API_KEY: key };
+  const beforeSend = createCurrentSendGuard(packet.approval, "supplement", packet.verifySource, now, checkRoute);
+  const supplementPurpose = purpose === "verbatim-quality" ? purpose : undefined;
+  const supplement = mode === "authorized-live" ? await collectAuthorizedSupplementForOperator(packet.supplementRaw, env, beforeSend, supplementPurpose, primaryReceiptIds)
+    : await collectSupplementRun(packet.supplementRaw, env, { directory: supplementDirectory, fetch: transport, now, purpose: supplementPurpose,
+      primaryReceiptIds, beforeSend, matchesCandidate: commit => commit === packet.approval.candidateCommit });
   await writeResult(packet.directory, "supplement-result.json", supplement, key);
-  const supplementCaptures = await packet.runtime.readSupplementCaptures({ issuance: packet.supplementRaw, issuanceSha256: packet.approval.supplement.issuance.sha256,
-    directory: join(checkout, "work", "materials-supplement-collection"), mode: "authorized-live" });
-  const quality = await packet.runtime.evaluateCurrentQuality({ qualification: captured, supplement: supplementCaptures }, packet.references);
+  const supplementCaptures = await packet.grader.six(packet.supplementRaw, supplementDirectory, mode);
+  const quality = await packet.grader.score(captured, supplementCaptures, mode);
   await writeResult(packet.directory, "current-quality-result.json", quality, key);
-  return { status: "collection-recorded", qualificationRequests: qualification.result.requestsSent, supplementRequests: supplement.requestsSent,
+  if (purpose === "verbatim-quality") requireMatch(supplementCaptures.complete && supplement.requestsSent === 6 && supplement.heldMicroUsd === 0, "collection-stopped");
+  return { status: "collection-recorded", mode, qualificationRequests: qualification.result.requestsSent, supplementRequests: supplement.requestsSent,
     captureComplete: captured.complete && supplementCaptures.complete, heldMicroUsd: supplement.heldMicroUsd, qualityReportWritten: true };
+}
+
+/** Exercises both funded-stage boundaries with one synthetic credential and caller-supplied response fixtures. */
+export async function runVerbatimQualityFixture(input: Omit<CollectionContext, "mode"> & { directory: string; approvalRaw: string; approvalSha256: string;
+  creditsRaw: string; settings: string; supplementRaw: string; verifySource: () => Promise<void> }) {
+  if (typeof input.transport !== "function" || input.transport === globalThis.fetch) throw new Error("offline-transport-required");
+  const approval = readCurrentApproval(input.approvalRaw, input.approvalSha256, input.now());
+  requireMatch(approval.version === verbatimVersion && approval.credentialSha256 === hash(supplementFixtureToken));
+  requireMatch(hash(input.creditsRaw) === approval.accountReadback.sha256 && hash(input.settings) === approval.qualification.issuance.sha256
+    && hash(input.supplementRaw) === approval.supplement.issuance.sha256);
+  const credits = readCurrentCredits(input.creditsRaw, approval, input.now());
+  const scopes = await verifyScopes(approval, input.settings, input.supplementRaw, "offline-test", input.now());
+  const verifySource = async () => { inWindow(approval, input.now()); await input.verifySource(); };
+  await verifySource();
+  const grader = await loadGrader(approval, input.settings);
+  await unused(input.directory, approval.qualification.runId); await unused(input.directory, approval.supplement.runId);
+  return executeGroups({ ...input, ...scopes, approval, credits, verifySource, grader }, supplementFixtureToken, input.approvalSha256, false,
+    { mode: "offline-test", now: input.now, transport: input.transport, supplementDirectory: input.supplementDirectory });
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const [, , mode = "--check", packetId, packetSha256] = process.argv;
   try {
-    if (mode === "--inspect-route" && process.argv.length === 3) {
+    if ((mode === "--inspect-route" || mode === "--inspect-verbatim-route") && process.argv.length === 3) {
       currentStage = "route-unavailable";
-      process.stdout.write(JSON.stringify({ ...await checkCurrentModalCatalogue(globalThis.fetch), inferenceRequests: 0 }) + "\n");
+      process.stdout.write(JSON.stringify({ ...await checkCurrentModalCatalogue(globalThis.fetch, mode === "--inspect-verbatim-route" ? "verbatim-quality" : "current-quality"), inferenceRequests: 0 }) + "\n");
     } else if ((mode === "--inspect-account" || mode === "--check") && process.argv.length <= 3) {
       currentStage = "key-readback";
       const key = process.env.ARC_CURRENT_MATERIALS_KEY ?? ""; delete process.env.ARC_CURRENT_MATERIALS_KEY; requireMatch(key.length >= 8);

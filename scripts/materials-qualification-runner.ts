@@ -40,10 +40,12 @@ export function readQualificationConfiguration(env: Readonly<Record<string, stri
   if (env.ARC_DOCUMENT_QUALIFICATION_ENABLED !== "true" || env.ARC_DOCUMENT_PILOT_ENABLED === "true") throw new QualificationRunError("qualification-disabled");
   let settings: z.infer<typeof settingsSchema>;
   let config: z.infer<typeof documentAnalysisConfigurationSchema>;
+  let issuanceSha256: string | undefined;
   try {
     const serialized = env.ARC_DOCUMENT_QUALIFICATION_SETTINGS;
     if (!serialized || serialized.length > 32_768 || !env.ARC_DOCUMENT_PROVIDER_API_KEY) throw new Error();
     settings = settingsSchema.parse(JSON.parse(serialized));
+    if (purpose === "verbatim-quality") issuanceSha256 = createHash("sha256").update(serialized, "utf8").digest("hex");
     // A secret is accepted only from this dedicated environment key, never from a report/settings file.
     if (Object.hasOwn(settings.config, "apiKey")) throw new Error();
     config = documentAnalysisConfigurationSchema.parse({ ...settings.config, apiKey: env.ARC_DOCUMENT_PROVIDER_API_KEY });
@@ -67,7 +69,7 @@ export function readQualificationConfiguration(env: Readonly<Record<string, stri
     || authorization.totalBudgetMicroUsd > config.globalDailyMicroUsd) {
     throw new QualificationRunError("qualification-authorization-mismatch");
   }
-  return { ...settings, config, reservationMicroUsd: calculateDocumentReservation(config, qualification) };
+  return { ...settings, config, reservationMicroUsd: calculateDocumentReservation(config, qualification), ...(issuanceSha256 ? { issuanceSha256 } : {}) };
 }
 
 export type QualificationCheckpoint = Readonly<{
@@ -78,7 +80,7 @@ export type QualificationCheckpoint = Readonly<{
   inputTokens?: number | null; outputTokens?: number | null;
   processingStartedAt?: string | null; processingEndedAt?: string | null; sentAt?: string | null;
   returnedAt?: string | null; queueDurationMs?: null; audit?: DocumentReceiptAudit | null;
-  status?: string; timestamp: string;
+  issuanceSha256?: string; captureSha256?: string; status?: string; timestamp: string;
 }>;
 type DocumentResult = {
   documentId: string; category: "normal" | "edge"; status: "not-run" | "passed" | "failed" | "cost-unknown";
@@ -197,7 +199,7 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
     ...(pilotScope ? { maxRequests: pilotScope.maxRequests, purpose: pilotScope.purpose, passed: false, pilotCompleted: false, pilotQualityPassed: false } as const
       : { maxRequests: 24, passed: false } as const),
   };
-  await checkpoint({ type: "run-start" });
+  await checkpoint({ type: "run-start", ...("issuanceSha256" in settings ? { issuanceSha256: settings.issuanceSha256 } : {}) });
   const receipts = new Set<string>();
   for (const [index, document] of selected.entries()) {
     const windowFailure = checkWindow(now());
@@ -296,6 +298,7 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
         entry.status = entry.quality.passed ? "passed" : "failed";
       }
     }
+    let captureSha256: string | undefined;
     if (capture && entry.sentAt !== null) {
       try {
         if (requestBodySha256 === null) throw new Error("qualification-capture-body-missing");
@@ -310,6 +313,7 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
         assertQualificationCaptureHasNoCredential(value, config.apiKey);
         // A sink cannot mutate the provider outcome/audit used for the durable accounting checkpoint.
         await capture(structuredClone(value));
+        if (purpose === "verbatim-quality") captureSha256 = createHash("sha256").update(JSON.stringify(value), "utf8").digest("hex");
         if (capturedChat.status === "unreadable") throw new Error("qualification-capture-unreadable");
       } catch { stop ??= "capture-failed"; entry.status = entry.accounting === "held-unknown" ? "cost-unknown" : "failed"; }
     }
@@ -317,6 +321,7 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
     entry.processingEndedAt = now().toISOString();
     // The next inference is unreachable until this document's final evidence is durably acknowledged.
     await checkpoint({ type: "settlement", documentId: document.id, textVersionId: document.textVersionId,
+      ...(captureSha256 ? { captureSha256 } : {}),
       state: entry.accounting, reservedMicroUsd: reservationMicroUsd, actualMicroUsd: entry.actualMicroUsd,
       receiptId: entry.receiptId, inputTokens: entry.inputTokens, outputTokens: entry.outputTokens, audit: entry.audit,
       processingStartedAt: entry.processingStartedAt, processingEndedAt: entry.processingEndedAt,

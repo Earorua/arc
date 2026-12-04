@@ -125,13 +125,29 @@ it("sends the frozen 24 bodies to offline transport, then captures the paired re
   expect(result).toMatchObject({ requestsSent: 24, settledMicroUsd: 168, heldMicroUsd: 0, stoppedReason: null, passed: false });
   expect(wireDigests).toEqual(records.map(row => row.requestBodySha256));
   expect(guardedDigests).toEqual(wireDigests);
+  expect(checkpoints[0]).toMatchObject({ type: "run-start", issuanceSha256: hash(settings().ARC_DOCUMENT_QUALIFICATION_SETTINGS) });
   expect(captures.map(row => [row.documentId, row.requestBodySha256])).toEqual(records.map(row => [row.documentId, row.requestBodySha256]));
+  expect(checkpoints.filter(row => row.type === "settlement").map(row => row.captureSha256))
+    .toEqual(captures.map(capture => hash(JSON.stringify(capture))));
   expect(captures[0]).toMatchObject({ mode: "offline-test", providerPolicyId: primary.config.providerPolicyId,
     chat: { status: "captured", assistantContent: rawContent, finishReason: "stop", nativeFinishReason: "stop" },
     outcome: { kind: "received", candidate: { schemaVersion: "2026.11.1", items: [], reviewPoints: [] }, receiptId: "gen-v4-1",
       audit: { status: "verified", extractionRead: "parsed", pairedReceipt: { chatProvider: "Modal", chatCostUsd: "0.000007", generationCostUsd: "0.000007" } } },
     accounting: { state: "settled", reservedMicroUsd: 72_960, actualMicroUsd: 7 } });
   expect(checkpoints.filter(row => row.type === "receipt").map(row => row.receiptId)).toEqual(records.map((_, i) => "gen-v4-" + (i + 1)));
+});
+
+it("keeps the paid settlement and omits the capture hash when the V4 output write fails", async () => {
+  const checkpoints: QualificationCheckpoint[] = [];
+  const id = "gen-v4-write-failure";
+  const fetch = vi.fn<DocumentFetch>(async (_url, init) => init?.method === "POST" ? chat(id)
+    : fixtureGenerationResponse(id, primary.config.model, primary.qualification.receiptRoute));
+  const result = await runDocumentQualification(settings(), { mode: "offline-test", now, fetch, purpose, beforeSend: async () => {},
+    capture: async () => { throw new Error("fixture-write-failure"); }, checkpoint: async row => { checkpoints.push(row); } });
+  expect(result).toMatchObject({ requestsSent: 1, heldMicroUsd: 0, settledMicroUsd: 7, stoppedReason: "capture-failed" });
+  const settlement = checkpoints.find(row => row.type === "settlement");
+  expect(settlement).toMatchObject({ receiptId: id, actualMicroUsd: 7, status: "capture-failed" });
+  expect(settlement).not.toHaveProperty("captureSha256");
 });
 
 it("holds the first V4 reservation on a sub-microdollar cost disagreement and preserves the original decimals", async () => {

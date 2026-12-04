@@ -6,8 +6,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import * as operator from "../../scripts/materials-current-quality-operator";
+import { verbatimRuntimeFiles } from "../../scripts/materials-current-quality-runtime";
 import draft from "../../docs/verification/materials-quality-next/request-draft/manifest.json";
 import modalDraft from "../../docs/verification/materials-quality-next/modal-request-bindings.json";
+import verbatimDraft from "../../docs/verification/materials-quality-next/kimi-v4/request-bindings.json";
 import { documentAnalysisConfigurationSchema } from "../../app/server/documents/policy";
 import { documentProviderQualificationSchema, isDocumentProviderQualified } from "../../worker/document-executor/provider-http";
 import { readQualificationConfiguration } from "../../scripts/materials-qualification-runner";
@@ -46,6 +48,10 @@ const modalApproval = () => ({
   requestDraftSha256: "c16349e254118befba96cb9b729acec998aceaa3d4762ac83a4ebd926a5bf981" as const,
   firstReceiptDocumentId: "resume-01" as const, implicitCacheAccepted: true as const, screeningAndLegalPreservationAccepted: true as const,
 });
+const verbatimApproval = () => ({ ...modalApproval(), version: "materials-current-quality-modal-verbatim-v4" as const,
+  requestDraftSha256: "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981" as const,
+  approvedKeyLimitMicroUsd: 3_750_000, attachments: [...verbatimRuntimeFiles, "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json"]
+    .map(path => ({ path, sha256: digest })) });
 const budget = () => ({ scope: "key_limit", guardrail_id: null, budget_id: null, limit_usd: 3,
   spend_usd: 0.547151, remaining_usd: 2.452849, reset_interval: null, resets_at: null, include_byok: false });
 const keyReply = () => ({ data: { creator_user_id: account.creatorUserId, organization_id: null, workspace_id: account.workspaceId,
@@ -61,6 +67,17 @@ afterEach(() => {
   }
 });
 
+it("requires an explicit fixture transport before opening a V4 packet", async () => {
+  const realTransport = vi.spyOn(globalThis, "fetch").mockImplementation(() => { throw new Error("unexpected external call"); });
+  try {
+    for (const transport of [undefined, globalThis.fetch]) {
+      const input = { transport } as Parameters<typeof operator.runVerbatimQualityFixture>[0];
+      await expect(operator.runVerbatimQualityFixture(input)).rejects.toThrow("offline-transport-required");
+    }
+    expect(realTransport).not.toHaveBeenCalled();
+  } finally { realTransport.mockRestore(); }
+});
+
 it("requires externally pinned fresh approval without issuing or extending it", () => {
   const raw = JSON.stringify(approval());
   expect(operator.readCurrentApproval(raw, sha(raw), now())).toMatchObject({ packetId: "fixture-current-quality" });
@@ -68,6 +85,28 @@ it("requires externally pinned fresh approval without issuing or extending it", 
   expect(() => operator.readCurrentApproval(raw, sha(raw), new Date("2026-11-19T12:00:00Z"))).toThrow();
   const changed = JSON.stringify({ ...approval(), expiresAt: "2026-11-19T12:01:00Z" });
   expect(() => operator.readCurrentApproval(changed, sha(changed), now())).toThrow();
+});
+
+it("requires V4 consent, its frozen request manifest and the exact authorized cumulative key limit", async () => {
+  const packet = verbatimApproval();
+  const read = (data: unknown) => { const raw = JSON.stringify(data); return operator.readCurrentApproval(raw, sha(raw), now()); };
+  expect(read(packet)).toMatchObject({ approvedKeyLimitMicroUsd: 3_750_000 });
+  for (const fields of [{ approvedKeyLimitMicroUsd: undefined }, { requestDraftSha256: modalApproval().requestDraftSha256 },
+    { attachments: modalApproval().attachments }, { attachments: packet.attachments.filter(a => !a.path.endsWith("/candidate-source.mjs")) },
+    { implicitCacheAccepted: false }]) expect(() => read({ ...packet, ...fields })).toThrow();
+  const key = keyReply(); key.data.limit = 3.75;
+  const allowance = (raw: string, limit?: number) => operator.readCurrentKeyAllowance(raw, account, 2_450_000, now(), false, limit);
+  expect(allowance(JSON.stringify(key), 3_750_000)).toMatchObject({ eligibleForProposedRun: true });
+  expect(() => allowance(JSON.stringify(key))).toThrow();
+  for (const limit of [3.7499999, 3.7500001]) expect(() => allowance(JSON.stringify({ data: { ...key.data, limit } }), 3_750_000)).toThrow();
+  const frozen = verbatimDraft.records[0], request = { documentId: frozen.documentId, bodySha256: frozen.requestBodySha256,
+    url: verbatimDraft.configurations["resume-jd"].config.endpoint, redirect: "manual" as const };
+  const route = vi.fn(async () => {}), guard = operator.createCurrentSendGuard(read(packet), "resume-jd", async () => {}, now, route);
+  await expect(guard({ ...request, bodySha256: modalDraft.records[0].requestBodySha256 })).rejects.toThrow();
+  const first = guard(request);
+  await expect(guard(request)).rejects.toThrow();
+  await first; expect(route).toHaveBeenCalledOnce();
+  await expect(guard(request)).rejects.toThrow();
 });
 
 it("binds the staged Modal consent, request manifest and provider-specific account evidence", () => {
@@ -159,6 +198,12 @@ it("checks both public Modal catalogues without a credential or inference and re
     { supported_parameters: ["max_tokens"] }, { max_completion_tokens: 1024 }, { name: "Modal | different-version" }]) {
     await expect(inspect([strict], [{ ...row, ...changed }])).rejects.toThrow();
   }
+  const reasoning = { ...row, supported_parameters: [...row.supported_parameters, "reasoning"] };
+  const inspectV4 = (standard: typeof row, strictRow: typeof row) => operator.checkCurrentModalCatalogue(async url => Response.json(
+    String(url).endsWith("/zdr") ? { data: [{ ...strictRow, safety_retention: false }] } : { data: { id: row.model_id, endpoints: [standard] } }), "verbatim-quality");
+  await expect(inspectV4(reasoning, reasoning)).resolves.toMatchObject({ tag: row.tag });
+  await expect(inspectV4(row, reasoning)).rejects.toThrow();
+  await expect(inspectV4(reasoning, row)).rejects.toThrow();
 });
 
 it.each(["matches", "wrong-endpoint", "missing-chat-provider", "listing-withdrawn-after-first"] as const)("runs the staged Modal qualification once per document, first receipt %s", async scenario => {

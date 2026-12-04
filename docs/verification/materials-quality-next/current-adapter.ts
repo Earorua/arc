@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { documentExtractionSchema, type DocumentCandidate, type DocumentCandidateReviewPoint, type MaterialReferenceContext } from "../../../app/contracts/documents";
 import { flagshipBlueprint } from "../../../app/data/flagship-blueprint";
 import { flagshipUnitRegistry } from "../../../app/data/flagship-unit-registry";
@@ -12,7 +11,7 @@ import { evaluateSource } from "../materials-quality-v2/candidate-source.mjs";
 import { evaluateCourse } from "../materials-quality-v2/candidate-course.mjs";
 import { fixedDenominators } from "../materials-quality-v2/candidate-common.mjs";
 import { assertCurrentReviewedReferences, isCurrentReviewedReferences, loadCurrentReviewedReferences } from "./current-references.mjs";
-import { isVerifiedCaptureBatch, type CaptureBatch, type CapturedDocument } from "./current-captures";
+import { isVerifiedCaptureBatch, type CaptureBatch, type CapturedDocument, type V4RunExpectation } from "./current-captures";
 
 type References = Awaited<ReturnType<typeof loadCurrentReviewedReferences>>;
 type V4References = Awaited<ReturnType<typeof import("./kimi-v4/references.mjs").loadV4ReviewedReferences>>;
@@ -20,11 +19,6 @@ type QualityPolicy = typeof KIMI_SOURCE_MENTIONS_POLICY_ID | typeof import("../.
 type Projection = ReturnType<typeof validateDocumentExtraction>;
 type WireSource = Pick<MaterialReferenceContext, "text" | "segments">;
 type V4Review = { sources: ReadonlyMap<string, WireSource>; courseItems: (review: Projection) => Projection["items"] };
-type RequestBinding = {
-  documentId: string; documentVersionId: string; textVersionId: string;
-  kind: string; sourceTextSha256: string; segmentBoundariesSha256: string;
-};
-const v4RequestManifestSha256 = "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981";
 type QualityInput = { qualification?: CaptureBatch; supplement?: CaptureBatch; controls?: CapturedDocument[]; courseView?: "baseline" | "simulated-explicit-choice" };
 type Issue = { code: string; documentId: string; candidateId?: string; literal?: string; path?: string };
 type SourceInput = { documentId: string; documentVersionId: string; textVersionId: string; candidates: DocumentCandidate[]; reviewPoints: DocumentCandidateReviewPoint[] };
@@ -119,56 +113,57 @@ export async function evaluateCurrentQuality(input: QualityInput, references: Re
   return evaluate(input, references, KIMI_SOURCE_MENTIONS_POLICY_ID);
 }
 
-/** Only constructed replies enter this offline path. It issues no receipts or authorizations. */
-export async function evaluateV4QualityControls(replies: { documentId: string; envelope: Record<string, unknown> }[], references: V4References) {
-  for (const file of ["./kimi-v4/references.mjs", "./kimi-v4/request-source.mjs"]) {
+async function v4ReviewContext(references: V4References) {
+  for (const file of ["./kimi-v4/references.mjs", "./kimi-v4/capture-integrity.ts", "./kimi-v4/request-source.mjs"]) {
     const expected = new URL(file, import.meta.url).href;
     if (import.meta.resolve(expected) !== expected) throw new Error("v4-runtime-resolution-mismatch");
   }
   const { assertV4ReviewedReferences } = await import("./kimi-v4/references.mjs");
   await assertV4ReviewedReferences(references);
-  if (!Array.isArray(replies) || replies.length > 30) throw new Error("current-quality: invalid document count");
-  const [decoder, { KIMI_VERBATIM_TERMS_POLICY_ID }, contracts, labels, requests, manifest] = await Promise.all([
-    import("../../../worker/document-executor/source-span-extraction"),
-    import("../../../app/server/documents/policy"),
-    import("../../../app/contracts/documents"),
-    import("../../../app/lib/materials/skill-labels"),
-    import("./kimi-v4/request-source.mjs"),
-    readFile(new URL("./kimi-v4/request-bindings.json", import.meta.url)),
+  const [{ loadV4CaptureContext }, { KIMI_VERBATIM_TERMS_POLICY_ID: policy }, contracts, labels] = await Promise.all([
+    import("./kimi-v4/capture-integrity.ts"), import("../../../app/server/documents/policy"),
+    import("../../../app/contracts/documents"), import("../../../app/lib/materials/skill-labels"),
   ]);
-  if (hash(manifest) !== v4RequestManifestSha256) throw new Error("current-quality: V4 request manifest differs");
-  const bindings: RequestBinding[] = JSON.parse(manifest.toString("utf8")).records;
-  const format = decoder.sourceSpanPolicy(KIMI_VERBATIM_TERMS_POLICY_ID);
-  if (!format?.verbatimTerms) throw new Error("current-quality: missing V4 decoder");
-  const sources = new Map<string, WireSource>();
+  const { sources, decode } = await loadV4CaptureContext();
+  const review: V4Review = { sources, courseItems(projection) {
+    if (projection.reviewProjection !== contracts.VERBATIM_MATERIAL_REVIEW_PROJECTION) throw new Error("current-quality: unexpected V4 review projection");
+    return contracts.confirmedMaterialItemsSchema.parse(labels.confirmationItemsForReview(projection));
+  } };
+  return { policy, review, decode } as const;
+}
+
+/** Only constructed replies enter this offline path. It issues no receipts or authorizations. */
+export async function evaluateV4QualityControls(replies: { documentId: string; envelope: Record<string, unknown> }[], references: V4References) {
+  if (!Array.isArray(replies) || replies.length > 30) throw new Error("current-quality: invalid document count");
+  const { policy, review, decode } = await v4ReviewContext(references);
   const controls = replies.map(({ documentId, envelope }): CapturedDocument => {
     const raw = references.corpora.find((doc: { id: string }) => doc.id === documentId);
     if (!raw) throw new Error("current-quality: unknown document");
-    const source = requests.documentRequestSource(raw);
-    const binding = bindings.find(row => row.documentId === documentId);
-    const boundaries = source.segments.map(({ id, start, end }: WireSource["segments"][number]) => ({ id, start, end }));
-    if (!binding || binding.documentVersionId !== raw.documentVersionId || binding.textVersionId !== raw.textVersionId || binding.kind !== source.kind
-      || binding.sourceTextSha256 !== hash(source.text) || binding.segmentBoundariesSha256 !== hash(JSON.stringify(boundaries)))
-      throw new Error("current-quality: V4 request source differs");
-    sources.set(documentId, source);
-    const { candidate, extractionRead } = decoder.readSourceSpanExtraction(envelope, source, undefined, format);
+    const { candidate, extractionRead } = decode(documentId, envelope);
     return { documentId, documentVersionId: raw.documentVersionId, textVersionId: raw.textVersionId, sourceTextSha256: hash(raw.text),
-      providerPolicyId: KIMI_VERBATIM_TERMS_POLICY_ID, decodedCandidate: candidate, rawAssistant: { envelope, extractionRead },
+      providerPolicyId: policy, decodedCandidate: candidate, rawAssistant: { envelope, extractionRead },
       provenance: { kind: "constructed-control", actualModelOutput: false }, accounting: { state: "not-sent", receiptVerified: false }, captureIdentity: {} };
   });
-  return evaluate({ controls }, references, KIMI_VERBATIM_TERMS_POLICY_ID, {
-    sources,
-    courseItems(review) {
-      if (review.reviewProjection !== contracts.VERBATIM_MATERIAL_REVIEW_PROJECTION) throw new Error("current-quality: unexpected V4 review projection");
-      return contracts.confirmedMaterialItemsSchema.parse(labels.confirmationItemsForReview(review));
-    },
-  });
+  return evaluate({ controls }, references, policy, review);
+}
+
+/** Read-only grading of the actual saved outputs of both groups. The operator supplies the independently pinned run pair. */
+export async function evaluateV4CapturedQuality(input: { qualification: CaptureBatch; supplement: CaptureBatch; courseView?: QualityInput["courseView"] },
+  references: V4References, expected: V4RunExpectation) {
+  const { qualification, supplement, courseView } = input;
+  if ("controls" in input || Object.keys(input).some(key => !["qualification", "supplement", "courseView"].includes(key))
+    || (courseView !== undefined && !["baseline", "simulated-explicit-choice"].includes(courseView)))
+    throw new Error("capture-integrity: invalid V4 captured grading input");
+  const { assertV4CapturePair } = await import("./current-captures");
+  const pair = await assertV4CapturePair(qualification, supplement, expected);
+  const { policy, review } = await v4ReviewContext(references);
+  return { ...evaluate({ qualification, supplement, courseView }, references, policy, review), runExpectation: pair };
 }
 
 function evaluate(input: QualityInput, references: References | V4References, policy: QualityPolicy, v4?: V4Review) {
   if (input.controls && (input.qualification || input.supplement)) throw new Error("current-quality: controls and captured runs must remain separate");
-  if (input.qualification && (!isVerifiedCaptureBatch(input.qualification) || input.qualification.collection !== "qualification-24")) throw new Error("current-quality: unverified qualification capture");
-  if (input.supplement && (!isVerifiedCaptureBatch(input.supplement) || input.supplement.collection !== "supplement-6")) throw new Error("current-quality: unverified supplement capture");
+  if (!v4 && input.qualification && (!isVerifiedCaptureBatch(input.qualification) || input.qualification.collection !== "qualification-24")) throw new Error("current-quality: unverified qualification capture");
+  if (!v4 && input.supplement && (!isVerifiedCaptureBatch(input.supplement) || input.supplement.collection !== "supplement-6")) throw new Error("current-quality: unverified supplement capture");
   const batches = [input.qualification, input.supplement].filter((batch): batch is CaptureBatch => Boolean(batch));
   const captures = input.controls ?? batches.flatMap(batch => batch.outputs);
   if (captures.length > 30 || new Set(captures.map(capture => capture.documentId)).size !== captures.length) throw new Error("current-quality: duplicate or excess captured documents");
@@ -189,13 +184,14 @@ function evaluate(input: QualityInput, references: References | V4References, po
   const missing = references.corpora.filter((doc: { id: string }) => !captures.some(capture => capture.documentId === doc.id)).map((doc: { id: string }) => doc.id);
   const live = batches.length === 2 && batches.every(batch => batch.mode === "authorized-live");
   const failed = issues.length > 0 || source.report.status === "failed" || course.status === "failed";
-  return { schemaVersion: v4 ? "materials-v4-offline-quality-control-v1" : "materials-current-quality-report-v1", status: failed ? "failed" : captureComplete ? "passed" : "incomplete",
+  const schemaVersion = v4 ? (input.controls ? "materials-v4-offline-quality-control-v1" : "materials-v4-captured-quality-report-v1") : "materials-current-quality-report-v1";
+  return { schemaVersion, status: failed ? "failed" : captureComplete ? "passed" : "incomplete",
     provenance: { kind: input.controls ? "constructed-control" : "captured-output", modelReceiptsIndependentlyRequeried: false },
     qualificationApproved: false, gateApproved: false, releaseApproved: false, historyRewritten: false,
     actualModelQualityEvaluated: captureComplete && live, actualProductIntegrationVerified: false, referenceCorpusSynthetic: true,
     denominators: { ...fixedDenominators }, referenceDigests: references.digests,
     captureAccounting: { status: captureComplete ? "complete" : "incomplete", meaning: "all 30 outputs recorded with settled locally verified receipt accounting",
-      startupWindowVerified: false, budgetAuthorizationVerified: false, originalQualificationJournalVerified: false,
+      startupWindowVerified: false, budgetAuthorizationVerified: false, originalQualificationJournalVerified: Boolean(v4 && input.qualification),
       capturedDocuments: captures.length, expectedDocuments: 30,
       missingDocumentIds: missing, receiptVerifiedDocuments: captures.filter(capture => capture.accounting.receiptVerified).length,
       collections: batches.map(batch => ({ collection: batch.collection, mode: batch.mode, complete: batch.complete, binding: batch.binding,

@@ -33,7 +33,11 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(refs.nativeBehaviorReuse.sourceClosureDigest, reviewed.native.sourceClosureSha256);
   assert.deepEqual(refs.nativeBehaviorReuse.sourceAgreement, reviewed.sourceAgreement);
   assert.equal(refs.nativeBehaviorReuse.newExecution, false);
-  assert.deepEqual(refs.digests.candidateProduct, reviewed.replay.source);
+  assert.deepEqual(refs.digests.replayProduct, reviewed.replay.source);
+  const admission = JSON.parse(await readFile(new URL("./provider-admission-review.json", import.meta.url)));
+  assert.deepEqual(refs.digests.candidateProduct, admission.product);
+  assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
+  assert.equal(refs.integrityFiles.find(file => file.path === admission.change.path)?.sha256, admission.change.afterSha256);
   assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
   assert.equal(refs.digests.nativeArchive, reviewed.archive.sha256);
   assert.equal(refs.digests.englishUiTest, reviewed.ui.testSha256);
@@ -69,7 +73,8 @@ test("rechecks actual files and inventories after loading, independently of late
     await copyFile(path.join(root, file.path), target);
   }
   const copy = await api.loadV4ReviewedReferences(dir);
-  for (const file of ["worker/document-executor/source-span-extraction.ts", "app/lib/materials/skill-mapper.ts",
+  for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
+    "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",
     reviewed.ui.uiTestPath, "tests/helpers/material-planning.ts", "drizzle/0012_account_recovery.sql", segmenter,
     "docs/verification/materials-quality-v2/annotations.draft.json", "tests/fixtures/documents/supplement-quality-corpus.json",
     reviewed.course.snapshot.path, reviewed.archive.path, reviewed.sourceAgreement.verifier.path, reviewed.sourceAgreement.recheckedResult.path]) {

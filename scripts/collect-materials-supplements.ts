@@ -16,19 +16,22 @@ import { DOCUMENT_SCHEMA_VERSION } from "../app/contracts/documents";
 import { documentAnalysisConfigurationSchema } from "../app/server/documents/policy";
 import { documentAcceptanceConfigurationDigest } from "../worker/document-executor/acceptance-policy";
 import { readDocumentHttpJson } from "../worker/document-executor/generation-receipt";
-import { calculateDocumentReservation, HttpDocumentAnalysisProvider, isDocumentProviderQualified, type DocumentFetch } from "../worker/document-executor/provider-http";
+import { calculateDocumentReservation, HttpDocumentAnalysisProvider, isDocumentProviderQualified,
+  type DocumentFetch, type DocumentQualificationPurpose } from "../worker/document-executor/provider-http";
 import { MODAL_KIMI_ROUTE } from "../worker/document-executor/kimi-modal-route";
 import { KIMI_SOURCE_SPAN_ROUTE, sourceSpanPolicy } from "../worker/document-executor/source-span-extraction";
-import { openSupplementLedger, readPinnedSupplementIssuance, readSupplementCaptureArchive, registerSupplementLedger, supplementLimits as limits, supplementPurpose as purpose,
-  supplementSettingsSchema as settingsSchema, supplementFixtureToken as fixtureToken, type SupplementIssuanceBinding } from "./materials-supplement-ledger";
+import { openSupplementLedger, readPinnedSupplementIssuance, readSupplementCaptureArchive, readVerbatimSupplementBindings, registerSupplementLedger,
+  supplementLimits as limits, supplementPurpose, supplementSettingsSchema as settingsSchema, supplementFixtureToken as fixtureToken, supplementPrimaryReceiptsSchema,
+  type SupplementIssuanceBinding, type SupplementWireObservation } from "./materials-supplement-ledger";
 import { inspectDiagnosticPilotSourceManifest } from "./materials-diagnostic-pilot-host";
+import { captureQualificationChat, type QualificationChatCapture } from "./materials-qualification-capture";
 import type { MaterialCollectionBeforeSend } from "./materials-qualification-runner";
 import { readFrozenSupplementDocuments, scoreSupplementBatch, supplementCorpusSha256 } from "./score-materials-supplements";
 
 const sha = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 type Environment = Readonly<Record<string, string | undefined>>;
 type CollectionOptions = { directory: string; fetch: DocumentFetch; matchesCandidate: (commit: string) => boolean | Promise<boolean>;
-  now?: () => Date; beforeSend?: MaterialCollectionBeforeSend };
+  now?: () => Date; beforeSend?: MaterialCollectionBeforeSend; purpose?: DocumentQualificationPurpose; primaryReceiptIds?: readonly string[] };
 
 function requireSupplementGate(env: Environment) {
   if (env.ARC_SUPPLEMENT_COLLECTION_ENABLED !== "true" || env.ARC_DOCUMENT_QUALIFICATION_ENABLED === "true" || env.ARC_DOCUMENT_PILOT_ENABLED === "true"
@@ -36,7 +39,7 @@ function requireSupplementGate(env: Environment) {
 }
 
 /** Public input only. Prints commitments for review without creating a grant, opening a ledger or using a credential. */
-export async function inspectSupplementSettings(input: unknown) {
+export async function inspectSupplementSettings(input: unknown, purpose: DocumentQualificationPurpose = "current-quality") {
   const { config, qualification } = settingsSchema.parse(input);
   // These are reviewed public constraints. No route or rate, including this one, grants permission to send.
   const historicalRoute = config.endpoint === KIMI_SOURCE_SPAN_ROUTE.endpoint && config.provider === "OpenRouter / Moonshot AI"
@@ -45,26 +48,28 @@ export async function inspectSupplementSettings(input: unknown) {
     && config.routingPolicy.policyVersion === "2026.11.3" && qualification.receiptRoute.providerName === KIMI_SOURCE_SPAN_ROUTE.providerName
     && qualification.receiptRoute.endpointId === KIMI_SOURCE_SPAN_ROUTE.endpointId && qualification.receiptRoute.generationModel === KIMI_SOURCE_SPAN_ROUTE.generationModel
     && qualification.inputMicroUsdPerMillionTokens === 2_000_000 && qualification.outputMicroUsdPerMillionTokens === 10_000_000;
-  if (!isDocumentProviderQualified(config, qualification, "current-quality") || config.maxJobMicroUsd > limits.perRequestMicroUsd
+  if (!isDocumentProviderQualified(config, qualification, purpose) || config.maxJobMicroUsd > limits.perRequestMicroUsd
     || (!historicalRoute && config.routingPolicy.providerOrder[0] !== MODAL_KIMI_ROUTE.tag))
     throw new Error("invalid-supplement-configuration");
   const documents = readFrozenSupplementDocuments().map(doc => ({
     documentId: doc.id, documentVersionId: doc.documentVersionId, textVersionId: doc.textVersionId,
   }));
-  return { purpose, ...limits, documents, corpusSha256: supplementCorpusSha256, outputSchemaVersion: DOCUMENT_SCHEMA_VERSION,
-    configurationSha256: await documentAcceptanceConfigurationDigest(config, qualification),
+  const configurationSha256 = await documentAcceptanceConfigurationDigest(config, qualification);
+  if (purpose === "verbatim-quality" && configurationSha256 !== readVerbatimSupplementBindings().settings.operatorConfigurationSha256IfQualified)
+    throw new Error("invalid-supplement-configuration");
+  return { purpose: supplementPurpose, ...limits, documents, corpusSha256: supplementCorpusSha256, outputSchemaVersion: DOCUMENT_SCHEMA_VERSION, configurationSha256,
     reservationMicroUsd: calculateDocumentReservation(config, qualification) };
 }
 
 /** Supply the original externally pinned issuance when reopening an archive. This function grants no transport access. */
-export function supplementCaptureBinding(raw: string, issuanceSha256: string, mode: SupplementIssuanceBinding["mode"]) {
-  return readPinnedSupplementIssuance(raw, issuanceSha256, mode).binding;
+export function supplementCaptureBinding(raw: string, issuanceSha256: string, mode: SupplementIssuanceBinding["mode"], purpose?: DocumentQualificationPurpose) {
+  return readPinnedSupplementIssuance(raw, issuanceSha256, mode, purpose).binding;
 }
 
 /** No credential, gate enablement or transport. This verifies the original source commitment, not a new live grant. */
-export async function exportSupplementRun(raw: string, issuanceSha256: string, directory: string, mode: SupplementIssuanceBinding["mode"]) {
-  const { issued, binding } = readPinnedSupplementIssuance(raw, issuanceSha256, mode);
-  const scope = await inspectSupplementSettings({ config: issued.config, qualification: issued.qualification });
+export async function exportSupplementRun(raw: string, issuanceSha256: string, directory: string, mode: SupplementIssuanceBinding["mode"], purpose?: DocumentQualificationPurpose) {
+  const { issued, binding } = readPinnedSupplementIssuance(raw, issuanceSha256, mode, purpose);
+  const scope = await inspectSupplementSettings({ config: issued.config, qualification: issued.qualification }, purpose);
   if (scope.configurationSha256 !== issued.authorization.configurationSha256 || JSON.stringify(scope.documents) !== JSON.stringify(issued.authorization.documents))
     throw new Error("supplement-run-binding-mismatch");
   return readSupplementCaptureArchive(directory, binding);
@@ -73,10 +78,11 @@ async function verifyIssuance(raw: string, env: Environment, options: Collection
   requireSupplementGate(env);
   try {
     const digest = env.ARC_SUPPLEMENT_ISSUANCE_SHA256;
-    const { issued, binding } = readPinnedSupplementIssuance(raw, digest, mode);
+    const { issued, binding } = readPinnedSupplementIssuance(raw, digest, mode, options.purpose);
     const { config, qualification, authorization } = issued;
-    if (config.routingPolicy.providerOrder[0] === MODAL_KIMI_ROUTE.tag && !options.beforeSend) throw new Error();
-    const scope = await inspectSupplementSettings({ config, qualification });
+    if (config.routingPolicy.providerOrder[0] === MODAL_KIMI_ROUTE.tag && typeof options.beforeSend !== "function") throw new Error();
+    const primaryReceiptIds = options.purpose === "verbatim-quality" ? supplementPrimaryReceiptsSchema.parse(options.primaryReceiptIds) : undefined;
+    const scope = await inspectSupplementSettings({ config, qualification }, options.purpose);
     const start = Date.parse(authorization.approvedAt), end = Date.parse(authorization.expiresAt);
     if (end - start > limits.maxWindowMs || !Number.isFinite(now.getTime()) || now.getTime() < start || now.getTime() >= end
       || scope.configurationSha256 !== authorization.configurationSha256 || JSON.stringify(scope.documents) !== JSON.stringify(authorization.documents)
@@ -84,7 +90,7 @@ async function verifyIssuance(raw: string, env: Environment, options: Collection
       || authorization.totalBudgetMicroUsd > config.userDailyMicroUsd || authorization.totalBudgetMicroUsd > config.globalDailyMicroUsd
       || [authorization.runId, authorization.id, authorization.issuedBy].some(id => id.includes(authorization.credentialSha256))
       || !await options.matchesCandidate(authorization.candidateCommit)) throw new Error();
-    return { ...issued, binding, reservation: scope.reservationMicroUsd, start, end };
+    return { ...issued, binding, reservation: scope.reservationMicroUsd, primaryReceiptIds, start, end };
   } catch { throw new Error("supplement-authorization-invalid"); }
 }
 
@@ -103,10 +109,23 @@ async function freezeChat(response: Response, signal: AbortSignal, apiKey: strin
   store(typeof content === "string" ? content : null);
 }
 
+/** Finish fields and assistant content can both contain arbitrary gateway-controlled JSON. Check before writing either. */
+function encodeVerbatimChat(chat: QualificationChatCapture, credential: string) {
+  const echoesCredential = (value: string) => containsCredential(value, credential) || (value.includes("\\u")
+    && value.replace(/\\u([0-9a-fA-F]{4})/gu, (_match, code: string) => String.fromCharCode(parseInt(code, 16))).includes(credential));
+  const encoded = JSON.stringify(chat, (name, value: unknown) => {
+    if (echoesCredential(name) || (typeof value === "string" && echoesCredential(value))
+      || (typeof value === "number" && !Number.isFinite(value))) throw new Error("unsafe-supplement-capture");
+    return value;
+  });
+  if (Buffer.byteLength(encoded) > 1_048_576) throw new Error("oversized-supplement-capture");
+  return encoded;
+}
+
 /** Injectable fixtures always report offline-test and can only use the synthetic placeholder credential. */
 export function collectSupplementRun(raw: string, env: Environment, options: CollectionOptions & { mode?: "offline-test" }) {
   if (options.mode !== undefined && options.mode !== "offline-test") return Promise.reject(new Error("supplement-fixture-refused"));
-  return collect(raw, env, options, "offline-test");
+  return collect(raw, env, { ...options }, "offline-test");
 }
 async function collect(raw: string, env: Environment, options: CollectionOptions, mode: SupplementIssuanceBinding["mode"]) {
   const clock = options.now ?? (() => new Date());
@@ -126,6 +145,7 @@ async function collect(raw: string, env: Environment, options: CollectionOptions
     return at >= end || signal.aborted ? "authorization-expired" : null;
   };
   const documents = readFrozenSupplementDocuments(), { runId } = authorization;
+  const verbatim = options.purpose === "verbatim-quality" ? readVerbatimSupplementBindings() : null;
   const ledger = openSupplementLedger(options.directory, runId, authorization.ledgerSha256);
   try {
     if (windowFailure()) throw new Error("supplement-authorization-invalid");
@@ -134,7 +154,7 @@ async function collect(raw: string, env: Environment, options: CollectionOptions
       || (mode === "offline-test" && privateConfig.data.apiKey !== fixtureToken)
       || binding.publicIssuance.includes(JSON.stringify(privateConfig.data.apiKey).slice(1, -1))) throw new Error("supplement-authorization-invalid");
     const config = privateConfig.data;
-    ledger.start(binding, now().toISOString());
+    ledger.start(binding, now().toISOString(), issued.primaryReceiptIds);
     const admissionFailure = () => windowFailure() ?? (ledger.matchesBinding(binding) ? null : "issuance-mismatch");
     let reason: string | null = null;
     for (const [index, doc] of documents.entries()) {
@@ -147,38 +167,66 @@ async function collect(raw: string, env: Environment, options: CollectionOptions
       let sent = false, metadataReads = 0, captureFailed = false, handoffFailure: string | null = null;
       const maxMetadataReads = authorization.maxMetadataReadsPerDocument ?? 1;
       let rawDigest: string | null = null;
+      const wire: SupplementWireObservation | undefined = verbatim ? { document: authorization.documents[index]!, reservedMicroUsd: reservation,
+        issuanceSha256: binding.issuanceSha256, sourceTextSha256: sha(doc.text), requestBodySha256: null, chatJson: null, claimJson: null, receiptId: null } : undefined;
       const assertWindow = () => {
         handoffFailure = admissionFailure();
         if (handoffFailure) throw new Error(handoffFailure);
       };
-      const provider = new HttpDocumentAnalysisProvider(config, { qualification, now, purpose: options.beforeSend ? "current-quality" : undefined,
+      const provider = new HttpDocumentAnalysisProvider(config, { qualification, now, purpose: options.beforeSend ? options.purpose ?? "current-quality" : undefined,
         ...(maxMetadataReads === 1 ? { singleMetadataRead: true as const } : {}), fetch: async (url, init) => {
         assertWindow();
         if (init?.method === "POST" && !sent) {
+          const bodySha256 = typeof init.body === "string" ? sha(init.body) : null;
+          if (wire && verbatim) {
+            const frozen = verbatim.records[index];
+            if (!frozen || frozen.documentId !== doc.id || frozen.documentVersionId !== doc.documentVersionId || frozen.textVersionId !== doc.textVersionId
+              || frozen.sourceTextSha256 !== wire.sourceTextSha256 || frozen.requestBodySha256 !== bodySha256 || String(url) !== config.endpoint || init.redirect !== "manual") {
+              handoffFailure = "supplement-request-binding-mismatch";
+              throw new Error(handoffFailure);
+            }
+            wire.requestBodySha256 = bodySha256;
+          }
           if (options.beforeSend) {
             try {
-              await options.beforeSend(Object.freeze({ documentId: doc.id, url: String(url), redirect: init.redirect,
-                bodySha256: typeof init.body === "string" ? sha(init.body) : null }));
+              await options.beforeSend(Object.freeze({ documentId: doc.id, url: String(url), redirect: init.redirect, bodySha256 }));
             } catch { handoffFailure = "operator-before-send-refused"; throw new Error(handoffFailure); }
             assertWindow();
           }
-          ledger.markSending(doc.id, now().toISOString());
+          ledger.markSending(doc.id, now().toISOString(), wire && bodySha256 ? { sourceTextSha256: wire.sourceTextSha256, requestBodySha256: bodySha256 } : undefined);
           assertWindow();
           sent = true;
           const response = await options.fetch(url, init);
-          try { await freezeChat(response, init.signal!, config.apiKey, content => { rawDigest = ledger.capture(doc.id, content); }); }
+          try {
+            if (wire) {
+              const chat = await captureQualificationChat(response, init.signal!);
+              const json = encodeVerbatimChat(chat, config.apiKey);
+              rawDigest = ledger.captureVerbatimChat(doc.id, json);
+              wire.chatJson = json;
+              if (chat.status === "unreadable") captureFailed = true;
+            } else await freezeChat(response, init.signal!, config.apiKey, content => { rawDigest = ledger.capture(doc.id, content); });
+          }
           catch { captureFailed = true; }
           // Even if capture failed, let the adapter attribute a trustworthy chat charge without another HTTP request.
           return response;
         }
         if (init?.method !== "GET" || !sent || metadataReads >= maxMetadataReads || captureFailed) throw new Error("supplement-request-refused");
+        if (wire && (!wire.receiptId || String(url) !== new URL("generation?id=" + wire.receiptId, config.endpoint.replace(/chat\/completions$/u, "")).href
+          || init.redirect !== "manual" || init.body != null)) throw new Error("supplement-request-refused");
         metadataReads++;
         // The existing provider supplies bounded delays/deadlines; this grant supplies the read ceiling.
         return options.fetch(url, init);
       } });
       const outcome = await provider.analyze({ kind: "supplement", text: doc.text, segments: doc.segments, textVersionId: doc.textVersionId,
         providerPolicyId: config.providerPolicyId, outputSchemaVersion: DOCUMENT_SCHEMA_VERSION }, signal, undefined,
-      async (id, observed) => ledger.claim(doc.id, id, observed));
+      async (id, observed) => {
+        const claimed = ledger.claim(doc.id, id, observed);
+        if (wire) {
+          wire.receiptId = claimed ? id : null;
+          wire.claimJson = JSON.stringify({ receiptId: id, ...observed });
+        }
+        return claimed;
+      });
       const audit = outcome.kind === "received" ? outcome.audit ?? null : null;
       if (outcome.kind === "received" && outcome.receiptId !== null && outcome.actualMicroUsd !== null) {
         // The adapter attributes cost independently from quality. Conflicts, duplicate IDs and unpriced replies yield null.
@@ -194,10 +242,10 @@ async function collect(raw: string, env: Environment, options: CollectionOptions
           if (!rawDigest || extractionJson.includes(JSON.stringify(config.apiKey).slice(1, -1))) reason = "capture-failed";
           else decoded = { receiptId: outcome.receiptId, rawDigest, extractionJson };
         }
-        reason = ledger.finishAttempt(doc.id, "settled", outcome.actualMicroUsd, audit, reason, decoded);
+        reason = ledger.finishAttempt(doc.id, "settled", outcome.actualMicroUsd, audit, reason, decoded, wire);
       } else {
         reason = handoffFailure ?? audit?.status ?? (outcome.kind === "received" ? "unverified-receipt" : outcome.code);
-        ledger.finishAttempt(doc.id, sent ? "held" : "released", null, audit, reason);
+        ledger.finishAttempt(doc.id, sent ? "held" : "released", null, audit, reason, undefined, wire);
       }
       if (reason) break;
     }
@@ -228,9 +276,10 @@ function frozenSource(commit: string) {
 }
 
 /** Fixed live boundary for the current operator; transport, source and ledger are not injectable. */
-export function collectAuthorizedSupplementForOperator(raw: string, env: Environment, beforeSend: MaterialCollectionBeforeSend) {
+export function collectAuthorizedSupplementForOperator(raw: string, env: Environment, beforeSend: MaterialCollectionBeforeSend,
+  purpose?: DocumentQualificationPurpose, primaryReceiptIds?: readonly string[]) {
   if (typeof beforeSend !== "function") throw new Error("supplement-disabled");
-  return collect(raw, env, { directory: ledgerDirectory, fetch: globalThis.fetch, beforeSend,
+  return collect(raw, env, { directory: ledgerDirectory, fetch: globalThis.fetch, beforeSend, purpose, primaryReceiptIds,
     matchesCandidate: async commit => (await frozenSource(commit)).candidateCommit === commit }, "authorized-live");
 }
 

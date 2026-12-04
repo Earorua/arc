@@ -2,16 +2,17 @@
 // Default: rebuild and compare the public manifest. All request bodies exist only in memory.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const target = new URL("./request-bindings.json", import.meta.url);
 const applicationCommit = "a48b9a8f8bfcd0a123d14d6423602b2927d23a6b";
 const acceptedToolingCommit = "eb5f7f149be306f2e18e02e770146bb49ca4d953";
+const originalFreezeCommit = "6191e23ac59289081c784b293e8726a25e59233c";
 const historicalRun = "kimi-modal-quality-20261122-r1";
 const historicalReview = {
   file: "modal-verbatim-input-review-20261122.json",
@@ -31,7 +32,8 @@ const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const serialize = value => JSON.stringify(value, null, 2) + "\n";
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const same = (actual, expected, message) => check(isDeepStrictEqual(actual, expected), message);
-const git = (...args) => execFileSync("git", args, { cwd: root, windowsHide: true });
+const git = (...args) => execFileSync("git", ["--no-lazy-fetch", "--no-replace-objects", ...args],
+  { cwd: root, windowsHide: true, env: { ...process.env, GIT_ALLOW_PROTOCOL: "", GIT_TERMINAL_PROMPT: "0" } });
 
 function pinnedJson(file, expected) {
   const bytes = readFileSync(file);
@@ -41,10 +43,9 @@ function pinnedJson(file, expected) {
 
 function verifySource() {
   const product = ["app", "worker", "scripts", "package.json", "package-lock.json", "tsconfig.json"];
-  // Includes unstaged, staged and committed changes relative to the pinned implementation.
   git("diff", "--quiet", "--no-ext-diff", applicationCommit, acceptedToolingCommit, "--", ...product);
-  git("diff", "--quiet", "--no-ext-diff", applicationCommit, "--", ...product);
-  check(git("ls-files", "--others", "--exclude-standard", "--", ...product).length === 0, "Untracked application or tooling source");
+  git("diff", "--quiet", "--no-ext-diff", applicationCommit, originalFreezeCommit, "--", ...product);
+  git("diff", "--quiet", "--no-ext-diff", originalFreezeCommit, "--", "package-lock.json");
   const offlineResultPath = "docs/verification/materials-native-acceptance/v4-offline-20261204.json";
   const offlineResult = git("show", acceptedToolingCommit + ":" + offlineResultPath);
   check(JSON.parse(offlineResult).applicationCommit === applicationCommit, "Accepted tooling points to a different application");
@@ -54,19 +55,34 @@ function verifySource() {
     acceptedOfflineResult: { path: offlineResultPath, sha256: digest(offlineResult) }, historicalBindings, historicalReview, corpora: groups };
 }
 
-// Check the local source before evaluating any project module, including imports with top-level fixture reads.
+// Reconstruct the original freeze from immutable Git objects. The execution operator checks
+// the current candidate separately at each handoff, against these same 30 body commitments.
 const sources = verifySource();
-const requestSourceUrl = new URL("./request-source.mjs", import.meta.url).href;
-check(import.meta.resolve(requestSourceUrl) === requestSourceUrl, "Request source module resolution differs");
+const work = path.join(root, "work");
+mkdirSync(work, { recursive: true });
+const parent = realpathSync(work), snapshot = mkdtempSync(path.join(parent, "kimi-original-freeze-"));
+process.once("exit", () => {
+  if (path.dirname(realpathSync(snapshot)) === parent && path.basename(snapshot).startsWith("kimi-original-freeze-"))
+    rmSync(snapshot, { recursive: true, force: true });
+});
+const archive = path.join(snapshot, "source.tar"), requestSource = "docs/verification/materials-quality-next/kimi-v4/request-source.mjs";
+git("archive", "--format=tar", "--output=" + archive, originalFreezeCommit, "--", "app", "worker", "scripts/materials-qualification-inputs.ts",
+  "tests/fixtures/documents", "package.json", "tsconfig.json", requestSource);
+execFileSync("tar", ["-xf", archive, "-C", snapshot], { windowsHide: true });
+const originalModule = file => {
+  const url = pathToFileURL(path.join(snapshot, file)).href;
+  check(import.meta.resolve(url) === url, "Frozen module resolution differs: " + file);
+  return import(url);
+};
 const [
   { canonicalJson }, { documentAnalysisMetadataSchema, KIMI_SOURCE_MENTIONS_POLICY_ID: v3, KIMI_VERBATIM_TERMS_POLICY_ID: v4 },
   { documentRequestSource }, { documentAcceptanceConfigurationDigest },
   { buildDocumentAnalysisBody, calculateDocumentReservation, documentProviderQualificationSchema, isDocumentProviderQualified },
   { sourceSpanPolicy },
 ] = await Promise.all([
-  import("../../../../app/lib/planning/fingerprint.ts"), import("../../../../app/server/documents/policy.ts"),
-  import("./request-source.mjs"), import("../../../../worker/document-executor/acceptance-policy.ts"),
-  import("../../../../worker/document-executor/provider-http.ts"), import("../../../../worker/document-executor/source-span-extraction.ts"),
+  originalModule("app/lib/planning/fingerprint.ts"), originalModule("app/server/documents/policy.ts"),
+  originalModule(requestSource), originalModule("worker/document-executor/acceptance-policy.ts"),
+  originalModule("worker/document-executor/provider-http.ts"), originalModule("worker/document-executor/source-span-extraction.ts"),
 ]);
 
 async function freezeConfiguration(prior, count) {
