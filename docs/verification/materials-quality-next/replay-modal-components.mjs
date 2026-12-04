@@ -155,9 +155,8 @@ function extract(captures, corpora, component, policy) {
   });
 }
 
-function courseView(row, component) {
+function courseView(row, component, items) {
   if (!row.projection) return [];
-  const { items } = row.projection;
   const learningIntentItemIds = items.filter(item => row.kind !== "jd" && (item.kind === "constraint" || item.kind === "requirement")).map(item => item.id);
   const mappings = component.mapMaterialItemTerms(items, component.blueprint, component.units, { learningIntentItemIds });
   const observations = mappings.map(mapping => {
@@ -177,16 +176,17 @@ function courseView(row, component) {
   return observations;
 }
 
-function score(rows, component, scorers, references) {
+function score(rows, component, scorers, references, itemsForCourse = review => review.items) {
   const documents = rows.flatMap(row => row.sourceInput ? [row.sourceInput] : []);
-  const observations = rows.map(row => courseView(row, component));
+  const courseItems = rows.map(row => row.projection ? itemsForCourse(row.projection) : []);
+  const observations = rows.map((row, i) => courseView(row, component, courseItems[i]));
   const courseObservations = observations.flat();
   const errors = scorers.validateCandidateInput({ schemaVersion: "materials-quality-candidate-v2.1",
     provenance: { kind: "product-observation", description: "Offline component replay of preserved Modal response bodies." }, documents, courseObservations });
   check(errors.length === 0, "component output does not satisfy frozen scoring input");
   const { report: source, bindings } = scorers.evaluateSource(documents, references);
   const course = scorers.evaluateCourse(courseObservations, documents, bindings, references);
-  return { rows, source, observations, course };
+  return { rows, source, observations, course, courseItems };
 }
 
 function countCodes(errors) {
@@ -306,7 +306,18 @@ async function main(directory) {
   }
   const newRows = extract(captures, references.corpora, local, newPolicy);
   const withHistoricalCourse = score(newRows, historical, scorers, references);
-  const candidate = score(newRows, local, scorers, references);
+  // Model the item snapshot exactly as the V4 confirmation writer does.
+  // No user confirmation is submitted and review points remain unresolved.
+  const { confirmationItemsForReview } = await moduleAt(root, "app/lib/materials/skill-labels.ts");
+  const { confirmedMaterialItemsSchema, VERBATIM_MATERIAL_REVIEW_PROJECTION } = await moduleAt(root, "app/contracts/documents.ts");
+  const candidate = score(newRows, local, scorers, references, review => {
+    check(review.reviewProjection === VERBATIM_MATERIAL_REVIEW_PROJECTION, "unexpected V4 review projection");
+    return confirmedMaterialItemsSchema.parse(confirmationItemsForReview(review));
+  });
+  const snapshotItems = candidate.courseItems.flat();
+  const linkedTerms = snapshotItems.filter(item => item.sourceRef && item.skillLabels?.length);
+  const marked = snapshotItems.filter(item => item.skillLabelProjection === VERBATIM_MATERIAL_REVIEW_PROJECTION);
+  same(marked, linkedTerms, "V4 course inputs must mark precisely the source-linked items with retained terms");
   same(await currentSourceDigest(), beforeHash, "product source changed during execution");
   const truncated = captures.filter(c => c.accounting.audit.extractionRead === "output-limit").map(c => ({
     documentId: c.documentId, maxTokens: c.accounting.audit.metadataOutputTokens, assistantCharacters: c.rawAssistant.assistantContent?.length ?? 0 }));
@@ -318,9 +329,15 @@ async function main(directory) {
   }
   const termOrigins = compareTerms(baseline, candidate, data.terms, captures);
   const changes = compareScoring(baseline, candidate);
-  const report = { schemaVersion: "modal-offline-component-replay-20261122-v1", mode: "offline-components", originalCommit,
+  check(fetchAttempts === 0, "unexpected network attempt");
+  const report = { schemaVersion: "modal-offline-component-replay-v2", mode: "offline-components", originalCommit,
     newModelCalls: 0, nativePlanExecutions: 0, gateApproved: false, releaseApproved: false,
     sourceInputs: pins, baselineReferenceFilesVerified: references.integrityFiles.length, candidateProduct: beforeHash,
+    checkoutCommit: git(["rev-parse", "HEAD"]).toString().trim(), fetchAttempts,
+    candidateCourseInput: { projection: VERBATIM_MATERIAL_REVIEW_PROJECTION, snapshots: newRows.filter(row => row.projection).length,
+      items: snapshotItems.length, sourceLinkedItemsWithTerms: linkedTerms.length, markedItems: marked.length,
+      retainedTermsOnMarkedItems: marked.reduce((n, item) => n + item.skillLabels.length, 0),
+      learningIntentView: view, userConfirmationsPerformed: 0, planWrites: 0 },
     replayScriptSha256: sha(await readFile(fileURLToPath(import.meta.url))), bodiesRead: { qualification: 24, supplement: 6 },
     finishEvidence: { captured: 24, reconstructedStopForPreviouslyParsedSupplementBodies: 6 }, truncated,
     baseline: metrics(baseline), newDecodeAndProjectionWithHistoricalCourse: metrics(withHistoricalCourse), candidate: metrics(candidate),
@@ -331,7 +348,8 @@ async function main(directory) {
 const outputName = process.argv[2];
 check(process.argv.length <= 3 && (!outputName || /^[a-z0-9][a-z0-9-]{1,100}\.json$/u.test(outputName)), "expected an optional new private summary filename");
 // No transport is used by any replay operation. Also fail closed if an imported component tries fetch.
-globalThis.fetch = () => { throw new Error("Modal replay: unexpected network request"); };
+let fetchAttempts = 0;
+globalThis.fetch = () => { fetchAttempts++; throw new Error("Modal replay: unexpected network request"); };
 const temporary = await mkdtemp(path.join(tmpdir(), "arc-modal-replay-"));
 try {
   const report = await main(temporary);

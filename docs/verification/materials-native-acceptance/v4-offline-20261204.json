@@ -1,0 +1,416 @@
+{
+  "schemaVersion": "materials-offline-planning-receipt-v1",
+  "applicationCommit": "a48b9a8f8bfcd0a123d14d6423602b2927d23a6b",
+  "checkoutCommit": "a9c7243442d708b42f444603d1c3ac7e04ca0995",
+  "nativeProtocolId": "materials-native-planning-20261119-v1",
+  "scope": "Offline replay of 30 historical synthetic receipts, English UI, and 14 fresh native planning cases",
+  "replay": {
+    "file": "modal-offline-component-replay-02.json",
+    "sha256": "0957374b6f66c83aaf23d638172c2d16a5911672379f7ecb41254b42e852bea1",
+    "script": {
+      "path": "docs/verification/materials-quality-next/replay-modal-components.mjs",
+      "sha256": "60782cf06f4540ed22fe06ca8675cc39b82686c4bf588a8c609be3437168ac64"
+    },
+    "source": {
+      "files": 443,
+      "sha256": "43b67b381da356cf829476b07dec5a153200a086ab58e65a0a9f5c20ba6f6eb1"
+    },
+    "inputDigests": {
+      "qualityReport": "0ba871476e8381cfe9a1786cb9deceb0d21344df11d812a728486dc1c126e3ae",
+      "qualificationResult": "b3bb89aa0b40973417154322d2eb79ab7d9320ce48341cc408c393a9768c8d72",
+      "qualificationJournal": "a1c61a7f7e5714a26d238d1b4530971d7f311cc8c0f3089d322286e231e5b097",
+      "supplementResult": "62240156cdb7b0c4c951071e316293e678267e82e78f3acf1cd0b1a589cd1675",
+      "receiptAudit": "3e0e22cd73b8e35ab984a2bd6509f0ac4adea252f3c5adcb465114f9144c5857",
+      "termAudit": "77c6b7583490e346fad59442dcba7d21c0cf013e03addc7aa56f62a6f6b88685",
+      "requestBindings": "c16349e254118befba96cb9b729acec998aceaa3d4762ac83a4ebd926a5bf981"
+    },
+    "referenceFiles": 253,
+    "finishEvidence": {
+      "captured": 24,
+      "reconstructedStopForPreviouslyParsedSupplementBodies": 6
+    },
+    "courseInput": {
+      "projection": "verbatim-skill-mentions-v4",
+      "snapshots": 25,
+      "items": 68,
+      "sourceLinkedItemsWithTerms": 62,
+      "markedItems": 62,
+      "retainedTermsOnMarkedItems": 98,
+      "learningIntentView": "simulated-explicit-choice",
+      "userConfirmationsPerformed": 0,
+      "planWrites": 0
+    },
+    "baseline": {
+      "documents": 30,
+      "drafts": 25,
+      "projected": 25,
+      "truncated": 5,
+      "sourcePassed": 8,
+      "sourceStatus": "failed",
+      "fields": {
+        "legacyRecall": [
+          47,
+          84
+        ],
+        "criticalRecall": [
+          47,
+          84
+        ],
+        "jdClassification": [
+          29,
+          32
+        ],
+        "sourceValidity": [
+          96,
+          96
+        ],
+        "additionalRecall": [
+          2,
+          2
+        ]
+      },
+      "courseStatus": "failed",
+      "matchedCourse": 87,
+      "expectedCourse": 90,
+      "outsideReference": 14,
+      "receivedCourse": 104
+    },
+    "candidate": {
+      "documents": 30,
+      "drafts": 25,
+      "projected": 25,
+      "truncated": 5,
+      "sourcePassed": 11,
+      "sourceStatus": "failed",
+      "fields": {
+        "legacyRecall": [
+          52,
+          84
+        ],
+        "criticalRecall": [
+          52,
+          84
+        ],
+        "jdClassification": [
+          29,
+          32
+        ],
+        "sourceValidity": [
+          96,
+          96
+        ],
+        "additionalRecall": [
+          2,
+          2
+        ]
+      },
+      "courseStatus": "failed",
+      "matchedCourse": 95,
+      "expectedCourse": 95,
+      "outsideReference": 9,
+      "receivedCourse": 104
+    }
+  },
+  "ui": {
+    "acceptedDate": "2026-12-04",
+    "acceptedSource": "a9c7243442d708b42f444603d1c3ac7e04ca0995",
+    "uiTestPath": "tests/components/material-adoption-persistence.test.tsx",
+    "uiCases": 6,
+    "testSha256": "ff808ea97a5da3c82eee05709243345a977f950062d5df79aa773ee64b9cfbdc",
+    "resultSha256": "92540e43009144ae9c4b3e798d3c1532fdc788a698a6b36ab3d7125b8be35b12",
+    "description": "Current English UI suite executed locally before this native collection."
+  },
+  "harnessPreparer": {
+    "path": "docs/verification/materials-native-acceptance/prepare-english-ui-matrix.mjs",
+    "sha256": "9722c4c1bbc2fe01daeabf3d06fd713dc7fd54278a4c22cce004bc7b0c825227"
+  },
+  "course": {
+    "binding": {
+      "path": "docs/verification/materials-native-acceptance/course-binding.integrated.json",
+      "sha256": "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a"
+    },
+    "snapshot": {
+      "path": "docs/verification/materials-native-acceptance/course-reference.integrated.snapshot.json",
+      "sha256": "bf5a670ac1be78c4e8000a895384b2eb5366b1534b19c5571b051115f37c132b"
+    },
+    "review": {
+      "path": "docs/verification/materials-native-acceptance/integrated-course-review-receipt.json",
+      "sha256": "e18eae6e138179ba87c7e4d2a3f765948422aa4285f72d55908f8a0a0e7a1779"
+    },
+    "teachingUnits": 48,
+    "dependencies": 85,
+    "frozenAssets": 26,
+    "frozenInputs": 5
+  },
+  "native": {
+    "collectionRuns": 1,
+    "caseRetries": 0,
+    "counts": {
+      "passed": 14,
+      "failed": 0,
+      "notCollected": 0
+    },
+    "assertionGroups": 66,
+    "sourceFiles": 147,
+    "sourceClosureSha256": "2e71f7c3a525734e0cadc52c7a9e6acf7beda49f88fdd754d755fe70d4f41d81",
+    "workerBundleSha256": "72ba9c59b1a7c73b7e3a91f4946024da1dc1a51e1b2315a53489c5acfc90b6f4",
+    "runtimeSha256": "93b256a65d98efdfcf7485fbc6f55cb5c936bb546a9ecbfcd25d844747ddb168",
+    "manifestSha256": "975d03b832c07ac3825996e522fd028013229fabdbf2f0bd57afde8ab1c3e24e",
+    "indexSha256": "a922651985a3584551685a8474840310f19e063d9df6b7dc0c28e707a4790395",
+    "checkSha256": "ee85dc99d48b5636fbb8cdfc5e99923919504c06bf9515284c27e4e73f6976d3",
+    "inputSha256": "f580643545d89fee1e1f9baccb9aeb2e7d7cd41e61155c6178599d267572b5a7",
+    "checkerSha256": "3e0b3c066188f41a7686a287d574b92d4b5b17681df1e5a663ae43c24c6ec32f",
+    "startedAt": "2026-12-04T12:22:28.734Z",
+    "completedAt": "2026-12-04T12:24:04.087Z",
+    "sourceDrift": [],
+    "outboundAttempts": 0,
+    "cases": [
+      {
+        "id": "fact-confirm-only",
+        "layer": "native-document-services-existing-plan",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "74b67bde88d7b24e3c536d45af82c710c915d333ed29e0edcece0b855f5fe070"
+      },
+      {
+        "id": "explicit-guided-self-adopt",
+        "layer": "accepted-ui-evidence-plus-native-initial-generation",
+        "status": "passed",
+        "assertionGroups": 3,
+        "resultSha256": "6bd511eee5d7646eb073f3ec7cc678f0ef12449947755a25fb0d8c335a0026ee"
+      },
+      {
+        "id": "reject-batch-independent",
+        "layer": "actual-adoption-contract-plus-accepted-ui-evidence",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "06640d453546ec2d1a8efde9e5cb2bce883d2e7756e43df004ecf51998e5fd0b"
+      },
+      {
+        "id": "explicit-single-independent",
+        "layer": "accepted-ui-evidence-plus-native-initial-generation",
+        "status": "passed",
+        "assertionGroups": 3,
+        "resultSha256": "be6889ca03b0cfda9334b895f7449cd698689d090ff08c39cddbee6d7afb06df"
+      },
+      {
+        "id": "unadopted-learning-intent",
+        "layer": "native-context-services-existing-plan",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "3a6fbdfd4ba9b555daa4268f79032c543e82944590cc0189d03414b46f14b55b"
+      },
+      {
+        "id": "explicit-adopt-soft-focus",
+        "layer": "native-context-proposal-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "855c456ef7687857283a8d2362f9842ceb6e113df215c70e5ad8f3cbd2db0dae"
+      },
+      {
+        "id": "withdraw-focus",
+        "layer": "native-item-intent-withdrawal-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "9c85341d44b302e33fd41754ad9bd17536a1e974b22b584a8df22958ae66da7a"
+      },
+      {
+        "id": "delete-material",
+        "layer": "native-document-deletion-and-replay-guards",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "24153252ad7635045a372edd9e08557005cfade73b0ef75d8d93873acc3e9168"
+      },
+      {
+        "id": "exclude-individual-term",
+        "layer": "native-exact-term-choice-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "3b16553759a4b44e3f33c4343c29236b32d7ab9b3a811e9b6cef75c7527bc1be"
+      },
+      {
+        "id": "replace-primary-jd-same-job",
+        "layer": "native-current-versus-proposed-primary-selection",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "3677b21398dbfe0973115c44dbc9f5f03bd07bfaf67be93a421fce78fab0fb50"
+      },
+      {
+        "id": "accept-current-primary-jd-preview",
+        "layer": "native-atomic-proposal-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "055983ffe30680a0637852a5edccad07d9e89618a72f4afb7255545cc48d0141"
+      },
+      {
+        "id": "secondary-jd-cannot-add-must",
+        "layer": "native-primary-authority-and-optional-soft-intent",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "08c624d6decd01b0940c9b88efedde740fd4794f7b24ac7efe96cdd0e4e86624"
+      },
+      {
+        "id": "unresolved-conflict-not-hard-resolved",
+        "layer": "native-confirmation-guard-with-declared-upstream-review-fixture",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "b0a6f96df0a811355f18915f7653a3a7c89d3bcd36298c0b734d39197235acb4"
+      },
+      {
+        "id": "stale-preview-reject",
+        "layer": "native-selection-invalidation-and-acceptance-guard",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "e670611834f96a44a0b3e3924c453c2843818b31ee5b1baed6b7bcc4da7f1f29"
+      }
+    ]
+  },
+  "archive": {
+    "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261204-v4.zip",
+    "sha256": "3a9ec693606a9a7c36c140860afa7d4b1b1524157a2372c005fd9bd9f4679f71",
+    "bytes": 2910990,
+    "entries": [
+      {
+        "path": "english-ui-v4-20261204-01/check-planning.mjs",
+        "bytes": 28588,
+        "sha256": "3e0b3c066188f41a7686a287d574b92d4b5b17681df1e5a663ae43c24c6ec32f"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/collect-planning.mjs",
+        "bytes": 9375,
+        "sha256": "ef747d47f4fc6305b0c3ccaa800c7e9eefb1d0fa15e8224b2b5a47ef3686b2d6"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/english-ui.json",
+        "bytes": 3197,
+        "sha256": "92540e43009144ae9c4b3e798d3c1532fdc788a698a6b36ab3d7125b8be35b12"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/planning-inputs.json",
+        "bytes": 7943,
+        "sha256": "f580643545d89fee1e1f9baccb9aeb2e7d7cd41e61155c6178599d267572b5a7"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/planning-protocol-review.md",
+        "bytes": 1095,
+        "sha256": "f8c9c06f312f2313cd575cdbee9fbe0989582ee36e5cfc1096f5a85d85593363"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/planning-protocol.md",
+        "bytes": 10042,
+        "sha256": "05ce37e642c8cc3d8375e86f53f013d334c530b51a7792af2b82ace9d14c2a34"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/planning-worker.ts",
+        "bytes": 26576,
+        "sha256": "7d82e3e0ac65c21bd8934b7d0f7e63e995849512371b0b08540c94dd9c72e201"
+      },
+      {
+        "path": "english-ui-v4-20261204-01/ui-binding.json",
+        "bytes": 453,
+        "sha256": "577164b045c9433fdcfeddf13dae37f693abe006e813584687191611e2f2b99f"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/accept-current-primary-jd-preview.json",
+        "bytes": 3371693,
+        "sha256": "055983ffe30680a0637852a5edccad07d9e89618a72f4afb7255545cc48d0141"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/check.json",
+        "bytes": 12267,
+        "sha256": "ee85dc99d48b5636fbb8cdfc5e99923919504c06bf9515284c27e4e73f6976d3"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/collection.json",
+        "bytes": 4384,
+        "sha256": "a922651985a3584551685a8474840310f19e063d9df6b7dc0c28e707a4790395"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/delete-material.json",
+        "bytes": 2727162,
+        "sha256": "24153252ad7635045a372edd9e08557005cfade73b0ef75d8d93873acc3e9168"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/exclude-individual-term.json",
+        "bytes": 2672719,
+        "sha256": "3b16553759a4b44e3f33c4343c29236b32d7ab9b3a811e9b6cef75c7527bc1be"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/explicit-adopt-soft-focus.json",
+        "bytes": 2695011,
+        "sha256": "855c456ef7687857283a8d2362f9842ceb6e113df215c70e5ad8f3cbd2db0dae"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/explicit-guided-self-adopt.json",
+        "bytes": 757121,
+        "sha256": "6bd511eee5d7646eb073f3ec7cc678f0ef12449947755a25fb0d8c335a0026ee"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/explicit-single-independent.json",
+        "bytes": 713939,
+        "sha256": "be6889ca03b0cfda9334b895f7449cd698689d090ff08c39cddbee6d7afb06df"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/fact-confirm-only.json",
+        "bytes": 1745896,
+        "sha256": "74b67bde88d7b24e3c536d45af82c710c915d333ed29e0edcece0b855f5fe070"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/manifest.json",
+        "bytes": 46579,
+        "sha256": "975d03b832c07ac3825996e522fd028013229fabdbf2f0bd57afde8ab1c3e24e"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/reject-batch-independent.json",
+        "bytes": 1112235,
+        "sha256": "06640d453546ec2d1a8efde9e5cb2bce883d2e7756e43df004ecf51998e5fd0b"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/replace-primary-jd-same-job.json",
+        "bytes": 3163279,
+        "sha256": "3677b21398dbfe0973115c44dbc9f5f03bd07bfaf67be93a421fce78fab0fb50"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/secondary-jd-cannot-add-must.json",
+        "bytes": 1815657,
+        "sha256": "08c624d6decd01b0940c9b88efedde740fd4794f7b24ac7efe96cdd0e4e86624"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/stale-preview-reject.json",
+        "bytes": 3073302,
+        "sha256": "e670611834f96a44a0b3e3924c453c2843818b31ee5b1baed6b7bcc4da7f1f29"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/unadopted-learning-intent.json",
+        "bytes": 1579359,
+        "sha256": "3a6fbdfd4ba9b555daa4268f79032c543e82944590cc0189d03414b46f14b55b"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/unresolved-conflict-not-hard-resolved.json",
+        "bytes": 1776115,
+        "sha256": "b0a6f96df0a811355f18915f7653a3a7c89d3bcd36298c0b734d39197235acb4"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/withdraw-focus.json",
+        "bytes": 2681292,
+        "sha256": "9c85341d44b302e33fd41754ad9bd17536a1e974b22b584a8df22958ae66da7a"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261204-01/worker.mjs",
+        "bytes": 1206875,
+        "sha256": "72ba9c59b1a7c73b7e3a91f4946024da1dc1a51e1b2315a53489c5acfc90b6f4"
+      }
+    ]
+  },
+  "limits": {
+    "newModelCalls": 0,
+    "newModelCostUsd": 0,
+    "remoteMigrations": 0,
+    "deployments": 0,
+    "modelQualityApproved": false,
+    "gateApproved": false,
+    "releaseApproved": false,
+    "referenceCorpusSynthetic": true,
+    "physicalDeletionCleanup": "pending"
+  }
+}
