@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "materials-kimi-v4-keyless-preflight-v1",
+  "checkedAt": "2026-12-04T13:39:30.735Z",
+  "candidateCommit": "efa0ee75b08aff8aef30670b6f3651243be95502",
+  "checkedPacketCommit": "f667efe4ca352b043c152ba47c2eaabf3395b0a5",
+  "proposal": {
+    "path": "docs/verification/materials-quality-next/kimi-v4/proposal.json",
+    "sha256": "32ef0877bf9b34d3b294c3683b95fdabbc16aa227f2cd8a8ccb89277976e4f6f"
+  },
+  "sourceManifest": {
+    "path": "docs/verification/materials-quality-next/kimi-v4/source-manifest.json",
+    "sha256": "65e3e149c9d3cdcfe11ef4033fe8a18c0b564f94181ce5f44748e56558add3a3"
+  },
+  "requiredAttachments": 14,
+  "command": "node --import tsx scripts/materials-current-quality-operator.ts --verify <synthetic-packet-id> <synthetic-packet-sha256>",
+  "node": "24.14.1",
+  "mode": "isolated-keyless-cli",
+  "accountEvidence": "synthetic",
+  "credentialSupplied": false,
+  "externalOwnerAuthorization": false,
+  "exitCode": 0,
+  "stdout": {
+    "status": "verified-without-credential",
+    "inferenceRequests": 0
+  },
+  "stdoutSha256": "fbf718701c4e824ab76b668ed55da62bd12cf870acbc13cc7ea56e5d84af62ea",
+  "outboundGuard": {
+    "source": "docs/verification/materials-product-observations/evidence/offline-block-outbound.cjs.source.txt",
+    "sha256": "48332c5bcf02a17b7cc7fbf27e3771db7e8809afb36acd1c870b683909d10e9f",
+    "nonLoopbackDenials": 0
+  },
+  "registeredLedger": {
+    "readOnly": true,
+    "bytesUnchanged": true,
+    "countsUnchanged": true,
+    "filesUnchanged": true
+  },
+  "fixtureFilesUnchanged": true,
+  "startupSlotsCreated": 0,
+  "newModelChargesMicroUsd": 0,
+  "temporaryFixtureRemoved": true
+}

@@ -48,8 +48,22 @@ node --import tsx docs/verification/materials-quality-next/kimi-v4/freeze-reques
 
 10 个相关 Vitest 套件 330/330 通过，V4 的 Node 检查 18/18 通过。另在 11 月 22 日冻结的环境中，用当前回读器和评分适配器运行 6 项 V3 兼容检查，全部通过。全项目 TypeScript 及改动代码 ESLint 通过。对于异常的多选响应，采集保存首个选项的结束字段及产品解码器对整份响应的结论。整份响应被拒绝且首项显示截断时，保留原始拒绝、首项重放结果和空候选。此次新增外部模型请求及实际费用均为零。[两组端到端联测](staged-operator.test.mjs) · [原始回执与结算日志的回读测试](captures.test.mjs)
 
+## 正式入口的离线核验
+
+12 月 4 日在提交 `f667efe` 上直接运行 V4 的 `--verify`。此前的两组联测覆盖了采集和评分，这次核对实际命令如何读取操作包、两个配置、1,041 个源码文件及 14 个运行附件。临时测试目录使用合成账户信息和无对应密钥的指纹。命令退出码为 0，返回 `verified-without-credential`。外部连接尝试、推理请求和新增启动记录均为 0。原补充资料账本以只读方式打开，文件字节、运行数和尝试数前后一致，临时资料包已清理。[命令结果与来源摘要](keyless-preflight.json)
+
 ## 取得真实质量结果的步骤
 
 1. **获准联网后核验配置。** 核对当时的专用 key、余额、两组预算、工作区日志与缓存设置。在普通和严格 ZDR 目录查验同一 Modal 路由、模型、费率、上下文和 `max_tokens`、`response_format`、`reasoning`。两份历史目录仅能说明 11 月 22 日的情况。[历史目录记录](../route-review-20261122-modal.md)
+
+   从资料仓库根目录运行以下两条只读命令。第一条检查 V4 的普通与严格 ZDR 目录，第二条在 PowerShell 7.2 或更高版本中隐藏输入已保存的专用 key。
+
+   ```powershell
+   node --import tsx scripts/materials-current-quality-operator.ts --inspect-verbatim-route
+   & '.\scripts\invoke-materials-current-quality.ps1' -CheckOnly
+   ```
+
+   第二条命令只查一次 key 元数据。用返回的指纹核对原专用 key，再从 `amounts` 和有效剩余额度计算拟申请的累计上限。无包预检的 `eligibleForProposedRun` 仍按旧的 3.00 美元累计上限判断，V4 正式入口核对新授权书中的精确额度。另从同一工作区读取 Credits 和账户隐私设置，记录时间、账户及生效的配置。[PowerShell 入口](../../../../scripts/invoke-materials-current-quality.ps1) · [额度与目录核对实现](../../../../scripts/materials-current-quality-operator.ts)
+
 2. **集中申请一次新授权。** 提交端点、源码、30 份合成资料、两组金额、实际需要的 key 累计额度和两小时时窗。要求严格 ZDR，关闭回退、训练、平台正文日志、平台响应缓存及外部追踪。上游可能存在保留时长未公布的隐式内存缓存，另有 CSAM 在途筛查、报告及依法保留例外。11 月 22 日的授权已用完。[前一轮条款](../modal-authorization.md)
 3. **获批后采集并判定。** 首份 chat 和 generation 回执须在身份、模型、端点、token 和费用上配对成功。验收需要 30 份互异且已结算的回执、全部原文和课程评分通过，并确认原生规划证据仍适用。逐份检查必需字段和复核项，关键字段召回及 JD 分类各至少 90%，已返回来源可定位率为 100%。核对实际技能提名、课程 ID、映射依据和任务覆盖，额外提名计为错误。达到这些标准后提交 Gate 质量项审阅，之后仍有云环境验收与公开发布。[原文评分](../../materials-quality-v2/candidate-source.mjs) · [课程评分](../../materials-quality-v2/candidate-course.mjs)

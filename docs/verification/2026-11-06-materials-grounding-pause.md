@@ -8,6 +8,8 @@
 
 可恢复的候选源码为 `efa0ee75b08aff8aef30670b6f3651243be95502`。源码清单 SHA-256 为 `65e3e149c9d3cdcfe11ef4033fe8a18c0b564f94181ce5f44748e56558add3a3`，固定草案 SHA-256 为 `32ef0877bf9b34d3b294c3683b95fdabbc16aa227f2cd8a8ccb89277976e4f6f`。[源码清单](materials-quality-next/kimi-v4/source-manifest.json)
 
+已在资料包提交 `f667efe` 上补验正式命令 `--verify`。隔离的合成包通过两组配置及源码核对，命令在读取密钥前以 0 退出。实际账本字节与计数未变，新增启动记录、推理和费用均为零。公开草案仍待授权。[本次无密钥核验](materials-quality-next/kimi-v4/keyless-preflight.json)
+
 **下一步需要另行允许联网，只读刷新账户、隐私设置及两份端点目录。** 随后按当时数据确认累计额度、两组预算及两小时授权。11 月 22 日的授权已使用完，V4 的新提示和低推理强度尚无真实输出。此次软件联测不改变 B2 状态。[待授权草案](materials-quality-next/kimi-v4/proposal.json)
 
 ## 2026-12-04 V4 请求和离线评分准备
