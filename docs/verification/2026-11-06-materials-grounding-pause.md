@@ -6,6 +6,8 @@
 
 新一轮 24 份简历／JD 加 6 份补充资料的采集、结算和评分已用模拟传输走通。余额不足会在第 25 份发送前停止，补充资料的回执与前组重复时会在该份保留预留金额并停止。真实模型调用、费用、远程迁移和部署均为零。[两组联测](materials-quality-next/kimi-v4/staged-operator.test.mjs) · [候选与预算说明](materials-quality-next/kimi-v4/quality-preparation.md)
 
+可恢复的候选源码为 `efa0ee75b08aff8aef30670b6f3651243be95502`。源码清单 SHA-256 为 `65e3e149c9d3cdcfe11ef4033fe8a18c0b564f94181ce5f44748e56558add3a3`，固定草案 SHA-256 为 `32ef0877bf9b34d3b294c3683b95fdabbc16aa227f2cd8a8ccb89277976e4f6f`。[源码清单](materials-quality-next/kimi-v4/source-manifest.json)
+
 **下一步需要另行允许联网，只读刷新账户、隐私设置及两份端点目录。** 随后按当时数据确认累计额度、两组预算及两小时授权。11 月 22 日的授权已使用完，V4 的新提示和低推理强度尚无真实输出。此次软件联测不改变 B2 状态。[待授权草案](materials-quality-next/kimi-v4/proposal.json)
 
 ## 2026-12-04 V4 请求和离线评分准备

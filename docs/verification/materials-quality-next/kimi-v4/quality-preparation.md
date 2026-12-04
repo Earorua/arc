@@ -34,6 +34,8 @@ node --import tsx docs/verification/materials-quality-next/kimi-v4/freeze-reques
 
 ## 两组回执如何进入评分
 
+待授权候选提交为 `efa0ee75b08aff8aef30670b6f3651243be95502`。源码清单固定 1,041 个文档目录以外的 Git 文件，另列出 14 个验收运行附件。草案中持有人授权、账户回读、累计额度、运行编号和有效时间均为空。实际批准时需要填入当轮证据。[待授权草案](proposal.json) · [源码清单](source-manifest.json)
+
 专用入口先核对持有人批准的累计额度、两组配置和请求清单。每次发送前重新核对模型目录、严格 ZDR 路由和实际请求的 SHA-256。前 24 份保存在逐份回执与结算日志中。只有这 24 份全部结算且回执互异，才重新检查余额、启动六份补充资料并绑定前组的回执编号。六份使用独立的本地 SQLite 账本。两组均保留实际响应的结束原因、用量、费用、原文摘要及解码结果。[采集入口](../../../../scripts/materials-current-quality-operator.ts) · [六份资料账本](../../../../scripts/materials-supplement-ledger.ts)
 
 评分器按操作包中的两个运行编号、两份授权摘要和候选提交重新打开账本，用实际发送的分段和保留的响应重做解码，核对入账条目，再送入产品的确认快照及原文和课程评分。模拟传输只能产出离线报告。产品默认入口继续使用其已有的模型资格。[回执核验](capture-integrity.ts) · [评分实现](../current-adapter.ts) · [专用路由的源码复核](provider-admission-review.json)
