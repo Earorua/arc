@@ -122,7 +122,8 @@
   },
   "harnessPreparer": {
     "path": "docs/verification/materials-native-acceptance/prepare-english-ui-matrix.mjs",
-    "sha256": "9722c4c1bbc2fe01daeabf3d06fd713dc7fd54278a4c22cce004bc7b0c825227"
+    "sha256": "9722c4c1bbc2fe01daeabf3d06fd713dc7fd54278a4c22cce004bc7b0c825227",
+    "sourceCommit": "a9660c690960df2bd59fb9b625cdcfb8b10f2c4e"
   },
   "course": {
     "binding": {
@@ -412,5 +413,38 @@
     "releaseApproved": false,
     "referenceCorpusSynthetic": true,
     "physicalDeletionCleanup": "pending"
+  },
+  "sourceAgreement": {
+    "originalReceipt": {
+      "commit": "a9660c690960df2bd59fb9b625cdcfb8b10f2c4e",
+      "path": "docs/verification/materials-native-acceptance/v4-offline-20261204.json",
+      "sha256": "35f0156d436577081e0a0327b7c738ee3cfd68a7550c6beee2868dd70ddf3e54"
+    },
+    "verifier": {
+      "path": "docs/verification/materials-native-acceptance/verify-english-native-source.mjs",
+      "sha256": "1449586211653345344abd4c0b3dcd39f457ebf576f0b7121d0540d224335ab5"
+    },
+    "regressionTests": {
+      "path": "docs/verification/materials-native-acceptance/verify-english-native-source.test.mjs",
+      "sha256": "628c19cf491536157ad2ff9cb13efd78715c5ed7a2b9137cd72c36d63a9059d4"
+    },
+    "generator": {
+      "path": "docs/verification/materials-native-acceptance/prepare-english-ui-matrix.mjs",
+      "sha256": "61029402656abb7d9fc361feff3f243c50ca47fa9e7775f06dfca8e7858fd64f"
+    },
+    "sameCommit": "a9c7243442d708b42f444603d1c3ac7e04ca0995",
+    "nativeApplicationAndWorkerFiles": 66,
+    "localMigrationFiles": 16,
+    "observationCasesReused": 14,
+    "behaviorGroupsRechecked": 66,
+    "additionalNativeExecutions": 0,
+    "additionalUiExecutions": 0,
+    "recheckedResult": {
+      "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261204-v4-source-check.json",
+      "sha256": "cec6cc6d716cd0e329cdddf91942145ed178cf226246c49ef5a2d050fa180a07"
+    },
+    "recheckedCheckerSha256": "890bc68f6355089a1acf6c33f39b5ed362bb9274e6fdb88bd01c7ca32a9c641a",
+    "orderedMigrationInventoryVerified": true,
+    "targetedSourceChecksPassed": 4
   }
 }

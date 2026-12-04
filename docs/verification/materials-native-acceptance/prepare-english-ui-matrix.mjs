@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkerForEnglishUI } from "./verify-english-native-source.mjs";
 
 const original = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(original, "../../..");
@@ -36,6 +37,7 @@ const testSha256 = "ff808ea97a5da3c82eee05709243345a977f950062d5df79aa773ee64b9c
 const commit = git("rev-parse", "HEAD").toString().trim();
 const checkedPaths = ["app", "worker", "tests", "drizzle", "package.json", "package-lock.json", "vitest.config.ts"];
 function verifyTestSource() {
+  assert.equal(git("rev-parse", "HEAD").toString().trim(), commit, "Checkout changed during the UI test");
   assert.equal(git("status", "--porcelain", "--untracked-files=all", "--", ...checkedPaths).length, 0, "UI test source differs from the recorded commit");
   assert.equal(digest(git("show", commit + ":" + uiTest)), testSha256);
   assert.equal(digest(readFileSync(path.join(root, uiTest))), testSha256);
@@ -77,21 +79,8 @@ save("planning-inputs.json", json({ ...historicalInputs, reuse }));
 for (const name of ["collect-planning.mjs", "planning-worker.ts"]) save(name, reviewedBytes(name));
 for (const name of ["planning-protocol.md", "planning-protocol-review.md"]) save(name, readFileSync(path.join(original, name)));
 
-// Replace only the two historical UI citations in a separate checker. Each
-// native behavior assertion is preserved. Bind these citations to the actual
-// test report, including its source revision and exact bytes.
-function replaceOnce(source, before, after) {
-  assert.equal(source.split(before).length, 2, "Historical checker citation changed: " + before);
-  return source.replace(before, () => after);
-}
-const checkUI = "assert.deepEqual(result.evidenceReuse, verifiedEnglishUI);";
-let checker = replaceOnce(originalChecker, "export function checkCase(result) {",
-  "const verifiedEnglishUI = " + JSON.stringify(reuse) + ";\n" +
-  'assert.equal(sha256(readFileSync(new URL("./english-ui.json", import.meta.url))), verifiedEnglishUI.resultSha256);\n' +
-  "export function checkCase(result) {");
-checker = replaceOnce(checker,
-  'assert.equal(result.evidenceReuse.acceptedDate, "2026-11-09"); assert.equal(result.evidenceReuse.uiCases, 5);', checkUI);
-checker = replaceOnce(checker, "assert.equal(result.evidenceReuse.uiCases, 5); unchanged(before, after);",
-  checkUI + " unchanged(before, after);");
-save("check-planning.mjs", checker);
+const verifierName = "verify-english-native-source.mjs";
+const verifier = readFileSync(path.join(original, verifierName));
+save(verifierName, verifier);
+save("check-planning.mjs", checkerForEnglishUI(originalChecker, reuse, digest(verifier)));
 console.log(JSON.stringify({ harness: path.relative(root, harness), matrixName, reuse }));
