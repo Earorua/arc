@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as api from "./references.mjs";
+
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+const native = "docs/verification/materials-native-acceptance";
+const segmenter = "scripts/materials-qualification-inputs.ts";
+const receiptPath = native + "/v4-offline-20261204.json";
+const reviewed = JSON.parse(await readFile(path.join(root, receiptPath)));
+let loaded;
+function references() {
+  return loaded ??= api.loadV4ReviewedReferences();
+}
+
+test("binds the historical gold and actual course to the corrected December native and English UI observations", async () => {
+  const refs = await references();
+  assert.equal(refs.schemaVersion, "materials-v4-reviewed-references-v1");
+  assert.equal(refs.source.documents.length, 30);
+  assert.equal(refs.corpora.length, 30);
+  assert.equal(refs.corpora.some(doc => Object.hasOwn(doc, "fields")), false);
+  assert.ok(refs.course && refs.skillIds.includes("testing"));
+  assert.deepEqual(refs.skillIds, refs.snapshot.inventory.blueprintSkillIds);
+  assert.deepEqual(refs.integratedCourse, { valid: true, frozenAssetsChecked: 26, frozenInputsChecked: 5, dependencies: 85, teachingUnits: 48 });
+  assert.equal(refs.nativeBehaviorReuse.nativeCasesPassed, 14);
+  assert.equal(refs.nativeBehaviorReuse.assertionGroups, 66);
+  assert.equal(refs.nativeBehaviorReuse.uiCasesPassed, 6);
+  assert.equal(refs.nativeBehaviorReuse.acceptedSource, reviewed.ui.acceptedSource);
+  assert.equal(refs.nativeBehaviorReuse.sourceClosureDigest, reviewed.native.sourceClosureSha256);
+  assert.deepEqual(refs.nativeBehaviorReuse.sourceAgreement, reviewed.sourceAgreement);
+  assert.equal(refs.nativeBehaviorReuse.newExecution, false);
+  assert.deepEqual(refs.digests.candidateProduct, reviewed.replay.source);
+  assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
+  assert.equal(refs.digests.nativeArchive, reviewed.archive.sha256);
+  assert.equal(refs.digests.englishUiTest, reviewed.ui.testSha256);
+  assert.equal(refs.digests.englishUiResult, reviewed.ui.resultSha256);
+  assert.equal(Object.keys(refs.digests.assets).length, 26);
+  assert.equal(refs.digests.frozenInputs.length, 5);
+  assert.equal(refs.integrityFiles.find(file => file.path === segmenter)?.sha256,
+    "0027b1ae7873e19f01567b54f0afab4488fbaa00b9a754990cb7f10715072100");
+  assert.ok(Object.isFrozen(refs.source.documents[0]) && Object.isFrozen(refs.nativeBehaviorReuse.sourceAgreement));
+  assert.ok(api.isV4ReviewedReferences(refs));
+  await api.assertV4ReviewedReferences(refs);
+});
+
+test("report credentials cannot be obtained by cloning a reviewed object or passing reference data as a root", async () => {
+  const refs = await references();
+  const clone = structuredClone(refs);
+  assert.equal(api.isV4ReviewedReferences(clone), false);
+  await assert.rejects(api.assertV4ReviewedReferences(clone), /unverified/u);
+  await assert.rejects(api.loadV4ReviewedReferences({ root, ...clone }), /root must be a local path/u);
+});
+
+test("rechecks actual files and inventories after loading, independently of later execution tooling", async t => {
+  const refs = await references();
+  const dir = await mkdtemp(path.join(tmpdir(), "arc-v4-references-"));
+  t.after(async () => {
+    assert.equal(path.dirname(path.resolve(dir)), path.resolve(tmpdir()));
+    assert.match(path.basename(dir), /^arc-v4-references-/u);
+    await rm(dir, { recursive: true, force: true });
+  });
+  for (const file of refs.integrityFiles) {
+    const target = path.join(dir, file.path);
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(path.join(root, file.path), target);
+  }
+  const copy = await api.loadV4ReviewedReferences(dir);
+  for (const file of ["worker/document-executor/source-span-extraction.ts", "app/lib/materials/skill-mapper.ts",
+    reviewed.ui.uiTestPath, "tests/helpers/material-planning.ts", "drizzle/0012_account_recovery.sql", segmenter,
+    "docs/verification/materials-quality-v2/annotations.draft.json", "tests/fixtures/documents/supplement-quality-corpus.json",
+    reviewed.course.snapshot.path, reviewed.archive.path, reviewed.sourceAgreement.verifier.path, reviewed.sourceAgreement.recheckedResult.path]) {
+    const target = path.join(dir, file);
+    const bytes = await readFile(target);
+    await writeFile(target, Buffer.concat([bytes, Buffer.from("\n")]));
+    await assert.rejects(api.assertV4ReviewedReferences(copy), error => error.message.includes(file), file);
+    await writeFile(target, bytes);
+  }
+  for (const file of ["app/unreviewed-file.ts", "drizzle/0015_extra.sql"]) {
+    const target = path.join(dir, file);
+    await writeFile(target, "\n");
+    await assert.rejects(api.assertV4ReviewedReferences(copy), /inventory/u);
+    await rm(target);
+  }
+  await mkdir(path.join(dir, "scripts"), { recursive: true });
+  await writeFile(path.join(dir, "scripts/materials-qualification-capture.ts"), "// A new capture tool has its own candidate binding.\n");
+  await api.assertV4ReviewedReferences(copy);
+
+  const { commit, path: file } = reviewed.sourceAgreement.originalReceipt;
+  const original = execFileSync("git", ["show", commit + ":" + file], { cwd: root, windowsHide: true });
+  await writeFile(path.join(dir, receiptPath), original);
+  await assert.rejects(api.loadV4ReviewedReferences(dir), error => error.message.includes(receiptPath));
+  await assert.rejects(api.assertV4ReviewedReferences(copy), error => error.message.includes(receiptPath));
+  await copyFile(path.join(root, receiptPath), path.join(dir, receiptPath));
+
+  await t.test("tsx must resolve the reviewed scoring and verification modules to their .mjs files", async () => {
+    const { register } = await import("tsx/esm/api");
+    const unregister = register();
+    try {
+      const scorer = "docs/verification/materials-quality-v2";
+      const paths = [scorer + "/candidate-common", scorer + "/candidate-input", scorer + "/candidate-source", scorer + "/candidate-course",
+        scorer + "/capture-course-reference", native + "/verify-integrated-course-binding", native + "/verify-english-native-source"];
+      for (const name of paths) {
+        const expected = pathToFileURL(path.join(dir, name + ".mjs")).href;
+        const shadow = path.join(dir, name + ".mts");
+        await writeFile(shadow, "export {};\n");
+        assert.equal(import.meta.resolve(expected), pathToFileURL(shadow).href);
+      }
+      const mismatches = error => paths.every(name => error.message.includes(name + ".mjs"));
+      await assert.rejects(api.assertV4ReviewedReferences(copy), mismatches);
+      await assert.rejects(api.loadV4ReviewedReferences(dir), mismatches);
+    } finally { await unregister(); }
+  });
+});
