@@ -6,7 +6,8 @@ import { documentAnalysisConfigurationSchema, documentRoutingPolicySchema } from
 import { documentCandidatesSchema, documentCandidateReviewPointsSchema, materialDigestSchema, materialIdSchema, materialTimestampSchema, materialVersionSchema } from "../app/contracts/documents";
 import { validateDocumentExtraction } from "../app/server/documents/extraction-validator";
 import { documentReceiptRouteSchema, type DocumentReceiptAudit } from "../app/server/documents/provider-receipt";
-import { HttpDocumentAnalysisProvider, calculateDocumentReservation, documentProviderQualificationSchema, isDocumentProviderQualified, type DocumentFetch } from "../worker/document-executor/provider-http";
+import { HttpDocumentAnalysisProvider, VERBATIM_QUALITY_GROUP_BUDGETS, calculateDocumentReservation, documentProviderQualificationSchema,
+  isDocumentProviderQualified, type DocumentFetch, type DocumentQualificationPurpose } from "../worker/document-executor/provider-http";
 import { corpusDigest, qualificationInput, qualificationSegments, QualificationRunError } from "./materials-qualification-inputs";
 import { readDiagnosticPilotConfiguration } from "./materials-diagnostic-pilot-policy";
 import { assertQualificationCaptureHasNoCredential, captureQualificationChat, emptyQualificationChat, type QualificationOutputCapture } from "./materials-qualification-capture";
@@ -35,7 +36,7 @@ const settingsSchema = z.object({
 }).strict();
 
 /** No defaults, shared Research credentials, or caller output can grant this authorization. */
-export function readQualificationConfiguration(env: Readonly<Record<string, string | undefined>>, now: Date, purpose?: "current-quality") {
+export function readQualificationConfiguration(env: Readonly<Record<string, string | undefined>>, now: Date, purpose?: DocumentQualificationPurpose) {
   if (env.ARC_DOCUMENT_QUALIFICATION_ENABLED !== "true" || env.ARC_DOCUMENT_PILOT_ENABLED === "true") throw new QualificationRunError("qualification-disabled");
   let settings: z.infer<typeof settingsSchema>;
   let config: z.infer<typeof documentAnalysisConfigurationSchema>;
@@ -61,6 +62,7 @@ export function readQualificationConfiguration(env: Readonly<Record<string, stri
     || authorization.outputMicroUsdPerMillionTokens !== qualification.outputMicroUsdPerMillionTokens
     || authorization.corpusSha256 !== corpusDigest || corpus.documents.length !== authorization.maxRequests
     || !Number.isFinite(now.getTime()) || Date.parse(authorization.approvedAt) > now.getTime() || Date.parse(authorization.expiresAt) <= now.getTime()
+    || (purpose === "verbatim-quality" && authorization.totalBudgetMicroUsd !== VERBATIM_QUALITY_GROUP_BUDGETS["resume-jd"])
     || authorization.totalBudgetMicroUsd > config.userDailyMicroUsd
     || authorization.totalBudgetMicroUsd > config.globalDailyMicroUsd) {
     throw new QualificationRunError("qualification-authorization-mismatch");
@@ -132,7 +134,7 @@ type RunDependencies = {
 export type MaterialCollectionBeforeSend = (request: Readonly<{
   documentId: string; url: string; bodySha256: string | null; redirect: RequestRedirect | undefined;
 }>) => Promise<void>;
-type CaptureDependency = { capture?: (value: QualificationOutputCapture) => Promise<void>; beforeSend?: MaterialCollectionBeforeSend; purpose?: "current-quality" };
+type CaptureDependency = { capture?: (value: QualificationOutputCapture) => Promise<void>; beforeSend?: MaterialCollectionBeforeSend; purpose?: DocumentQualificationPurpose };
 type ExecutionDependencies = Omit<RunDependencies, "checkpoint"> & { checkpoint?: RunDependencies["checkpoint"] } & CaptureDependency;
 export function runDocumentQualification(env: Environment, dependencies: RunDependencies & CaptureDependency) {
   return runAuthorizedDocuments(env, dependencies, "full");
@@ -152,12 +154,17 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
     latestTime = Math.max(latestTime, time);
     return current;
   };
-  const purpose = profile === "full" && dependencies.capture && dependencies.beforeSend ? dependencies.purpose : undefined;
+  // Only full collection has a guarded handoff and an output sink. V4 requires both throughout the run.
+  const capture = profile === "full" ? dependencies.capture : undefined;
+  const beforeSend = profile === "full" ? dependencies.beforeSend : undefined;
+  const requestedPurpose = dependencies.purpose;
+  if (requestedPurpose === "verbatim-quality" && (typeof beforeSend !== "function" || typeof capture !== "function")) {
+    throw new QualificationRunError("qualification-authorization-mismatch");
+  }
+  const purpose = capture && beforeSend ? requestedPurpose : undefined;
   const settings = profile === "pilot" ? await readDiagnosticPilotConfiguration(env, now(), dependencies.mode)
     : { ...readQualificationConfiguration(env, now(), purpose), pilotScope: null, documents: corpus.documents, openLiveJournal: null };
   const { config, authorization, qualification, runId, reservationMicroUsd, pilotScope, documents: selected } = settings;
-  // The pilot's public dependency surface and live host do not acquire a capture capability.
-  const capture = profile === "full" ? dependencies.capture : undefined;
   const journal = settings.openLiveJournal ? await settings.openLiveJournal() : null;
   const persist = journal?.checkpoint ?? dependencies.checkpoint;
   if (!persist) throw new QualificationRunError("qualification-checkpoint-failed");
@@ -226,9 +233,9 @@ async function runAuthorizedDocuments(env: Environment, dependencies: ExecutionD
       }
       // The optional full-run hook can only refuse an already configured request.
       // Check before sent accounting; a local refusal releases its reservation.
-      if (profile === "full" && dependencies.beforeSend) {
+      if (beforeSend) {
         try {
-          await dependencies.beforeSend(Object.freeze({ documentId: document.id, url: String(url), redirect: init.redirect,
+          await beforeSend(Object.freeze({ documentId: document.id, url: String(url), redirect: init.redirect,
             bodySha256: typeof init.body === "string" ? createHash("sha256").update(init.body, "utf8").digest("hex") : null }));
         } catch { admissionReason = "operator-before-send-refused"; throw new Error("qualification-before-send"); }
       }
