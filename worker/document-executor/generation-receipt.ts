@@ -1,4 +1,4 @@
-import type { DocumentAnalysisConfiguration } from "../../app/server/documents/policy";
+import { KIMI_VERBATIM_TERMS_POLICY_ID, type DocumentAnalysisConfiguration } from "../../app/server/documents/policy";
 import type { DocumentReceiptClaim } from "../../app/server/documents/provider";
 import { DOCUMENT_METADATA_TIMEOUT_MS, MAX_DOCUMENT_METADATA_ATTEMPTS, type DocumentMetadataLookup,
   type DocumentReceiptAudit } from "../../app/server/documents/provider-receipt";
@@ -256,14 +256,35 @@ export async function auditDocumentGeneration(input: AuditInputs): Promise<Docum
   let result = audit;
   try {
     result = await withDocumentDeadline(input.signal, DOCUMENT_METADATA_TIMEOUT_MS, async (signal, checkTime) => {
+      // All reads spend the same attempt budget and deadline, including a failed connection.
+      const waitForNext = async (attempt: number, hint = 0) => {
+        if (attempt >= limit) return false;
+        const elapsed = offset();
+        const nextSlot = attempt * DOCUMENT_METADATA_TIMEOUT_MS / MAX_DOCUMENT_METADATA_ATTEMPTS;
+        const delay = Math.max(1000, nextSlot - elapsed, hint);
+        if (elapsed + delay >= DOCUMENT_METADATA_TIMEOUT_MS) return false;
+        await waitForLookup(delay, signal);
+        return true;
+      };
       for (let attempt = 1; attempt <= limit; attempt++) {
         checkTime();
         const startMs = offset();
         const lookup: DocumentMetadataLookup = { startMs, endMs: startMs, httpStatus: null, outcome: "transport-error" };
         lookups.push(lookup);
         active = lookup;
-        const response = await input.fetch(url.href, { method: "GET", redirect: "manual", signal,
-          headers: { authorization: "Bearer " + config.apiKey }, cache: "no-store" });
+        let response: Response;
+        try {
+          response = await input.fetch(url.href, { method: "GET", redirect: "manual", signal,
+            headers: { authorization: "Bearer " + config.apiKey }, cache: "no-store" });
+        } catch (error) {
+          checkTime();
+          // Only V4 metadata fetch failures before headers. Local refusals, aborts,
+          // invalid bodies and conflicting records must remain terminal.
+          if (config.providerPolicyId !== KIMI_VERBATIM_TERMS_POLICY_ID || !(error instanceof TypeError)) throw error;
+          finish("transport-error");
+          if (!await waitForNext(attempt)) break;
+          continue;
+        }
         try { checkTime(); }
         catch (error) { void response.body?.cancel().catch(() => {}); throw error; }
         const status = response.status;
@@ -288,13 +309,7 @@ export async function auditDocumentGeneration(input: AuditInputs): Promise<Docum
         const hint = boundedMetadataRetryAfter(response.headers.get("retry-after"), Date.now());
         if (hint !== undefined) lookup.retryAfterMs = hint;
         finish(response.redirected || (status >= 300 && status < 400) ? "redirect" : "http-status");
-        if (response.redirected || ![202, 404, 429, 502, 503, 504].includes(status) || attempt === limit) break;
-        // Fast transient responses used to spend all three reads in ~3s. Spread them over the existing 30s window.
-        const elapsed = offset();
-        const nextSlot = attempt * DOCUMENT_METADATA_TIMEOUT_MS / MAX_DOCUMENT_METADATA_ATTEMPTS;
-        const delay = Math.max(1000, nextSlot - elapsed, hint ?? 0);
-        if (elapsed + delay >= DOCUMENT_METADATA_TIMEOUT_MS) break;
-        await waitForLookup(delay, signal);
+        if (response.redirected || ![202, 404, 429, 502, 503, 504].includes(status) || !await waitForNext(attempt, hint)) break;
       }
       return { ...audit, status: "metadata-unavailable" as const };
     });

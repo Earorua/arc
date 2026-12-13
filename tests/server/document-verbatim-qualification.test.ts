@@ -5,7 +5,8 @@ import verbatim from "../../docs/verification/materials-quality-next/kimi-v4/req
 import modal from "../../docs/verification/materials-quality-next/modal-request-bindings.json";
 import moonshot from "../../docs/verification/materials-quality-next/request-draft/manifest.json";
 import { documentAnalysisMetadataSchema } from "../../app/server/documents/policy";
-import { documentProviderQualificationSchema, isDocumentProviderQualified, type DocumentFetch } from "../../worker/document-executor/provider-http";
+import { documentProviderQualificationSchema, HttpDocumentAnalysisProvider, isDocumentProviderQualified, type DocumentFetch } from "../../worker/document-executor/provider-http";
+import { documentReceiptAuditSchema } from "../../app/server/documents/provider-receipt";
 import { readQualificationConfiguration, runDocumentQualification, type QualificationCheckpoint } from "../../scripts/materials-qualification-runner";
 import type { QualificationOutputCapture } from "../../scripts/materials-qualification-capture";
 import { fixtureGenerationResponse } from "../helpers/document-generation-response";
@@ -163,6 +164,52 @@ it("holds the first V4 reservation on a sub-microdollar cost disagreement and pr
     audit: { status: "cost-conflict", conflictingCostsUsd: { chat: "0.0000071", generation: "0.000007" } } });
   expect(checkpoints.map(row => row.type)).toEqual(["run-start", "reservation", "receipt", "settlement", "run-end"]);
 });
+
+it.each(["recover", "exhaust", "single", "abort", "denied"] as const)(
+  "bounds V4 receipt transport errors without replaying the chat request (%s)", async scenario => {
+    vi.useFakeTimers();
+    try {
+      const id = "gen-v4-transient", abort = new AbortController();
+      const config = { ...documentAnalysisMetadataSchema.parse(primary.config), apiKey: "offline-verbatim-fixture-key" };
+      const qualification = documentProviderQualificationSchema.parse({ ...primary.qualification, qualified: true });
+      let reads = 0;
+      const fetch = vi.fn<DocumentFetch>(async (_, init) => {
+        if (init?.method === "POST") return chat(id);
+        reads++;
+        if (scenario === "denied") throw new Error("supplement-request-refused");
+        if (scenario === "recover") {
+          if (reads === 1) return new Response(null, { status: 404 });
+          if (reads === 3) return fixtureGenerationResponse(id, config.model, qualification.receiptRoute);
+        }
+        if (scenario === "abort") abort.abort();
+        throw new TypeError("fetch failed", { cause: new Error("private network detail") });
+      });
+      const provider = new HttpDocumentAnalysisProvider(config, { qualification, fetch, purpose,
+        ...(scenario === "single" ? { singleMetadataRead: true as const } : {}) });
+      const pending = provider.analyze({ kind: "resume", text: "Synthetic.", segments: [{ id: "s", start: 0, end: 10 }],
+        textVersionId: "synthetic-one", outputSchemaVersion: "2026.11.1", providerPolicyId: config.providerPolicyId }, abort.signal);
+      await vi.runAllTimersAsync();
+      const result = await pending;
+      const attempts = scenario === "recover" || scenario === "exhaust" ? 3 : 1;
+      expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", ...Array(attempts).fill("GET")]);
+      for (const [url, init] of fetch.mock.calls.slice(1)) {
+        expect(String(url)).toBe("https://openrouter.ai/api/v1/generation?id=" + id);
+        expect(init).toMatchObject({ redirect: "manual", cache: "no-store" });
+        expect(init?.body).toBeUndefined();
+      }
+      if (result.kind !== "received") throw new Error("Missing chat receipt");
+      const audit = documentReceiptAuditSchema.parse(result.audit);
+      expect(audit.metadataAttempts).toBe(attempts);
+      expect(audit.status).toBe(scenario === "recover" ? "verified" : scenario === "abort" ? "metadata-timeout" : "metadata-unavailable");
+      expect(audit.metadataLookups?.map(row => [row.startMs, row.httpStatus, row.outcome])).toEqual(scenario === "recover"
+        ? [[0, 404, "http-status"], [10_000, null, "transport-error"], [20_000, 200, "record"]]
+        : Array.from({ length: attempts }, (_, i) => [i * 10_000, null, scenario === "abort" ? "aborted" : "transport-error"]));
+      expect(result.actualMicroUsd).toBe(7);
+      expect(result.candidate !== null).toBe(scenario === "recover");
+      expect(JSON.stringify(result)).not.toContain("private network detail");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
 
 it("limits the first V4 receipt to three read-only lookups of its claimed generation and stops on failure", async () => {
   vi.useFakeTimers();
