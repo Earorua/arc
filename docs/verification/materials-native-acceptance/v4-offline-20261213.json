@@ -1,0 +1,340 @@
+{
+  "schemaVersion": "materials-offline-planning-receipt-v1",
+  "applicationCommit": "28f0274c4a220ad10027166ffdb983a2d3a74f04",
+  "checkoutCommit": "28f0274c4a220ad10027166ffdb983a2d3a74f04",
+  "mappingVersion": "2026.12.1",
+  "distinctNativeContexts": 24,
+  "nativeProtocolId": "materials-native-planning-20261119-v1",
+  "scope": "Offline replay of 30 historical synthetic receipts, English UI, and 14 fresh native planning cases",
+  "replay": {
+    "file": "modal-offline-ui-topics-20261213.json",
+    "sha256": "904ff3659b297ee68d7572c655ccfcf96bc109ab4621f8d38ddd1fe03675b8f1",
+    "source": {
+      "files": 444,
+      "sha256": "2a38432b024db57c0f2a46dd7a899a32cba8af160eab8dda66d9f52336938dec"
+    },
+    "historicalResponses": 30,
+    "metricsUnchangedFrom": "0957374b6f66c83aaf23d638172c2d16a5911672379f7ecb41254b42e852bea1"
+  },
+  "ui": {
+    "acceptedDate": "2026-12-13",
+    "acceptedSource": "28f0274c4a220ad10027166ffdb983a2d3a74f04",
+    "uiTestPath": "tests/components/material-adoption-persistence.test.tsx",
+    "uiCases": 6,
+    "testSha256": "ff808ea97a5da3c82eee05709243345a977f950062d5df79aa773ee64b9cfbdc",
+    "resultSha256": "385242e8f54aa7829e024d9c032e7ebf302ac0aebb54600b54701ab19cb337b0",
+    "description": "Current English UI suite executed locally before this native collection."
+  },
+  "course": {
+    "binding": {
+      "path": "docs/verification/materials-native-acceptance/course-binding.integrated.json",
+      "sha256": "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a"
+    },
+    "snapshot": {
+      "path": "docs/verification/materials-native-acceptance/course-reference.integrated.snapshot.json",
+      "sha256": "bf5a670ac1be78c4e8000a895384b2eb5366b1534b19c5571b051115f37c132b"
+    },
+    "review": {
+      "path": "docs/verification/materials-native-acceptance/integrated-course-review-receipt.json",
+      "sha256": "e18eae6e138179ba87c7e4d2a3f765948422aa4285f72d55908f8a0a0e7a1779"
+    },
+    "teachingUnits": 48,
+    "dependencies": 85,
+    "frozenAssets": 26,
+    "frozenInputs": 5
+  },
+  "native": {
+    "collectionRuns": 1,
+    "caseRetries": 0,
+    "counts": {
+      "passed": 14,
+      "failed": 0,
+      "notCollected": 0
+    },
+    "assertionGroups": 66,
+    "sourceFiles": 147,
+    "sourceClosureSha256": "ccf3e86c15bf939a5827252c2f72379a5cfea575a3d3f16bf81928f82a1fb5af",
+    "workerBundleSha256": "0e5545532e496af70be01da76c8550480a5b536996a2c14083c5661958ccc6f9",
+    "runtimeSha256": "93b256a65d98efdfcf7485fbc6f55cb5c936bb546a9ecbfcd25d844747ddb168",
+    "manifestSha256": "d66773daf1e4ddd9b9c63dfdc12e28552d0d8ffd17f306c9b05c2fd31328b623",
+    "indexSha256": "2831669aba947c014f429c4bdc5053689f519502b8244ba8b4d60a7ffd8001c2",
+    "checkSha256": "1e250a252c697685f9e63aa1cea134108fd80688a6b10c2e86ea66eddb13a1e7",
+    "inputSha256": "b0c4b72d069a0fc06a5491f62fa122f8bc3b49c3c5e1bee234a020af4303dec4",
+    "checkerSha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d",
+    "startedAt": "2026-12-13T12:05:01.652Z",
+    "completedAt": "2026-12-13T12:06:45.654Z",
+    "sourceDrift": [],
+    "outboundAttempts": 0,
+    "cases": [
+      {
+        "id": "fact-confirm-only",
+        "layer": "native-document-services-existing-plan",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "bb2cbf72a0ca90ca174e75768507f6850aef77ca6f1cf34941db741f6b1747ec"
+      },
+      {
+        "id": "explicit-guided-self-adopt",
+        "layer": "accepted-ui-evidence-plus-native-initial-generation",
+        "status": "passed",
+        "assertionGroups": 3,
+        "resultSha256": "5192a0bba0a3e8ad2d11ac02b30edacb2dd1425022ec540fcc3b0c2e104cb2af"
+      },
+      {
+        "id": "reject-batch-independent",
+        "layer": "actual-adoption-contract-plus-accepted-ui-evidence",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "bbbea977c94419ac86d0a9846db7e4040cc611627ff87fef8091b890fdabf505"
+      },
+      {
+        "id": "explicit-single-independent",
+        "layer": "accepted-ui-evidence-plus-native-initial-generation",
+        "status": "passed",
+        "assertionGroups": 3,
+        "resultSha256": "ca0838b6f1140545ed5f55f511ca104f3a7175ddee2fd77cb79aec90d7db97ae"
+      },
+      {
+        "id": "unadopted-learning-intent",
+        "layer": "native-context-services-existing-plan",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "dd5b948dbf552af5903c79acd91731887ec63b462856c7d96c711f455c0496d5"
+      },
+      {
+        "id": "explicit-adopt-soft-focus",
+        "layer": "native-context-proposal-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "2363984c7687a507e76d39bad36ff30f445dd3d3b819a313617df8a16d84c70d"
+      },
+      {
+        "id": "withdraw-focus",
+        "layer": "native-item-intent-withdrawal-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "a4a6a97211637a0d603d0ba37132dd21e77f154a5da0aa6c1649cd4fe42f577e"
+      },
+      {
+        "id": "delete-material",
+        "layer": "native-document-deletion-and-replay-guards",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "fbf896baeafb53ce73715124cb766c42abae6b3f84a6b295523e93cedd6c977a"
+      },
+      {
+        "id": "exclude-individual-term",
+        "layer": "native-exact-term-choice-and-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "6525aaeb64d31002e99fa3ad182a38a2418e1bfb17b5b54a6e976e10400c3038"
+      },
+      {
+        "id": "replace-primary-jd-same-job",
+        "layer": "native-current-versus-proposed-primary-selection",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "d8e87969f3b1e8e78de1d89a5feaa95479a3999c75205890e4b137b33dfadbae"
+      },
+      {
+        "id": "accept-current-primary-jd-preview",
+        "layer": "native-atomic-proposal-acceptance",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "d7d4d0a94aea072a20893ba64802ad94b2e0a5509b92530e882d44480b9c7494"
+      },
+      {
+        "id": "secondary-jd-cannot-add-must",
+        "layer": "native-primary-authority-and-optional-soft-intent",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "d9d5e3884400d5036cd86300cd0deb1e53cfb8770f4a53f0656927a3264f9c11"
+      },
+      {
+        "id": "unresolved-conflict-not-hard-resolved",
+        "layer": "native-confirmation-guard-with-declared-upstream-review-fixture",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "b4979d6f38df8ca49aa0025ae0a95383e9bd94cf392fe99426667e9ceb7b4245"
+      },
+      {
+        "id": "stale-preview-reject",
+        "layer": "native-selection-invalidation-and-acceptance-guard",
+        "status": "passed",
+        "assertionGroups": 5,
+        "resultSha256": "b020dadecf026db4b20c94216969eb6a9ed790aeb5bf7bedee5c90af6c6e2fce"
+      }
+    ]
+  },
+  "archive": {
+    "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261213-v4.zip",
+    "sha256": "6adba14c8d0939d9dc38372b4f4e214d74303e2d391fd556dc2363f93fba50e9",
+    "entries": [
+      {
+        "path": "english-ui-v4-20261213-nominations-01/check-planning.mjs",
+        "bytes": 28894,
+        "sha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/collect-planning.mjs",
+        "bytes": 9375,
+        "sha256": "ef747d47f4fc6305b0c3ccaa800c7e9eefb1d0fa15e8224b2b5a47ef3686b2d6"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/english-ui.json",
+        "bytes": 3200,
+        "sha256": "385242e8f54aa7829e024d9c032e7ebf302ac0aebb54600b54701ab19cb337b0"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/planning-inputs.json",
+        "bytes": 7943,
+        "sha256": "b0c4b72d069a0fc06a5491f62fa122f8bc3b49c3c5e1bee234a020af4303dec4"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/planning-protocol-review.md",
+        "bytes": 1095,
+        "sha256": "f8c9c06f312f2313cd575cdbee9fbe0989582ee36e5cfc1096f5a85d85593363"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/planning-protocol.md",
+        "bytes": 10042,
+        "sha256": "05ce37e642c8cc3d8375e86f53f013d334c530b51a7792af2b82ace9d14c2a34"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/planning-worker.ts",
+        "bytes": 26576,
+        "sha256": "7d82e3e0ac65c21bd8934b7d0f7e63e995849512371b0b08540c94dd9c72e201"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/ui-binding.json",
+        "bytes": 453,
+        "sha256": "ffa6c296ce00324c8cd977fec0836dca38bf6ba63e7013441665b40e8019bf8a"
+      },
+      {
+        "path": "english-ui-v4-20261213-nominations-01/verify-english-native-source.mjs",
+        "bytes": 4533,
+        "sha256": "1449586211653345344abd4c0b3dcd39f457ebf576f0b7121d0540d224335ab5"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/accept-current-primary-jd-preview.json",
+        "bytes": 3371693,
+        "sha256": "d7d4d0a94aea072a20893ba64802ad94b2e0a5509b92530e882d44480b9c7494"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/check.json",
+        "bytes": 12279,
+        "sha256": "1e250a252c697685f9e63aa1cea134108fd80688a6b10c2e86ea66eddb13a1e7"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/collection.json",
+        "bytes": 4384,
+        "sha256": "2831669aba947c014f429c4bdc5053689f519502b8244ba8b4d60a7ffd8001c2"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/delete-material.json",
+        "bytes": 2727162,
+        "sha256": "fbf896baeafb53ce73715124cb766c42abae6b3f84a6b295523e93cedd6c977a"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/exclude-individual-term.json",
+        "bytes": 2672719,
+        "sha256": "6525aaeb64d31002e99fa3ad182a38a2418e1bfb17b5b54a6e976e10400c3038"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/explicit-adopt-soft-focus.json",
+        "bytes": 2695011,
+        "sha256": "2363984c7687a507e76d39bad36ff30f445dd3d3b819a313617df8a16d84c70d"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/explicit-guided-self-adopt.json",
+        "bytes": 757121,
+        "sha256": "5192a0bba0a3e8ad2d11ac02b30edacb2dd1425022ec540fcc3b0c2e104cb2af"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/explicit-single-independent.json",
+        "bytes": 713939,
+        "sha256": "ca0838b6f1140545ed5f55f511ca104f3a7175ddee2fd77cb79aec90d7db97ae"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/fact-confirm-only.json",
+        "bytes": 1745896,
+        "sha256": "bb2cbf72a0ca90ca174e75768507f6850aef77ca6f1cf34941db741f6b1747ec"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/manifest.json",
+        "bytes": 46546,
+        "sha256": "d66773daf1e4ddd9b9c63dfdc12e28552d0d8ffd17f306c9b05c2fd31328b623"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/reject-batch-independent.json",
+        "bytes": 1112235,
+        "sha256": "bbbea977c94419ac86d0a9846db7e4040cc611627ff87fef8091b890fdabf505"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/replace-primary-jd-same-job.json",
+        "bytes": 3163279,
+        "sha256": "d8e87969f3b1e8e78de1d89a5feaa95479a3999c75205890e4b137b33dfadbae"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/secondary-jd-cannot-add-must.json",
+        "bytes": 1815657,
+        "sha256": "d9d5e3884400d5036cd86300cd0deb1e53cfb8770f4a53f0656927a3264f9c11"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/stale-preview-reject.json",
+        "bytes": 3073302,
+        "sha256": "b020dadecf026db4b20c94216969eb6a9ed790aeb5bf7bedee5c90af6c6e2fce"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/unadopted-learning-intent.json",
+        "bytes": 1579359,
+        "sha256": "dd5b948dbf552af5903c79acd91731887ec63b462856c7d96c711f455c0496d5"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/unresolved-conflict-not-hard-resolved.json",
+        "bytes": 1776115,
+        "sha256": "b4979d6f38df8ca49aa0025ae0a95383e9bd94cf392fe99426667e9ceb7b4245"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/withdraw-focus.json",
+        "bytes": 2681292,
+        "sha256": "a4a6a97211637a0d603d0ba37132dd21e77f154a5da0aa6c1649cd4fe42f577e"
+      },
+      {
+        "path": "native-planning-20261119-v4-20261213-nominations-01/worker.mjs",
+        "bytes": 1207332,
+        "sha256": "0e5545532e496af70be01da76c8550480a5b536996a2c14083c5661958ccc6f9"
+      }
+    ]
+  },
+  "limits": {
+    "newModelCalls": 0,
+    "newModelCostUsd": 0,
+    "remoteMigrations": 0,
+    "deployments": 0,
+    "modelQualityApproved": false,
+    "gateApproved": false,
+    "releaseApproved": false,
+    "referenceCorpusSynthetic": true,
+    "physicalDeletionCleanup": "pending"
+  },
+  "sourceAgreement": {
+    "verifier": {
+      "path": "docs/verification/materials-native-acceptance/verify-english-native-source.mjs",
+      "sha256": "1449586211653345344abd4c0b3dcd39f457ebf576f0b7121d0540d224335ab5"
+    },
+    "generator": {
+      "path": "docs/verification/materials-native-acceptance/prepare-english-ui-matrix.mjs",
+      "sha256": "61029402656abb7d9fc361feff3f243c50ca47fa9e7775f06dfca8e7858fd64f"
+    },
+    "sameCommit": "28f0274c4a220ad10027166ffdb983a2d3a74f04",
+    "nativeApplicationAndWorkerFiles": 66,
+    "localMigrationFiles": 16,
+    "orderedMigrationInventoryVerified": true,
+    "recheckedResult": {
+      "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261213-v4-source-check.json",
+      "sha256": "d80b2ca78b7a68a50e065992f5086d0d61ab1bbae910ece25be3f9324684141c"
+    },
+    "recheckedCheckerSha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d"
+  }
+}

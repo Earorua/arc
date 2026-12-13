@@ -1,0 +1,402 @@
+{
+  "schemaVersion": "materials-native-planning-check-v1",
+  "bindingId": "materials-native-planning-20261119-v1",
+  "checkedAt": "2026-12-13T12:11:05.428Z",
+  "collectionDirectory": "work/grounded-verification/native-planning-20261119-v4-20261213-nominations-01",
+  "manifestSha256": "d66773daf1e4ddd9b9c63dfdc12e28552d0d8ffd17f306c9b05c2fd31328b623",
+  "checkerSha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d",
+  "status": "passed",
+  "counts": {
+    "passed": 14,
+    "failed": 0,
+    "notCollected": 0
+  },
+  "results": [
+    {
+      "caseId": "fact-confirm-only",
+      "layer": "native-document-services-existing-plan",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "bb2cbf72a0ca90ca174e75768507f6850aef77ca6f1cf34941db741f6b1747ec"
+    },
+    {
+      "caseId": "explicit-guided-self-adopt",
+      "layer": "accepted-ui-evidence-plus-native-initial-generation",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "explicit setup choice precedes actual generation and persists",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "5192a0bba0a3e8ad2d11ac02b30edacb2dd1425022ec540fcc3b0c2e104cb2af"
+    },
+    {
+      "caseId": "reject-batch-independent",
+      "layer": "actual-adoption-contract-plus-accepted-ui-evidence",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "bbbea977c94419ac86d0a9846db7e4040cc611627ff87fef8091b890fdabf505"
+    },
+    {
+      "caseId": "explicit-single-independent",
+      "layer": "accepted-ui-evidence-plus-native-initial-generation",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "explicit setup choice precedes actual generation and persists",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "ca0838b6f1140545ed5f55f511ca104f3a7175ddee2fd77cb79aec90d7db97ae"
+    },
+    {
+      "caseId": "unadopted-learning-intent",
+      "layer": "native-context-services-existing-plan",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "dd5b948dbf552af5903c79acd91731887ec63b462856c7d96c711f455c0496d5"
+    },
+    {
+      "caseId": "explicit-adopt-soft-focus",
+      "layer": "native-context-proposal-and-acceptance",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "2363984c7687a507e76d39bad36ff30f445dd3d3b819a313617df8a16d84c70d"
+    },
+    {
+      "caseId": "withdraw-focus",
+      "layer": "native-item-intent-withdrawal-and-acceptance",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "a4a6a97211637a0d603d0ba37132dd21e77f154a5da0aa6c1649cd4fe42f577e"
+    },
+    {
+      "caseId": "delete-material",
+      "layer": "native-document-deletion-and-replay-guards",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "fbf896baeafb53ce73715124cb766c42abae6b3f84a6b295523e93cedd6c977a"
+    },
+    {
+      "caseId": "exclude-individual-term",
+      "layer": "native-exact-term-choice-and-acceptance",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "6525aaeb64d31002e99fa3ad182a38a2418e1bfb17b5b54a6e976e10400c3038"
+    },
+    {
+      "caseId": "replace-primary-jd-same-job",
+      "layer": "native-current-versus-proposed-primary-selection",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "d8e87969f3b1e8e78de1d89a5feaa95479a3999c75205890e4b137b33dfadbae"
+    },
+    {
+      "caseId": "accept-current-primary-jd-preview",
+      "layer": "native-atomic-proposal-acceptance",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "d7d4d0a94aea072a20893ba64802ad94b2e0a5509b92530e882d44480b9c7494"
+    },
+    {
+      "caseId": "secondary-jd-cannot-add-must",
+      "layer": "native-primary-authority-and-optional-soft-intent",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "d9d5e3884400d5036cd86300cd0deb1e53cfb8770f4a53f0656927a3264f9c11"
+    },
+    {
+      "caseId": "unresolved-conflict-not-hard-resolved",
+      "layer": "native-confirmation-guard-with-declared-upstream-review-fixture",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "b4979d6f38df8ca49aa0025ae0a95383e9bd94cf392fe99426667e9ceb7b4245"
+    },
+    {
+      "caseId": "stale-preview-reject",
+      "layer": "native-selection-invalidation-and-acceptance-guard",
+      "status": "passed",
+      "checks": [
+        {
+          "name": "native collection, binding and offline boundary",
+          "status": "passed"
+        },
+        {
+          "name": "fresh repository reload matches after records",
+          "status": "passed"
+        },
+        {
+          "name": "complete protected native workspace and Proof",
+          "status": "passed"
+        },
+        {
+          "name": "current plan and context stay active until explicit acceptance",
+          "status": "passed"
+        },
+        {
+          "name": "declared behavior",
+          "status": "passed"
+        }
+      ],
+      "artifactSha256": "b020dadecf026db4b20c94216969eb6a9ed790aeb5bf7bedee5c90af6c6e2fce"
+    }
+  ],
+  "notCollected": [],
+  "limits": {
+    "realProviderCalls": 0,
+    "externalHttpAllowed": false,
+    "newActivePlanSelfAssessmentEndpoint": false,
+    "independentIsSelfReport": true,
+    "modelQualityApproved": false,
+    "gateApproved": false,
+    "publicationApproved": false
+  }
+}

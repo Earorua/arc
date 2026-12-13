@@ -1,0 +1,95 @@
+{
+  "mode": "offline-replay-of-four-paired-synthetic-responses",
+  "auditHash": "01cfdad77a64e91d3f1d0523d2f2a11d72deb5d8772b967b9868ea836688d19d",
+  "product": {
+    "files": 444,
+    "sha256": "2a38432b024db57c0f2a46dd7a899a32cba8af160eab8dda66d9f52336938dec"
+  },
+  "results": [
+    {
+      "documentId": "resume-01",
+      "originalRead": "parsed",
+      "beforePassedFields": 3,
+      "replayRead": "parsed",
+      "projected": "valid",
+      "afterPassedFields": 4,
+      "fields": 4,
+      "sourceStatus": "passed",
+      "sourceValidity": {
+        "status": "evaluated",
+        "numerator": 4,
+        "denominator": 4,
+        "value": 1
+      },
+      "reviewPoints": 1,
+      "passedCourseObservations": 4,
+      "courseObservations": 4
+    },
+    {
+      "documentId": "resume-02",
+      "originalRead": "parsed",
+      "beforePassedFields": 1,
+      "replayRead": "parsed",
+      "projected": "valid",
+      "afterPassedFields": 3,
+      "fields": 3,
+      "sourceStatus": "passed",
+      "sourceValidity": {
+        "status": "evaluated",
+        "numerator": 5,
+        "denominator": 5,
+        "value": 1
+      },
+      "reviewPoints": 2,
+      "passedCourseObservations": 5,
+      "courseObservations": 5
+    },
+    {
+      "documentId": "resume-03",
+      "originalRead": "invalid-shape",
+      "beforePassedFields": null,
+      "replayRead": "parsed",
+      "projected": "valid",
+      "afterPassedFields": 3,
+      "fields": 3,
+      "sourceStatus": "passed",
+      "sourceValidity": {
+        "status": "evaluated",
+        "numerator": 5,
+        "denominator": 5,
+        "value": 1
+      },
+      "reviewPoints": 2,
+      "passedCourseObservations": 3,
+      "courseObservations": 3
+    },
+    {
+      "documentId": "resume-04",
+      "originalRead": "parsed",
+      "beforePassedFields": 3,
+      "replayRead": "parsed",
+      "projected": "valid",
+      "afterPassedFields": 3,
+      "fields": 3,
+      "sourceStatus": "passed",
+      "sourceValidity": {
+        "status": "evaluated",
+        "numerator": 5,
+        "denominator": 5,
+        "value": 1
+      },
+      "reviewPoints": 2,
+      "passedCourseObservations": 4,
+      "courseObservations": 4
+    }
+  ],
+  "courseView": "simulated-explicit-choice",
+  "adapterIssues": 0,
+  "courseErrors": 0,
+  "missingFromReplay": 26,
+  "newRequests": 0,
+  "newSpendMicroUsd": 0,
+  "liveQualification": false,
+  "gatePassed": false,
+  "releaseApproved": false
+}

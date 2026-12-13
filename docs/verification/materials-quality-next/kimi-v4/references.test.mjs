@@ -11,7 +11,8 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const native = "docs/verification/materials-native-acceptance";
 const segmenter = "scripts/materials-qualification-inputs.ts";
 const receiptPath = native + "/v4-offline-20261204.json";
-const reviewed = JSON.parse(await readFile(path.join(root, receiptPath)));
+const currentPath = native + "/v4-offline-20261213.json";
+const [reviewed, current] = await Promise.all([receiptPath, currentPath].map(async file => JSON.parse(await readFile(path.join(root, file)))));
 let loaded;
 function references() {
   return loaded ??= api.loadV4ReviewedReferences();
@@ -29,9 +30,12 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(refs.nativeBehaviorReuse.nativeCasesPassed, 14);
   assert.equal(refs.nativeBehaviorReuse.assertionGroups, 66);
   assert.equal(refs.nativeBehaviorReuse.uiCasesPassed, 6);
-  assert.equal(refs.nativeBehaviorReuse.acceptedSource, reviewed.ui.acceptedSource);
-  assert.equal(refs.nativeBehaviorReuse.sourceClosureDigest, reviewed.native.sourceClosureSha256);
-  assert.deepEqual(refs.nativeBehaviorReuse.sourceAgreement, reviewed.sourceAgreement);
+  assert.equal(refs.nativeBehaviorReuse.acceptedSource, current.ui.acceptedSource);
+  assert.equal(refs.nativeBehaviorReuse.sourceClosureDigest, current.native.sourceClosureSha256);
+  assert.deepEqual(refs.nativeBehaviorReuse.sourceAgreement, current.sourceAgreement);
+  assert.notEqual(current.native.sourceClosureSha256, reviewed.native.sourceClosureSha256);
+  assert.equal(current.mappingVersion, "2026.12.1");
+  assert.equal(current.distinctNativeContexts, 24);
   assert.equal(refs.nativeBehaviorReuse.newExecution, false);
   assert.deepEqual(refs.digests.replayProduct, reviewed.replay.source);
   const admission = JSON.parse(await readFile(new URL("./provider-admission-review.json", import.meta.url)));
@@ -43,7 +47,9 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.deepEqual(refs.digests.receiptRetryProduct, retry.product);
   assert.equal(nominations.baseline, retry.commit);
   assert.deepEqual(nominations.previousProduct, retry.product);
-  assert.deepEqual(refs.digests.candidateProduct, nominations.product);
+  assert.deepEqual(refs.digests.nominationProduct, nominations.product);
+  assert.deepEqual(refs.digests.candidateProduct, current.replay.source);
+  assert.notEqual(refs.digests.candidateProduct.sha256, nominations.product.sha256);
   assert.equal(nominations.product.files, retry.product.files + 1);
   assert.deepEqual(nominations.changes.map(change => change.beforeSha256 === null), [false, true]);
   for (const change of nominations.changes) {
@@ -56,9 +62,13 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
   assert.equal(refs.integrityFiles.find(file => file.path === admission.change.path)?.sha256, admission.change.afterSha256);
   assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
-  assert.equal(refs.digests.nativeArchive, reviewed.archive.sha256);
-  assert.equal(refs.digests.englishUiTest, reviewed.ui.testSha256);
-  assert.equal(refs.digests.englishUiResult, reviewed.ui.resultSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path === currentPath)?.sha256, refs.digests.currentNativeReceipt);
+  assert.equal(refs.digests.nativeArchive, current.archive.sha256);
+  assert.equal(refs.digests.nativeManifest, current.native.manifestSha256);
+  assert.equal(refs.digests.nativeCheck, current.native.checkSha256);
+  assert.equal(refs.digests.nativeSourceCheck, current.sourceAgreement.recheckedResult.sha256);
+  assert.equal(refs.digests.englishUiTest, current.ui.testSha256);
+  assert.equal(refs.digests.englishUiResult, current.ui.resultSha256);
   assert.equal(Object.keys(refs.digests.assets).length, 26);
   assert.equal(refs.digests.frozenInputs.length, 5);
   assert.equal(refs.integrityFiles.find(file => file.path === segmenter)?.sha256,
@@ -95,6 +105,8 @@ test("rechecks actual files and inventories after loading, independently of late
     "tests/server/document-verbatim-nominations.test.ts",
     "worker/document-executor/generation-receipt.ts", "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
     "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",
+    "app/lib/materials/course-relation-scope.ts", "app/lib/materials/course-task-coverage.ts",
+    currentPath, current.archive.path, current.sourceAgreement.recheckedResult.path, current.sourceAgreement.generator.path,
     reviewed.ui.uiTestPath, "tests/helpers/material-planning.ts", "drizzle/0012_account_recovery.sql", segmenter,
     "docs/verification/materials-quality-v2/annotations.draft.json", "tests/fixtures/documents/supplement-quality-corpus.json",
     reviewed.course.snapshot.path, reviewed.archive.path, reviewed.sourceAgreement.verifier.path, reviewed.sourceAgreement.recheckedResult.path]) {

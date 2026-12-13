@@ -16,6 +16,10 @@ const reviewedModules = [
 const reviewedCommit = "eb5f7f149be306f2e18e02e770146bb49ca4d953";
 const receiptFile = { path: native + "/v4-offline-20261204.json",
   sha256: "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc" };
+const currentFile = { path: native + "/v4-offline-20261213.json",
+  sha256: "f3b77f80e0f3ad3d66dedf0e0eb43744d77ec757aa4bb064e406edeae0f88389" };
+const mappingFiles = ["app/lib/materials/course-relation-scope.ts", "app/lib/materials/course-task-coverage.ts",
+  "app/lib/materials/skill-mapper.ts"];
 const admissionFile = { path: "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", sha256: "6b98ce69df708613785e0598b7c7ba796128f69b29b21782d23a8f02d6cb9a30" };
 const retryFile = { path: "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json", sha256: "9e5f51316f62b6704f53168bb972b05fe0bf929c0b63ada62f87efc4249c53e2" };
 const nominationFile = { path: "docs/verification/materials-quality-next/kimi-v4/nomination-review.json", sha256: "bfdb185196e47544cff1400726d028c3918bbdc91e45b2eab65a09dfb7b3a484" };
@@ -125,6 +129,25 @@ function nativeObservations(receipt, archive, rechecked) {
   assert.equal(rechecked.status, "passed");
   assert.deepEqual(rechecked.counts, { passed: 14, failed: 0, notCollected: 0 });
   assert.deepEqual(rechecked.results, firstCheck.results);
+  if (receipt.mappingVersion) {
+    assert.equal(manifest.workingTree, "");
+    assert.equal(firstCheck.checkerSha256, receipt.sourceAgreement.recheckedCheckerSha256);
+    checkBytes(byName.get("check-planning.mjs"), { path: "check-planning.mjs", sha256: firstCheck.checkerSha256 });
+    checkBytes(byName.get("verify-english-native-source.mjs"), receipt.sourceAgreement.verifier);
+    const contexts = new Set();
+    for (const { caseId } of rechecked.results) {
+      for (const snapshot of JSON.parse(byName.get(caseId + ".json")).snapshots) {
+        for (const row of snapshot.tables.material_context_versions) {
+          const key = caseId + "/" + row.id;
+          const stored = JSON.parse(row.snapshot_json);
+          if (caseId === "delete-material" && contexts.has(key) && Object.keys(stored).length === 0) continue;
+          assert.equal(stored.mappingVersion, receipt.mappingVersion);
+          contexts.add(key);
+        }
+      }
+    }
+    assert.equal(contexts.size, receipt.distinctNativeContexts);
+  }
   assert.deepEqual(rechecked.results.map(row => {
     assert.ok(row.checks.every(group => group.status === "passed"));
     assert.equal(hash(byName.get(row.caseId + ".json")), row.artifactSha256);
@@ -132,6 +155,27 @@ function nativeObservations(receipt, archive, rechecked) {
   }), result.cases);
   assert.equal(result.cases.reduce((total, row) => total + row.assertionGroups, 0), 66);
   return manifest;
+}
+
+// These files are part of native planning. Require an actual new native run,
+// the same case inputs and a Git diff restricted to the three mapping files.
+function verifyMappingChange(files, baseline, previous, manifest, current) {
+  assert.equal(current.applicationCommit, current.ui.acceptedSource);
+  assert.equal(current.mappingVersion, "2026.12.1");
+  assert.deepEqual(manifest.inputDocument, { ...previous.inputDocument, reuse: current.ui });
+  assert.deepEqual(manifest.migrations, previous.migrations);
+  assert.deepEqual(manifest.runtime, previous.runtime);
+  const diff = git(["diff", "--no-renames", "--name-only", "-z", baseline, current.applicationCommit, "--", "app", "worker"]);
+  assert.deepEqual(diff.toString().split("\0").filter(Boolean), mappingFiles);
+  const updated = reviewedApplication(current);
+  assert.deepEqual(updated.map(file => file.path), files.map(file => file.path));
+  assert.deepEqual(updated.filter((file, i) => file.sha256 !== files[i].sha256).map(file => file.path), mappingFiles);
+  const closure = record => record.sourceClosure.filter(file => !file.path.startsWith("work/"));
+  const before = closure(previous);
+  const after = closure(manifest);
+  assert.deepEqual(after.map(file => file.path), before.map(file => file.path));
+  assert.deepEqual(after.filter((file, i) => file.sha256 !== before[i].sha256).map(file => file.path), mappingFiles);
+  return updated;
 }
 
 /** Load independent scoring gold plus the bounded, already-executed V4 native and UI evidence. */
@@ -147,24 +191,33 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   const read = file => checked(root, add(file));
   const json = async file => JSON.parse(await read(file));
 
-  const receipt = await json(receiptFile);
-  const agreement = receipt.sourceAgreement;
+  const [receipt, current] = await Promise.all([json(receiptFile), json(currentFile)]);
+  const historical = receipt.sourceAgreement;
+  const agreement = current.sourceAgreement;
+  assert.deepEqual(current.course, receipt.course);
+  assert.deepEqual(agreement.verifier, historical.verifier);
+  assert.deepEqual(agreement.generator, historical.generator);
   // The initial generator and the corrected one have different bytes. Their
   // historical Git objects remain verifiable as subsequent run tools evolve.
-  committed(agreement.originalReceipt.commit, agreement.originalReceipt);
+  committed(historical.originalReceipt.commit, historical.originalReceipt);
   committed(receipt.harnessPreparer.sourceCommit, receipt.harnessPreparer);
-  committed(reviewedCommit, agreement.generator);
-  committed(reviewedCommit, agreement.regressionTests);
+  committed(reviewedCommit, add(agreement.generator));
+  committed(reviewedCommit, historical.regressionTests);
   add(agreement.verifier);
 
-  const manifest = nativeObservations(receipt, await read(receipt.archive), await json(agreement.recheckedResult));
-  const [admission, retry, nominations] = await Promise.all([json(admissionFile), json(retryFile), json(nominationFile)]);
-  const admitted = verifyIsolatedChange(reviewedApplication(receipt), manifest, admission,
+  const [priorZip, priorCheck, zip, check, admission, retry, nominations] = await Promise.all([
+    read(receipt.archive), json(historical.recheckedResult), read(current.archive), json(agreement.recheckedResult),
+    json(admissionFile), json(retryFile), json(nominationFile),
+  ]);
+  const previous = nativeObservations(receipt, priorZip, priorCheck);
+  const manifest = nativeObservations(current, zip, check);
+  const admitted = verifyIsolatedChange(reviewedApplication(receipt), previous, admission,
     ["worker/document-executor/provider-http.ts"], receipt.applicationCommit, receipt.replay.source);
-  const retried = verifyIsolatedChange(admitted, manifest, retry, ["worker/document-executor/generation-receipt.ts"],
+  const retried = verifyIsolatedChange(admitted, previous, retry, ["worker/document-executor/generation-receipt.ts"],
     admission.commit, admission.product);
-  verifyIsolatedChange(retried, manifest, nominations, ["worker/document-executor/source-span-extraction.ts",
-    "worker/document-executor/verbatim-nominations.ts"], retry.commit, retry.product).forEach(add);
+  const nominated = verifyIsolatedChange(retried, previous, nominations, ["worker/document-executor/source-span-extraction.ts",
+    "worker/document-executor/verbatim-nominations.ts"], retry.commit, retry.product);
+  verifyMappingChange(nominated, nominations.commit, previous, manifest, current).forEach(add);
   committed(retry.commit, { path: retry.verification.testPath, sha256: retry.verification.testSha256 });
   committed(nominations.commit, add({ path: nominations.verification.testPath, sha256: nominations.verification.testSha256 }));
   add({ path: "docs/verification/materials-quality-next/kimi-v4/request-bindings.json", sha256: nominations.verification.requestBindingsSha256 });
@@ -176,7 +229,7 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   const prior = await json(binding.previous.binding);
   const review = await json(receipt.course.review);
   const snapshot = await json(receipt.course.snapshot);
-  for (const change of [admission.change, retry.change, ...nominations.changes]) {
+  for (const change of [admission.change, retry.change, ...nominations.changes, ...mappingFiles.map(path => ({ path }))]) {
     assert.ok(!snapshot.dependencies.some(file => file.path === change.path), "Change overlaps course dependencies");
   }
   assert.equal(review.bindingId, binding.id);
@@ -194,10 +247,13 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   await recheck(root, integrityFiles);
 
   const { verifyEnglishNativeSource, checkerForEnglishUI } = await import("../../materials-native-acceptance/verify-english-native-source.mjs");
-  assert.deepEqual(verifyEnglishNativeSource(manifest, receipt.ui), { commit: agreement.sameCommit,
-    productFiles: agreement.nativeApplicationAndWorkerFiles, migrations: agreement.localMigrationFiles });
-  const originalChecker = git(["show", receipt.ui.acceptedSource + ":" + native + "/check-planning.mjs"]).toString("utf8");
-  assert.equal(hash(checkerForEnglishUI(originalChecker, receipt.ui, agreement.verifier.sha256)), agreement.recheckedCheckerSha256);
+  for (const [observed, evidence] of [[previous, receipt], [manifest, current]]) {
+    const { ui, sourceAgreement: proof } = evidence;
+    assert.deepEqual(verifyEnglishNativeSource(observed, ui), { commit: proof.sameCommit,
+      productFiles: proof.nativeApplicationAndWorkerFiles, migrations: proof.localMigrationFiles });
+    const originalChecker = git(["show", ui.acceptedSource + ":" + native + "/check-planning.mjs"]).toString("utf8");
+    assert.equal(hash(checkerForEnglishUI(originalChecker, ui, proof.verifier.sha256)), proof.recheckedCheckerSha256);
+  }
   const { verifyIntegratedCourseBinding } = await import("../../materials-native-acceptance/verify-integrated-course-binding.mjs");
   const { valid, frozenAssetsChecked, frozenInputsChecked, dependencies, teachingUnits } = await verifyIntegratedCourseBinding({ root });
   const integratedCourse = { valid, frozenAssetsChecked, frozenInputsChecked, dependencies, teachingUnits };
@@ -219,15 +275,16 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   const references = { schemaVersion: "materials-v4-reviewed-references-v1", source, course, corpora, snapshot,
     skillIds: snapshot.inventory.blueprintSkillIds, integratedCourse,
     nativeBehaviorReuse: { status: "accepted-v4-offline-native-planning", newExecution: false,
-      applicationCommit: receipt.applicationCommit, acceptedSource: receipt.ui.acceptedSource, sourceClosureDigest: manifest.sourceClosureDigest,
-      nativeCasesPassed: receipt.native.counts.passed, assertionGroups: receipt.native.assertionGroups, uiCasesPassed: receipt.ui.uiCases,
-      matrixRuns: receipt.native.collectionRuns, sourceAgreement: agreement },
+      applicationCommit: current.applicationCommit, acceptedSource: current.ui.acceptedSource, sourceClosureDigest: manifest.sourceClosureDigest,
+      nativeCasesPassed: current.native.counts.passed, assertionGroups: current.native.assertionGroups, uiCasesPassed: current.ui.uiCases,
+      matrixRuns: current.native.collectionRuns, sourceAgreement: agreement },
     digests: { assets: prior.frozenAssetHashes, frozenInputs: prior.frozenInputs, integratedBinding: receipt.course.binding.sha256,
       integratedReview: receipt.course.review.sha256, currentCapture: receipt.course.snapshot.sha256, v4OfflineReceipt: receiptFile.sha256,
-      englishUiTest: receipt.ui.testSha256, englishUiResult: receipt.ui.resultSha256, nativeArchive: receipt.archive.sha256,
-      nativeManifest: receipt.native.manifestSha256, nativeCheck: receipt.native.checkSha256, nativeSourceCheck: agreement.recheckedResult.sha256,
+      currentNativeReceipt: currentFile.sha256,
+      englishUiTest: current.ui.testSha256, englishUiResult: current.ui.resultSha256, nativeArchive: current.archive.sha256,
+      nativeManifest: current.native.manifestSha256, nativeCheck: current.native.checkSha256, nativeSourceCheck: agreement.recheckedResult.sha256,
       replayProduct: receipt.replay.source, admittedProduct: admission.product, receiptRetryProduct: retry.product,
-      candidateProduct: nominations.product, nominationReview: nominationFile.sha256,
+      nominationProduct: nominations.product, candidateProduct: current.replay.source, nominationReview: nominationFile.sha256,
       providerAdmission: admissionFile.sha256, receiptRetry: retryFile.sha256 }, integrityFiles };
   deepFreeze(references);
   verified.set(references, root);
