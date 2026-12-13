@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "materials-v4-nomination-review-v1",
+  "baseline": "799cde9aec80f5b8ea3585f14c9dd8af08827279",
+  "commit": "01104bc5f976e16b7a1f9625ad253364d6bee0e3",
+  "changes": [
+    {
+      "path": "worker/document-executor/source-span-extraction.ts",
+      "beforeSha256": "a24786538c51cf3aa5a77af177809245e5ef6634c3b8e379522a2cc25ed15e70",
+      "afterSha256": "3fcd6b49dd2128b1bef76af8a547bf119cc702dda1e6b1a49243cd5aa45cb207"
+    },
+    {
+      "path": "worker/document-executor/verbatim-nominations.ts",
+      "beforeSha256": null,
+      "afterSha256": "aeb57ee451ed836b3d004543652d3384f8f4cccfd5d38a925d491a9b0bb7ffa1"
+    }
+  ],
+  "previousProduct": {
+    "files": 443,
+    "sha256": "d6470bb09106a40e4b2ef4489cea525de962e6f1a64bc291ced4492c9863ca17"
+  },
+  "product": {
+    "files": 444,
+    "sha256": "f8b0915d16a10d1cf1632420465cb6b7cb5583c4f22a5650cbf3eb1e8076dcb1"
+  },
+  "scope": "V4 nomination handling before server review. Preserve the complete quote. The narrow mixed-claim rule may suggest conceptual only for a resume with a matching assessment request. No new request bytes, adoption, planning or scorer changes.",
+  "verification": {
+    "testPath": "tests/server/document-verbatim-nominations.test.ts",
+    "testSha256": "14b396ba1e79fd7a9a0348a8be32ce1b004b48f67ec86c07a304fa0d1dcad241",
+    "regressions": 42,
+    "relatedTestFiles": 5,
+    "relatedTestsIncludingRegressions": 717,
+    "requestBindingsSha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981",
+    "nativeSources": 147,
+    "courseDependencies": 85,
+    "nativeSourceOverlap": 0,
+    "courseDependencyOverlap": 0,
+    "englishUiCasesReused": 6,
+    "nativeCasesReused": 14
+  },
+  "realModelCallsForFix": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}

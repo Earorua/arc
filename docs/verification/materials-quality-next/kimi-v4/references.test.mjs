@@ -36,10 +36,21 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.deepEqual(refs.digests.replayProduct, reviewed.replay.source);
   const admission = JSON.parse(await readFile(new URL("./provider-admission-review.json", import.meta.url)));
   const retry = JSON.parse(await readFile(new URL("./receipt-retry-review.json", import.meta.url)));
+  const nominations = JSON.parse(await readFile(new URL("./nomination-review.json", import.meta.url)));
   assert.equal(retry.baseline, admission.commit);
   assert.deepEqual(retry.previousProduct, admission.product);
   assert.deepEqual(refs.digests.admittedProduct, admission.product);
-  assert.deepEqual(refs.digests.candidateProduct, retry.product);
+  assert.deepEqual(refs.digests.receiptRetryProduct, retry.product);
+  assert.equal(nominations.baseline, retry.commit);
+  assert.deepEqual(nominations.previousProduct, retry.product);
+  assert.deepEqual(refs.digests.candidateProduct, nominations.product);
+  assert.equal(nominations.product.files, retry.product.files + 1);
+  assert.deepEqual(nominations.changes.map(change => change.beforeSha256 === null), [false, true]);
+  for (const change of nominations.changes) {
+    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+  }
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/nomination-review.json"))?.sha256, refs.digests.nominationReview);
+  assert.equal(refs.integrityFiles.find(file => file.path === nominations.verification.testPath)?.sha256, nominations.verification.testSha256);
   assert.equal(refs.integrityFiles.find(file => file.path === retry.change.path)?.sha256, retry.change.afterSha256);
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/receipt-retry-review.json"))?.sha256, refs.digests.receiptRetry);
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
@@ -80,6 +91,8 @@ test("rechecks actual files and inventories after loading, independently of late
   }
   const copy = await api.loadV4ReviewedReferences(dir);
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
+    "worker/document-executor/verbatim-nominations.ts", "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
+    "tests/server/document-verbatim-nominations.test.ts",
     "worker/document-executor/generation-receipt.ts", "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
     "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",
     reviewed.ui.uiTestPath, "tests/helpers/material-planning.ts", "drizzle/0012_account_recovery.sql", segmenter,
