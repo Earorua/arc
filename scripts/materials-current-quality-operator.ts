@@ -21,7 +21,7 @@ import { inspectDiagnosticPilotSourceManifest } from "./materials-diagnostic-pil
 import { collectAuthorizedSupplementForOperator, collectSupplementRun, inspectSupplementSettings } from "./collect-materials-supplements";
 import { readPinnedSupplementIssuance, supplementFixtureToken } from "./materials-supplement-ledger";
 import { documentAcceptanceConfigurationDigest } from "../worker/document-executor/acceptance-policy";
-import { withDocumentDeadline } from "../worker/document-executor/generation-receipt";
+import { DocumentHttpTimeout, withDocumentDeadline } from "../worker/document-executor/generation-receipt";
 import type { DocumentFetch } from "../worker/document-executor/provider-http";
 import type { CaptureBatch } from "../docs/verification/materials-quality-next/current-captures";
 import { loadCurrentQualityRuntime, loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "./materials-current-quality-runtime";
@@ -186,24 +186,47 @@ export function inspectCurrentKeyReadback(raw: string, now: Date) {
   return readCurrentKeyAllowance(raw, null, 2_450_000, now, true);
 }
 
+type CatalogueDiagnostic = {
+  catalogue: "standard" | "strict-zdr";
+  reason: "connection" | "timeout" | "http" | "body" | "policy";
+  attempts: number;
+};
+class CatalogueRefusal extends OperatorRefusal {
+  constructor(readonly diagnostic: CatalogueDiagnostic) { super("route-unavailable"); }
+}
+type RefusalStage = "request" | "source" | "catalogue" | "window";
+type RecordRefusal = (event: { group: "resume-jd" | "supplement"; documentId: string | null; stage: RefusalStage }
+  & Partial<CatalogueDiagnostic>) => Promise<void>;
 export function createCurrentSendGuard(approval: Approval, group: "resume-jd" | "supplement", verifySource: () => Promise<void>,
-  now = () => new Date(), checkRoute?: () => Promise<unknown>): MaterialCollectionBeforeSend {
+  now = () => new Date(), checkRoute?: () => Promise<unknown>, record?: RecordRefusal): MaterialCollectionBeforeSend {
   const draft = requestDraft(approval);
   const rows = draft.records.filter(row => row.group === group), sent = new Set<string>();
   let latest = Date.parse(approval.approvedAt), verifying = false;
   return async request => {
     const row = rows[sent.size];
-    requireMatch(!verifying && row && row.documentId === request.documentId && !sent.has(request.documentId)
-      && request.url === draft.configurations[group].config.endpoint && request.redirect === "manual" && request.bodySha256 === row.requestBodySha256, "source-drift");
+    // Use only the expected frozen identity and fixed codes. Never persist a request, response or exception.
+    const documentId = row?.documentId ?? null;
+    if (verifying || !row || row.documentId !== request.documentId || sent.has(request.documentId)
+      || request.url !== draft.configurations[group].config.endpoint || request.redirect !== "manual" || request.bodySha256 !== row.requestBodySha256) {
+      await record?.({ group, documentId, stage: "request" });
+      return fail("source-drift");
+    }
+    let stage: RefusalStage = "source";
     verifying = true;
     try {
       await verifySource();
       if (acceptancePurpose(approval)) {
+        stage = "catalogue";
         if (!checkRoute) return fail("route-unavailable");
         await checkRoute();
       }
+      stage = "window";
       const current = now(); requireMatch(current.getTime() >= latest); latest = current.getTime(); inWindow(approval, current);
       sent.add(request.documentId);
+    } catch (error) {
+      if (error instanceof OperatorRefusal && error.reason === "approval-window") stage = "window";
+      await record?.({ group, documentId, stage, ...(error instanceof CatalogueRefusal ? error.diagnostic : {}) });
+      throw error;
     } finally { verifying = false; }
   };
 }
@@ -238,7 +261,8 @@ async function runQualification(options: QualificationOptions, key: string, mode
   const writer = createQualificationOutputWriter(join(options.directory, "captures"), { runId: checked.runId, authorizationId: checked.authorization.id,
     mode, candidateCommit: options.approval.candidateCommit, configurationSha256 });
   const result = await runDocumentQualification(env, { mode, now: options.now, fetch: options.fetch, checkpoint: journal.checkpoint, purpose,
-    capture: writer.capture, beforeSend: createCurrentSendGuard(options.approval, "resume-jd", options.verifySource, options.now, options.checkRoute) });
+    capture: writer.capture, beforeSend: createCurrentSendGuard(options.approval, "resume-jd", options.verifySource, options.now, options.checkRoute,
+      refusalRecorder(options.approval, options.directory, key)) });
   journal.finish(result);
   return { result, captureDirectory: writer.directory, bindingSha256: writer.bindingSha256, configurationSha256 };
 }
@@ -276,12 +300,37 @@ async function writeResult(directory: string, name: string, value: unknown, key:
   const handle = await open(join(directory, name), "wx", 0o600);
   try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }
 }
-async function readOperatorEndpoint(transport: DocumentFetch, url: string, maximum: number, headers?: HeadersInit) {
-  return withDocumentDeadline(new AbortController().signal, 30_000, async (signal, checkTime) => {
-    const response = await transport(url, { method: "GET", redirect: "manual", cache: "no-store", credentials: "omit", headers, signal });
+function refusalRecorder(approval: Approval, directory: string, key: string): RecordRefusal | undefined {
+  if (approval.version === verbatimVersion) return event => writeResult(directory, "before-send-refusal.json", event, key);
+}
+const transientCodes = new Set(["EAI_AGAIN", "ECONNRESET", "ETIMEDOUT", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT"]);
+function transientConnection(error: unknown) {
+  const cause = error instanceof TypeError ? error.cause : undefined;
+  return !!cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string" && transientCodes.has(cause.code);
+}
+type ReadScope = { key: string } | { catalogue: CatalogueDiagnostic["catalogue"]; retry: boolean };
+async function readOperatorEndpoint(transport: DocumentFetch, url: string, maximum: number, scope: ReadScope) {
+  let attempts = 0;
+  let reason: CatalogueDiagnostic["reason"] = "connection";
+  const text = await withDocumentDeadline(new AbortController().signal, 30_000, async (signal, checkTime) => {
+    const headers = "key" in scope ? { authorization: `Bearer ${scope.key}` } : undefined;
+    const read = () => {
+      checkTime();
+      attempts++;
+      return transport(url, { method: "GET", redirect: "manual", cache: "no-store", credentials: "omit", headers, signal });
+    };
+    // Only the unauthenticated V4 listing GET may reconnect before receiving headers.
+    // Both attempts share one deadline. Never retry an HTTP response or a policy refusal.
+    let response: Response;
+    try { response = await read(); } catch (error) {
+      if (!("catalogue" in scope && scope.retry && transientConnection(error))) throw error;
+      response = await read();
+    }
+    reason = "http";
     if (response.status !== 200 || response.redirected || !response.body) {
       void response.body?.cancel().catch(() => {}); return fail();
     }
+    reason = "body";
     const reader = response.body.getReader(), chunks: Uint8Array[] = [];
     const cancel = () => { void reader.cancel().catch(() => {}); };
     signal.addEventListener("abort", cancel, { once: true });
@@ -294,10 +343,14 @@ async function readOperatorEndpoint(transport: DocumentFetch, url: string, maxim
       checkTime(); return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
     } catch (error) { cancel(); throw error; }
     finally { signal.removeEventListener("abort", cancel); reader.releaseLock(); }
+  }).catch(error => {
+    if ("key" in scope) throw error;
+    throw new CatalogueRefusal({ catalogue: scope.catalogue, reason: error instanceof DocumentHttpTimeout ? "timeout" : reason, attempts });
   });
+  return { text, attempts };
 }
 async function readKey(key: string, account: Account | null, needed: number, inspectOnly = false, approvedLimit?: number, transport = globalThis.fetch, now = () => new Date()) {
-  const raw = await readOperatorEndpoint(transport, "https://openrouter.ai/api/v1/key", 32_768, { authorization: `Bearer ${key}` });
+  const { text: raw } = await readOperatorEndpoint(transport, "https://openrouter.ai/api/v1/key", 32_768, { key });
   const observed = now();
   const readback = { ...readCurrentKeyAllowance(raw, account, needed, observed, inspectOnly, approvedLimit), responseSha256: hash(raw), checkedAt: observed.toISOString() };
   const serialized = JSON.stringify(readback);
@@ -308,13 +361,7 @@ async function readKey(key: string, account: Account | null, needed: number, ins
 /** Only public catalogues are read. The first generation receipt must still establish the actual endpoint UUID. */
 export async function checkCurrentModalCatalogue(transport: DocumentFetch, purpose: "current-quality" | "verbatim-quality" = "current-quality", now = () => new Date()) {
   const { config, qualification } = (purpose === "verbatim-quality" ? verbatimDraft : modalDraft).configurations["resume-jd"];
-  const [standard, zdr] = await Promise.all([
-    readOperatorEndpoint(transport, `https://openrouter.ai/api/v1/models/${config.model}/endpoints`, 512 * 1024),
-    readOperatorEndpoint(transport, "https://openrouter.ai/api/v1/endpoints/zdr", 4 * 1024 * 1024),
-  ]);
   const rows = z.array(z.record(z.string(), z.unknown()));
-  const catalogue = z.object({ data: z.object({ id: z.literal(config.model), endpoints: rows }) }).parse(JSON.parse(standard));
-  const strict = z.object({ data: rows }).parse(JSON.parse(zdr));
   const tag = config.routingPolicy.providerOrder[0]!;
   const match = (entries: z.infer<typeof rows>) => {
     const found = entries.filter(row => row.model_id === config.model && row.tag === tag);
@@ -329,13 +376,26 @@ export async function checkCurrentModalCatalogue(transport: DocumentFetch, purpo
     supported_parameters: z.array(z.string()), context_length: z.number().int().min(config.maxInputTokens + config.maxOutputTokens),
     max_completion_tokens: z.number().int().min(config.maxOutputTokens), max_prompt_tokens: z.number().int().min(config.maxInputTokens).nullable(),
   });
-  const strictRow = match(strict.data);
-  requireMatch(strictRow.safety_retention === false, "route-unavailable");
-  for (const row of [match(catalogue.data.endpoints), strictRow]) {
-    const parsed = endpoint.safeParse(row);
-    const parameters = purpose === "verbatim-quality" ? ["max_tokens", "response_format", "reasoning"] : ["max_tokens", "response_format"];
-    requireMatch(parsed.success && parameters.every(param => parsed.data.supported_parameters.includes(param)), "route-unavailable");
-  }
+  const inspect = async (catalogue: CatalogueDiagnostic["catalogue"], url: string, limit: number) => {
+    const { text, attempts } = await readOperatorEndpoint(transport, url, limit, { catalogue, retry: purpose === "verbatim-quality" });
+    try {
+      const json = JSON.parse(text);
+      const row = catalogue === "standard"
+        ? match(z.object({ data: z.object({ id: z.literal(config.model), endpoints: rows }) }).parse(json).data.endpoints)
+        : match(z.object({ data: rows }).parse(json).data);
+      if (catalogue === "strict-zdr") requireMatch(row.safety_retention === false, "route-unavailable");
+      const parsed = endpoint.safeParse(row);
+      const parameters = purpose === "verbatim-quality" ? ["max_tokens", "response_format", "reasoning"] : ["max_tokens", "response_format"];
+      requireMatch(parsed.success && parameters.every(param => parsed.data.supported_parameters.includes(param)), "route-unavailable");
+      return text;
+    } catch (error) {
+      throw new CatalogueRefusal({ catalogue, reason: error instanceof OperatorRefusal ? "policy" : "body", attempts });
+    }
+  };
+  const [standard, zdr] = await Promise.all([
+    inspect("standard", `https://openrouter.ai/api/v1/models/${config.model}/endpoints`, 512 * 1024),
+    inspect("strict-zdr", "https://openrouter.ai/api/v1/endpoints/zdr", 4 * 1024 * 1024),
+  ]);
   return { tag, model: config.model, checkedAt: now().toISOString(), standardSha256: hash(standard), strictZdrSha256: hash(zdr) };
 }
 
@@ -513,7 +573,8 @@ async function executeGroups(packet: PreparedPacket, key: string, packetSha256: 
   await claimCurrentSlot(packet.directory, packet.approval.supplement.runId, packetSha256);
   currentStage = "collection-stopped";
   const env = { ARC_SUPPLEMENT_COLLECTION_ENABLED: "true", ARC_SUPPLEMENT_ISSUANCE_SHA256: packet.approval.supplement.issuance.sha256, ARC_SUPPLEMENT_PROVIDER_API_KEY: key };
-  const beforeSend = createCurrentSendGuard(packet.approval, "supplement", packet.verifySource, now, checkRoute);
+  const beforeSend = createCurrentSendGuard(packet.approval, "supplement", packet.verifySource, now, checkRoute,
+    refusalRecorder(packet.approval, packet.directory, key));
   const supplementPurpose = purpose === "verbatim-quality" ? purpose : undefined;
   const supplement = mode === "authorized-live" ? await collectAuthorizedSupplementForOperator(packet.supplementRaw, env, beforeSend, supplementPurpose, primaryReceiptIds)
     : await collectSupplementRun(packet.supplementRaw, env, { directory: supplementDirectory, fetch: transport, now, purpose: supplementPurpose,

@@ -68,7 +68,13 @@ function transportFixture(scenario) {
         is_management_key: false, is_provisioning_key: false, allowed_data_regions: ["global"], effective_budget: budget, budgets: [budget] } });
     }
     if (url.pathname.endsWith("/endpoints")) { observed.regularCatalogues++; return Response.json({ data: { id: config.model, endpoints: [route] } }); }
-    if (url.pathname.endsWith("/zdr")) { observed.zdrCatalogues++; return Response.json({ data: [{ ...route, safety_retention: false }] }); }
+    if (url.pathname.endsWith("/zdr")) {
+      observed.zdrCatalogues++;
+      if (scenario === "interrupted" && observed.zdrCatalogues >= 12)
+        throw new TypeError("private connection detail", { cause: { code: "ECONNRESET" } });
+      const withdrawn = scenario === "withdrawn" && observed.zdrCatalogues === 27;
+      return Response.json({ data: [{ ...route, safety_retention: withdrawn }] });
+    }
     if (url.pathname === "/api/v1/generation") {
       const id = url.searchParams.get("id"); assert.match(id, /^v4-local-\d+$/u); observed.reads.push(id); observed.settled.add(id);
       return fixtureGenerationResponse(id, config.model, qualification.receiptRoute);
@@ -93,6 +99,9 @@ function transportFixture(scenario) {
 }
 
 const scenarios = {
+  interrupted: "records a strict catalogue failure before jd-02 without retrying any paid handoff",
+  source: "distinguishes private source failures without retaining the exception",
+  withdrawn: "rejects a changed privacy policy before the first supplement without retry",
   complete: "reopens two settled fixture ledgers and scores the 30 V4 wire responses",
   balance: "stops before the 25th handoff when the second funding check fails",
   duplicate: "holds the first supplement that repeats a primary receipt without another metadata read or inference",
@@ -107,7 +116,28 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
   });
   const supplementDirectory = path.join(directory, "six-ledger"); await mkdir(supplementDirectory);
   const inputs = packet(registerSupplementLedger(supplementDirectory)), { observed, transport } = transportFixture(scenario);
-  const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now, transport, verifySource: async () => {} });
+  let checks = 0;
+  const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now, transport, verifySource: async () => {
+    if (scenario === "source" && ++checks === 3) throw new Error("private source detail");
+  } });
+  if (["interrupted", "withdrawn", "source"].includes(scenario)) {
+    await assert.rejects(run());
+    const sent = { interrupted: 10, withdrawn: 24, source: 0 }[scenario];
+    assert.deepEqual(observed.bodies, manifest.records.slice(0, sent).map(row => row.documentId));
+    assert.equal(observed.reads.length, sent);
+    assert.equal(observed.zdrCatalogues, { interrupted: 13, withdrawn: 27, source: 1 }[scenario]);
+    const supplemental = scenario === "withdrawn";
+    const location = supplemental ? "supplement-result.json" : "qualification/v4-fixture-primary/result.json";
+    const result = JSON.parse(await readFile(path.join(directory, location)));
+    assert.equal(result.requestsSent, supplemental ? 0 : sent);
+    assert.equal(result.heldMicroUsd, 0);
+    assert.equal(result.reason ?? result.stoppedReason, "operator-before-send-refused");
+    const log = JSON.parse(await readFile(path.join(directory, "before-send-refusal.json")));
+    assert.deepEqual(log, { group: supplemental ? "supplement" : "resume-jd", documentId: manifest.records[sent].documentId,
+      stage: scenario === "source" ? "source" : "catalogue",
+      ...(scenario === "source" ? {} : { catalogue: "strict-zdr", reason: supplemental ? "policy" : "connection", attempts: supplemental ? 1 : 2 }) });
+    return;
+  }
   if (scenario === "balance") {
     await assert.rejects(run(), /current-quality-operator-refused/u);
     assert.deepEqual(observed.bodies, manifest.records.slice(0, 24).map(row => row.documentId));

@@ -78,6 +78,59 @@ it("requires an explicit fixture transport before opening a V4 packet", async ()
   } finally { realTransport.mockRestore(); }
 });
 
+const lostSocket = () => new TypeError("private transport details", { cause: { code: "ECONNRESET" } });
+it("retries only a transient V4 public catalogue GET once within its existing deadline", async () => {
+  const { config, qualification } = verbatimDraft.configurations["resume-jd"];
+  const row = { name: "Modal | " + qualification.receiptRoute.generationModel, model_id: config.model,
+    provider_name: "Modal", tag: "modal/mxfp4", quantization: "mxfp4", service_tier: null, status: 0,
+    pricing: { prompt: "0.000002", completion: "0.00001", input_cache_read: "0.0000002" },
+    max_completion_tokens: 4096, max_prompt_tokens: null, context_length: 20096, supported_parameters: ["max_tokens", "response_format", "reasoning"] };
+  const strictSignals: (AbortSignal | null | undefined)[] = [];
+  let standard = 0;
+  await expect(operator.checkCurrentModalCatalogue(async (url, init) => {
+    expect(init).toMatchObject({ method: "GET", credentials: "omit", redirect: "manual", cache: "no-store" });
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).has("authorization")).toBe(false);
+    if (String(url).endsWith("/zdr")) {
+      strictSignals.push(init?.signal);
+      if (strictSignals.length === 1) throw lostSocket();
+      return Response.json({ data: [{ ...row, safety_retention: false }] });
+    }
+    standard++;
+    return Response.json({ data: { id: config.model, endpoints: [row] } });
+  }, "verbatim-quality")).resolves.toMatchObject({ tag: row.tag });
+  expect(standard).toBe(1);
+  expect(strictSignals).toHaveLength(2);
+  expect(strictSignals[0]).toBeInstanceOf(AbortSignal);
+  expect(strictSignals[0]).toBe(strictSignals[1]);
+});
+
+it.each(["reset", "unknown", "redirect", "malformed", "withdrawn", "legacy"] as const)(
+  "preserves the catalogue refusal and read limit for %s", async scenario => {
+    let tries = 0;
+    await expect(operator.checkCurrentModalCatalogue(async url => {
+      if (String(url).endsWith("/zdr")) return Response.json({ data: [] });
+      tries++;
+      if (scenario === "unknown") throw new TypeError("no error code");
+      if (scenario === "redirect") return new Response("", { status: 302 });
+      if (scenario === "malformed") return new Response("{");
+      if (scenario === "withdrawn") return Response.json({ data: { id: verbatimDraft.configurations["resume-jd"].config.model, endpoints: [] } });
+      throw lostSocket();
+    }, scenario === "legacy" ? "current-quality" : "verbatim-quality")).rejects.toThrow();
+    expect(tries).toBe(scenario === "reset" ? 2 : 1);
+  });
+
+it("rechecks the grant after waiting for the route, without accepting a stale send", async () => {
+  const packet = verbatimApproval(), grant = operator.readCurrentApproval(JSON.stringify(packet), sha(JSON.stringify(packet)), now());
+  const { documentId, requestBodySha256 } = verbatimDraft.records[0]!;
+  const record = vi.fn(async () => {});
+  const guard = operator.createCurrentSendGuard(grant, "resume-jd", async () => {},
+    () => new Date(grant.expiresAt), async () => {}, record);
+  await expect(guard({ documentId, url: verbatimDraft.configurations["resume-jd"].config.endpoint, redirect: "manual",
+    bodySha256: requestBodySha256 })).rejects.toThrow();
+  expect(record).toHaveBeenCalledWith({ group: "resume-jd", documentId, stage: "window" });
+});
+
 it("requires externally pinned fresh approval without issuing or extending it", () => {
   const raw = JSON.stringify(approval());
   expect(operator.readCurrentApproval(raw, sha(raw), now())).toMatchObject({ packetId: "fixture-current-quality" });
