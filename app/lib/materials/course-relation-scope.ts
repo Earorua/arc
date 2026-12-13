@@ -21,6 +21,12 @@ const reactContext = /\breact\b/u;
 const explicitTesting = /^(?:vitest|jest|playwright|unit test(?:s|ing)?|automated tests?|automated testing|software tests?|software testing|单元测试|自动化测试|软件测试)$/u;
 const testingTask = /(?:\btests?\b|\btesting\b|测试)/u;
 const attachedWcagLabels = /\bwcag(?:\s*(?:的|关于)\s*表单标签|\s+(?:(?:guidance|guidelines) for )?form[ -]labels?)/u;
+export const wcagLabelTerm = /^(?:wcag|(?:wcag\s*(?:的|关于)\s*)?表单标签(?:说明)?)$/u;
+// A retained action and object must name the same task the course actually
+// teaches. Task coverage separately checks the rest of the source clause.
+export const componentKeyboardTask = /(?:specify|repair|check) (?:component states and keyboard transitions|keyboard focus order)|(?:拆分|设计|定义)?按钮状态|(?:修复|检查)?键盘焦点顺序|(?:交付|编写)?组件说明|键盘可访问性的基本检查/iu;
+const componentKeyboardTerm = new RegExp("^(?:" + componentKeyboardTask.source + ")$", "iu");
+const deniedUiWork = /未(?:曾|能|独立)?(?:修复|检查|拆分|设计|定义|交付|编写|阅读|读过)/u;
 const typeScriptBehavior = String.raw`(?:(?:async(?:hronous)?|synchronous)\s+)?typescript\s+behaviou?rs?`;
 const testingObject = new RegExp(`^(?:测试|${typeScriptBehavior})$`, "u");
 const testedBehavior = new RegExp(String.raw`\btest(?:s|ed|ing)?\s+(?:the\s+)?(${typeScriptBehavior})(?=$|\s*[([]|\s+(?:for|with|using|in|under|on|before|after|when|if|during|across|and|or)\b)`, "gu");
@@ -105,10 +111,11 @@ export function courseRelationTopics(term: string, text: string, verbatim = fals
       && /\b(?:forms?|labels?)\b|表单|标签/u.test(context)) topics.add("web-platform");
     // WCAG is much broader than these courses. Only its explicitly attached
     // form-label task has this contextual, still ambiguous, relationship.
-    if (token === "wcag" && attachedWcagLabels.test(context)) {
+    if (!deniedUiWork.test(context) && wcagLabelTerm.test(token) && attachedWcagLabels.test(context)) {
       topics.add("web-platform"); topics.add("design-systems");
     }
-    if (/^(?:accessible form labels|表单标签|键盘焦点顺序|键盘可访问性的基本检查|按钮状态|组件说明|keyboard focus(?: order)?|button states?|component descriptions?)$/u.test(token)) topics.add("design-systems");
+    if (!deniedUiWork.test(context) && (componentKeyboardTerm.test(token)
+      || /^(?:accessible form labels|表单标签|keyboard focus(?: order)?|button states?|component descriptions?)$/u.test(token))) topics.add("design-systems");
     if (/^(?:ui tokens?|design tokens?)$/u.test(token)) topics.add("design-systems");
     if (testingTask.test(token) && (has(softwareContext) || has(reactContext)
       || /^(?:清洗规则写入测试|脚本测试)$/u.test(token))) topics.add("testing");

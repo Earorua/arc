@@ -149,6 +149,39 @@ it("keeps verbatim terms through review corrections, reload, confirmation and th
   } finally { f.dispose(); }
 });
 
+it("keeps the keyboard task and the unresolved form-label choice distinct from a denied duty in a V4 plan", async () => {
+  const f = createMaterialMentionReviewFixture();
+  const task = "我修复键盘焦点顺序。", claim = "读过 WCAG 的表单标签说明，未负责 Python 部署。";
+  const text = task + claim;
+  try {
+    const doc = await f.client.request("createDocument", { kind: "resume", displayName: "UI tasks", text, mutationId: "ui-tasks-create" });
+    const source = (quote: string) => ({ segmentId: "segment-1", quote });
+    const input = { kind: "resume" as const, text, segments: [{ id: "segment-1", start: 0, end: text.length }] };
+    const content = JSON.stringify({ format: "source-spans-v3", items: [
+      { kind: "experience", source: source(task), requirementLevel: null, skillTerms: ["修复键盘焦点顺序"], selfLevelHint: null },
+      { kind: "skill-claim", source: source(claim), requirementLevel: null, skillTerms: ["WCAG 的表单标签说明", "Python 部署"], selfLevelHint: null },
+    ], reviewPoints: [{ code: "confirm-self-assessment", source: source(claim) }] });
+    const decoded = readSourceSpanExtraction({ choices: [{ finish_reason: "stop", message: { content } }] }, input,
+      undefined, sourceSpanPolicy(verbatimPolicy)!);
+    const extraction = documentExtractionSchema.parse(decoded.candidate);
+    await f.deliver(doc, extraction.items, verbatimPolicy, extraction.reviewPoints);
+    const ref = { documentId: doc.documentId, textVersionId: doc.textVersionId };
+    const { draft } = await f.client.request("readDocumentReviewDraft", ref);
+    expect(draft!.selfAssessmentHints).toMatchObject([{ skillLabel: "WCAG 的表单标签说明", level: "conceptual" }]);
+    const flow = await confirmAndSelect(f, doc, draft!);
+    const { preview, contextVersionId } = await f.client.request("createMaterialContext", flow.request);
+    expect(preview.confirmedItems).toMatchObject([{ text: task, skillLabels: ["修复键盘焦点顺序"] },
+      { text: claim, skillLabels: ["WCAG 的表单标签说明"] }]);
+    expect(preview.mappingDetails).toMatchObject([
+      { status: "mapped", skillIds: ["design-systems"], taskCoverage: { status: "full", support: ["component-keyboard"] } },
+      { status: "ambiguous", skillIds: ["web-platform", "design-systems"], taskCoverage: { status: "partial" } },
+    ]);
+    expect(preview.priorities.map(row => row.skillId)).toEqual(["design-systems"]);
+    f.restart();
+    expect((await f.client.request("readMaterialContext", { contextVersionId })).preview).toEqual(preview);
+  } finally { f.dispose(); }
+});
+
 it("carries both confirmed bilingual terms into the same flagship course in the plan preview", async () => {
   const f = createMaterialMentionReviewFixture(), text = "I wrote unit tests and 单元测试.";
   try {

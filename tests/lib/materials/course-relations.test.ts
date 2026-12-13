@@ -22,6 +22,57 @@ function relation(text: string, term: string, otherTerms: string[] = []) {
 }
 
 describe("bounded current-course relations", () => {
+  it.each([
+    ["按评审反馈修复键盘焦点顺序。", "修复键盘焦点顺序"],
+    ["与设计师协作拆分按钮状态，交付组件说明。", "拆分按钮状态"],
+    ["与设计师协作拆分按钮状态，交付组件说明。", "交付组件说明"],
+    ["我检查键盘焦点顺序。", "检查键盘焦点顺序"],
+    ["我定义按钮状态。", "定义按钮状态"],
+    ["我编写组件说明。", "编写组件说明"],
+  ])("matches a retained action and object to the taught keyboard task: %s / %s", (text, term) => {
+    const item = confirmedExperience(text, [term]);
+    const [detail] = mapMaterialItemTerms([item], flagshipBlueprint, flagshipUnitRegistry);
+    expect(detail).toEqual({ itemId: item.id, term, status: "mapped", skillIds: ["design-systems"], basis: "contextual" });
+    expect(evaluate(detail!, item)).toEqual({ status: "full", support: ["component-keyboard"], remaining: null });
+  });
+
+  it.each(["WCAG 的表单标签说明", "表单标签说明", "WCAG 关于表单标签"])(
+    "leaves both taught parts of the attached %s unresolved", term => {
+      const text = term.startsWith("WCAG 关于") ? "读过 WCAG 关于表单标签的说明。" : "读过 WCAG 的表单标签说明，未进行审计。";
+      const item = confirmedExperience(text, [term]);
+      const [detail] = mapMaterialItemTerms([item], flagshipBlueprint, flagshipUnitRegistry);
+      expect(detail).toMatchObject({ term, status: "ambiguous", skillIds: ["web-platform", "design-systems"], basis: "contextual" });
+      expect(evaluate(detail!, item)).toMatchObject({ status: "partial", support: ["semantic-form", "component-audit"] });
+      expect(mapMaterialPracticeSkills([item], flagshipBlueprint, flagshipUnitRegistry)).toEqual([]);
+    });
+
+  it.each([
+    ["我未修复键盘焦点顺序。", "修复键盘焦点顺序"],
+    ["我没有交付组件说明。", "交付组件说明"],
+    ["我尚未独立拆分按钮状态。", "拆分按钮状态"],
+    ["我没有读过 WCAG 的表单标签说明。", "WCAG 的表单标签说明"],
+    ["查阅了 WCAG，但表单标签说明由其他人撰写。", "表单标签说明"],
+    ["阅读过 WCAG 的无障碍审计报告。", "WCAG 的无障碍审计报告"],
+    ["我修复键盘焦点顺序。", "修复键盘焦点"],
+  ])("does not infer a UI task from unsupported context: %s", (text, term) => {
+    const item = confirmedExperience(text, [term]);
+    const [detail] = mapMaterialItemTerms([item], flagshipBlueprint, flagshipUnitRegistry);
+    expect(detail).toMatchObject({ status: "uncovered", skillIds: [] });
+    expect(evaluate(detail!, item).status).toBe("none");
+    expect(mapMaterialPracticeSkills([item], flagshipBlueprint, flagshipUnitRegistry)).toEqual([]);
+  });
+
+  it("keeps extra work outside full coverage and respects removing the suggested relation", () => {
+    const term = "修复键盘焦点顺序";
+    const item = confirmedExperience("我修复键盘焦点顺序并审核所有图像。", [term]);
+    const [mapped] = mapMaterialItemTerms([item], flagshipBlueprint, flagshipUnitRegistry);
+    expect(evaluate(mapped!, item)).toMatchObject({ status: "partial", support: ["component-keyboard"] });
+    const options = { termMappings: { fact: [{ skillLabel: term, skillIds: [] }] } };
+    const [omitted] = mapMaterialItemTerms([item], flagshipBlueprint, flagshipUnitRegistry, options);
+    expect(omitted).toMatchObject({ status: "omitted", skillIds: [] });
+    expect(mapMaterialPracticeSkills([item], flagshipBlueprint, flagshipUnitRegistry, options)).toEqual([]);
+  });
+
   it.each(["unit tests", "UNIT TESTS"])("maps each verbatim testing label and its task in the same sentence (%s)", english => {
     const labels = [english, "单元测试"];
     const item = confirmedExperience(`I wrote ${english} and 单元测试.`, labels);

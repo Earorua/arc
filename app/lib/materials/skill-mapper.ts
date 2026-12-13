@@ -8,8 +8,8 @@ import { isCurrentFlagshipCourseCatalog } from "./course-task-coverage";
 import { supportsMaterialExperience } from "./experience-evidence";
 import { containsMaterialSkillLabel, normalizeMaterialSkillLabel } from "./skill-labels";
 import { findMaterialSkillMention, findVerbatimMaterialSkillMention, groundMaterialSkillMentions } from "./grounded-skill-terms";
-export const MATERIAL_MAPPING_VERSION = "2026.11.9" as const;
-const aliasVersions = ["2026.11.2", "2026.11.3", "2026.11.4", "2026.11.5", "2026.11.6", "2026.11.7", "2026.11.8", MATERIAL_MAPPING_VERSION] as const;
+export const MATERIAL_MAPPING_VERSION = "2026.12.1" as const;
+const aliasVersions = ["2026.11.2", "2026.11.3", "2026.11.4", "2026.11.5", "2026.11.6", "2026.11.7", "2026.11.8", "2026.11.9", MATERIAL_MAPPING_VERSION] as const;
 export type MaterialSkillMapping = {
     itemId: string;
     status: "mapped" | "ambiguous" | "uncovered" | "non-learning";

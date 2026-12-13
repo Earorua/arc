@@ -7,7 +7,7 @@ import { COURSE_TASK_EVIDENCE, COURSE_TASK_IDS, type CourseTaskId, type CourseTa
 import { findMaterialSkillMention } from "./grounded-skill-terms";
 import { normalizeMaterialSkillLabel } from "./skill-labels";
 import type { MaterialTermMapping } from "./skill-mapper";
-import { courseRelationTopics, courseTaskBody, courseTaskScopes } from "./course-relation-scope";
+import { componentKeyboardTask, courseRelationTopics, courseTaskBody, courseTaskScopes, wcagLabelTerm } from "./course-relation-scope";
 
 // This is a bounded reviewed task vocabulary, not a general task/NLP classifier.
 // A match supplies only the named subset. Full coverage requires consuming the
@@ -22,7 +22,7 @@ const tasks: Record<CourseTaskId, RegExp> = {
   "component-audit": /audit (?:one |a )?component semantics, focus and contrast|审计组件语义[、，]焦点[和与、]对比度/iu,
   "software-signals": /(?:choose|select) software (?:logs and traces|metrics, logs and traces) for (?:counts, )?event details and cross-boundary latency|为事件详情[和与]跨边界延迟选择软件日志[和与]追踪信号/iu,
   "release-checklist": /(?:write|create|author) (?:a )?release checklist with build gates, smoke checks and rollback triggers|(?:编写|创建)包含构建门禁[、，]冒烟检查[和与、]回滚触发条件的发布清单/iu,
-  "component-keyboard": /(?:specify|repair|check) (?:component states and keyboard transitions|keyboard focus order)|(?:拆分|设计|定义)?按钮状态|(?:修复|检查)?键盘焦点顺序|(?:交付|编写)?组件说明|键盘可访问性的基本检查/iu,
+  "component-keyboard": componentKeyboardTask,
   "product-outcomes": /(?:define|design) product metrics/iu,
 };
 
@@ -73,7 +73,7 @@ function recognizedTask(id: CourseTaskId, term: string, scope: string, verbatim:
       || /\bsql joins?\b/u.test(body) && /\breconcile\b/u.test(token),
     "typescript-contract": /\btypescript\b/u.test(body) && /\b(?:ui|interface) logic\b|界面逻辑/u.test(body),
     "react-form": (topics.includes("react") || /\breact\b/u.test(body)) && /\bprototype\b|原型|交互测试/u.test(body),
-    "semantic-form": token === "wcag" && topics.includes("web-platform"),
+    "semantic-form": wcagLabelTerm.test(token) && topics.includes("web-platform") && topics.includes("design-systems"),
     "behavior-tests": topics.includes("testing"),
     "component-audit": topics.includes("design-systems") && /\btokens?\b|表单标签|accessible form labels/u.test(body),
     "software-signals": topics.includes("observability") || /\b(?:api|software|http|runtime)\b|软件|接口|运行时|服务器/u.test(body)
