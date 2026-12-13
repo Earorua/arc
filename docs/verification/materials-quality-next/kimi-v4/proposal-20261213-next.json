@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "materials-kimi-v4-offline-proposal-v1",
+  "status": "NOT_AUTHORIZED",
+  "preparedOn": "2026-12-13",
+  "draftId": "kimi-modal-verbatim-v4-offline-20261213-next",
+  "intendedOperatorVersion": "materials-current-quality-modal-verbatim-v4",
+  "candidateCommit": "a996d2fb4e87335cdb35214aed5df09bb4ff34c2",
+  "candidateTree": "d4bddebfda265fb57f488210e504919cecc89fdb",
+  "packetId": null,
+  "packetCommit": null,
+  "approvedAt": null,
+  "expiresAt": null,
+  "ownerApproval": null,
+  "accountReadback": null,
+  "credentialSha256": null,
+  "approvedKeyLimitMicroUsd": null,
+  "sourceManifest": {
+    "path": "docs/verification/materials-quality-next/kimi-v4/source-manifest-20261213-next.json",
+    "sha256": "889d1191335bb54906688189062c7dd85e64ad066b926fd3860b60ec0be15e0e"
+  },
+  "attachments": [
+    {
+      "path": "docs/verification/materials-quality-next/current-captures.ts",
+      "sha256": "cd6b3b3f6576a444d62e015bdaa97d4c96285fda18e05cffc404d72f6c3a9fbf"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/current-adapter.ts",
+      "sha256": "f0cb57c1aa642823cb969ab81d814ad515bbea2166253fdcf8e0c4acd71fb05b"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/current-references.mjs",
+      "sha256": "f4e33056a264aaa92e68b76d7c4627b562ea6eef782598bd7754fbf64625c6ee"
+    },
+    {
+      "path": "docs/verification/materials-quality-v2/candidate-common.mjs",
+      "sha256": "e823515667fec92f788c7ee1801633c066f0013b43c9b33262fab6403a0213a9"
+    },
+    {
+      "path": "docs/verification/materials-quality-v2/candidate-input.mjs",
+      "sha256": "16ab9f3d0c3c6a13c5de0f9cb2b86125754467127fc489a2febc6a283d43e432"
+    },
+    {
+      "path": "docs/verification/materials-quality-v2/candidate-source.mjs",
+      "sha256": "9c7955b3497b121f034813c9f8676b733585ded21a83dbe0ee6d8cbe31a0c5db"
+    },
+    {
+      "path": "docs/verification/materials-quality-v2/candidate-course.mjs",
+      "sha256": "18c0be3efe195d984422effbe5c97d1e8109d66afe784af02fd17509a0bdbb45"
+    },
+    {
+      "path": "docs/verification/materials-native-acceptance/verify-integrated-course-binding.mjs",
+      "sha256": "4949812876d6f2b26e13aa7c1e199fe5105f6ea78fb9ec5a57d56a117d6fb19b"
+    },
+    {
+      "path": "docs/verification/materials-quality-v2/capture-course-reference.mjs",
+      "sha256": "3735c41c91d7d5dbaaf9ebf5b0037dd8a4b3c09f225fdac6d3d734a000db4423"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/capture-integrity.ts",
+      "sha256": "84218f2c82dd8f0b4a9c5bbd0f8b6d1d6e3584598e7fb5b4eab65b1a276d0fc6"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/references.mjs",
+      "sha256": "9eed22b09c1258ad23b6be40510dc69f5cc0170dd0c2ecb71d07d5d33885449a"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/request-source.mjs",
+      "sha256": "431e03a480ffb301db59ea810468df01c765803a13e8c6c4dee3e85b7ae31451"
+    },
+    {
+      "path": "docs/verification/materials-native-acceptance/verify-english-native-source.mjs",
+      "sha256": "1449586211653345344abd4c0b3dcd39f457ebf576f0b7121d0540d224335ab5"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json",
+      "sha256": "6b98ce69df708613785e0598b7c7ba796128f69b29b21782d23a8f02d6cb9a30"
+    }
+  ],
+  "requestDraft": {
+    "path": "docs/verification/materials-quality-next/kimi-v4/request-bindings.json",
+    "sha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981"
+  },
+  "requestDraftSha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981",
+  "qualification": {
+    "runId": null,
+    "authorizationId": null,
+    "issuance": null,
+    "maxRequests": 24,
+    "budgetMicroUsd": 2000000,
+    "configurationSha256": "8ed64597a069d97c1d113e9da4fda8604d61b29775795451fb511b00400b913a",
+    "corpusSha256": "69e5ddd1005f12abf24483e10dd235629ef309ba3a84e922166963ccd9aed750"
+  },
+  "supplement": {
+    "runId": null,
+    "authorizationId": null,
+    "issuance": null,
+    "maxRequests": 6,
+    "budgetMicroUsd": 450000,
+    "configurationSha256": "451aa184689cb25093da3a0edd4b39705739750ec966911078e89831eea3eef2",
+    "corpusSha256": "9775b595f4b44563beb9e3b7f9249b171e731658b454e0f26279d2b46db213d7",
+    "ledgerSha256": null
+  },
+  "firstReceiptDocumentId": "resume-01",
+  "model": "moonshotai/kimi-k3.1-pro",
+  "receiptRoute": {
+    "providerName": "Modal",
+    "endpointId": "42406f15-f64c-4bae-95b7-d03877cfff58",
+    "generationModel": "moonshotai/kimi-k3.1-pro-20261023"
+  },
+  "providerTag": "modal/mxfp4",
+  "reasoning": {
+    "effort": "low"
+  },
+  "totalBudgetMicroUsd": 2450000,
+  "perRequestCapMicroUsd": 75000,
+  "perRequestReservationMicroUsd": 72960,
+  "totalReservationMicroUsd": 2188800,
+  "maxMetadataReadsPerDocument": 3,
+  "proposedApprovalWindowHours": 2,
+  "historicalPriceEvidence": {
+    "path": "docs/verification/materials-quality-next/route-review-20261122-modal.md",
+    "sha256": "9f1cab0ff43fa0d1ed22d76ea4eb11b39ac727fa75489ec7b8adc90468f7443d"
+  },
+  "conditionalKeyLimit": {
+    "proposedMicroUsd": 3780000,
+    "source": "Estimate only. December 13 pre-run allowance less five settled charges, assuming no other usage. Recalculate before requesting approval.",
+    "requiresCurrentReadback": true,
+    "changeAuthorized": false
+  },
+  "requiredFreshEvidence": [
+    "dedicated key identity, current allowance and workspace credits",
+    "ordinary and strict ZDR catalogue, pinned Modal rate and reasoning support",
+    "workspace settings, privacy terms and owner acceptance scoped to these 30 synthetic documents"
+  ],
+  "ownerTermsRequired": [
+    "OpenRouter routes only to Modal with strict ZDR, with no fallback, endpoint training, content logging, response-cache opt-in or trace destination",
+    "unpublished maximum duration of upstream implicit in-memory caching",
+    "CSAM screening and reporting and legally required preservation"
+  ],
+  "inferenceAllowed": false,
+  "gate1BAccepted": false,
+  "productionReleased": false,
+  "offline": {
+    "modelCalls": 0,
+    "spendMicroUsd": 0,
+    "vitest": {
+      "files": 13,
+      "passed": 985
+    },
+    "v4NodeChecks": 14,
+    "sourceFiles": 1043,
+    "nativeAndUi": {
+      "path": "docs/verification/materials-native-acceptance/v4-offline-20261213.json",
+      "sha256": "f3b77f80e0f3ad3d66dedf0e0eb43744d77ec757aa4bb064e406edeae0f88389"
+    },
+    "partialDiagnostic": {
+      "path": "docs/verification/materials-quality-next/kimi-v4/replay-20261213-after-course-fix.json",
+      "sha256": "f10129088662ef83baa979f8895862f3222a4ad4e01c1d5c0b542ec6ecc6e942"
+    },
+    "pairedSyntheticReplays": 4,
+    "missingFromReplay": 26,
+    "courseObservationsMatched": 16,
+    "courseObservations": 16
+  },
+  "transitiveReferences": [
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
+      "sha256": "9e5f51316f62b6704f53168bb972b05fe0bf929c0b63ada62f87efc4249c53e2"
+    },
+    {
+      "path": "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
+      "sha256": "bfdb185196e47544cff1400726d028c3918bbdc91e45b2eab65a09dfb7b3a484"
+    },
+    {
+      "path": "docs/verification/materials-native-acceptance/v4-offline-20261213.json",
+      "sha256": "f3b77f80e0f3ad3d66dedf0e0eb43744d77ec757aa4bb064e406edeae0f88389"
+    },
+    {
+      "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261213-v4.zip",
+      "sha256": "6adba14c8d0939d9dc38372b4f4e214d74303e2d391fd556dc2363f93fba50e9"
+    },
+    {
+      "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261213-v4-source-check.json",
+      "sha256": "d80b2ca78b7a68a50e065992f5086d0d61ab1bbae910ece25be3f9324684141c"
+    }
+  ],
+  "supersedesForPlanningOnly": "kimi-v4-modal-quality-20261213-r1",
+  "priorGrantReusable": false,
+  "includesPreviouslySentFixtures": 5,
+  "priorReceiptsCountedForNewRun": 0
+}
