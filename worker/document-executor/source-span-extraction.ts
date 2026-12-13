@@ -4,11 +4,13 @@ import {
   documentCandidateReviewPointsSchema, locateCandidateQuote, type MaterialReferenceContext,
 } from "../../app/contracts/documents";
 import type { DocumentExtractionRead } from "../../app/server/documents/provider-receipt";
+import type { DocumentProviderInput } from "../../app/server/documents/provider";
 import { KIMI_GROUNDED_TERMS_POLICY_ID, KIMI_SOURCE_MENTIONS_POLICY_ID, KIMI_VERBATIM_TERMS_POLICY_ID } from "../../app/server/documents/policy";
 import { groundMaterialSkillMentions, groundMaterialSkillTerms } from "../../app/lib/materials/grounded-skill-terms";
 import { statementBoundaries } from "./source-statements";
 import { groundedStatementBoundaries, groundSourceReviewPoints, groundSourceSelfLevelHint, isDetachedQuotedStatement, sourceMentionStatementBoundaries } from "./source-review-evidence";
 import { groundSourceRequirementLevel } from "./source-requirement-evidence";
+import { reconcileVerbatimClaims, verbatimFact } from "./verbatim-nominations";
 
 export const KIMI_SOURCE_SPAN_POLICY_ID = "materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-v1";
 export { KIMI_GROUNDED_TERMS_POLICY_ID, KIMI_SOURCE_MENTIONS_POLICY_ID };
@@ -72,7 +74,7 @@ const termItem = z.strictObject({ ...commonFields, skillTerms: fields.skillLabel
 const termsResponseSchema = responseSchema.extend({ format: z.literal("source-spans-v2"), items: z.array(termItem).max(100) });
 const mentionsResponseSchema = termsResponseSchema.extend({ format: z.literal("source-spans-v3") });
 type Extraction = { candidate: unknown; extractionRead: DocumentExtractionRead };
-type Sources = Pick<MaterialReferenceContext, "text" | "segments">;
+type Sources = Pick<MaterialReferenceContext, "text" | "segments"> & Partial<Pick<DocumentProviderInput, "kind">>;
 
 function groundedFact(source: z.infer<typeof fields.source>, sources: Sources, bounds: ReturnType<typeof statementBoundaries>) {
   const span = locateCandidateQuote(source, sources);
@@ -118,6 +120,8 @@ export function readSourceSpanExtraction(raw: Record<string, unknown>, sources: 
   const wire = (sourceMentions ? mentionsResponseSchema : groundedTerms ? termsResponseSchema : responseSchema).safeParse(value);
   if (!wire.success) return { candidate: null, extractionRead: "invalid-shape" };
   const { items, reviewPoints } = wire.data;
+  const facts = verbatim ? reconcileVerbatimClaims(items) : items;
+  if (!facts) return { candidate: null, extractionRead: "invalid-shape" };
   if (!reviewPoints.every(({ source }) => source.quote.trim() && locateCandidateQuote(source, sources))) {
     return { candidate: null, extractionRead: "invalid-source" };
   }
@@ -125,17 +129,24 @@ export function readSourceSpanExtraction(raw: Record<string, unknown>, sources: 
     : groundedTerms ? groundedStatementBoundaries(sources.text) : statementBoundaries(sources.text);
   const statementStarts = new Map([...bounds].map(([start, end]) => [end, start]));
   const observed = new Set<string>(), candidates = [];
-  for (const item of items) {
+  for (const item of facts) {
     const source = groundedFact(item.source, sources, bounds);
     if (!source || (groundedTerms && isDetachedQuotedStatement(source, sources))) return { candidate: null, extractionRead: "invalid-source" };
     const span = locateCandidateQuote(source, sources)!;
-    const skillLabels = sourceMentions ? groundMaterialSkillMentions(source.quote, item.skillLabels, verbatim ? "verbatim" : "canonical")
+    const grounded = sourceMentions ? groundMaterialSkillMentions(source.quote, item.skillLabels, verbatim ? "verbatim" : "canonical")
       : groundedTerms ? groundMaterialSkillTerms(source.quote, item.skillLabels) : item.skillLabels;
+    const fact = { ...item, source, skillLabels: grounded };
+    const scoped = verbatim ? verbatimFact(fact, {
+      allGrounded: grounded.length === item.skillLabels.length,
+      resumeAssessment: sources.kind === "resume" && reviewPoints.some(point =>
+        point.code === "confirm-self-assessment" && point.source.segmentId === source.segmentId && point.source.quote === source.quote),
+    }) : fact;
+    const { skillLabels } = scoped;
     // The complete fact may include a list marker; assess the same statement body
     // used for the review citation without discarding any attribution or qualifier.
     const assessmentSource = { ...source, quote: sources.text.slice(statementStarts.get(span.end) ?? span.start, span.end) };
     const selfLevelHint = groundedTerms && (item.kind === "experience" || item.kind === "skill-claim")
-      ? groundSourceSelfLevelHint({ ...item, source: assessmentSource, skillLabels }, assessmentMode) : item.selfLevelHint;
+      ? groundSourceSelfLevelHint({ ...scoped, source: assessmentSource }, assessmentMode) : scoped.selfLevelHint;
     const requirementLevel = groundedTerms && item.kind === "requirement" ? groundSourceRequirementLevel(source, sources) : item.requirementLevel;
     const key = JSON.stringify(groundedTerms ? [source.segmentId, span.end]
       : [item.kind, source.segmentId, source.quote, item.requirementLevel, selfLevelHint, [...skillLabels].sort()]);
