@@ -1,6 +1,16 @@
 # 多类型资料离线修复暂停点
 
-## 2026-12-06 当前恢复入口 · B2 启动前暂停，R1 授权已到期
+## 2026-12-13 当前恢复入口 · V4 两组均未启动，等待核对专用额度
+
+**12 月 5 日的授权已于北京时间 12 月 6 日 01:22:38 到期。** 本次将暂停快照、原批准包、两组签发配置与各自摘要逐一比对，两个运行编号的时限一致。原包目录里没有启动资金回读、启动标记、主组日志或采集结果。补充组 SQLite 账本的身份及文件摘要与启动前一致，完整性快速检查通过，两个编号在运行、尝试和输出表中均为 0 条，整个账本有 0 笔进行中或挂起的运行。该轮累计发送 **0/30 份**，模型费用、未决预留均为 **0 美元**。
+
+12 月 6 日的同步修改了 `SOURCE_INDEX.md`，该文件属于启动前校验范围。用正式校验器对提交 `fe6581d19481de291c0f6d4946ad5c736526770c` 重新生成了[本次源码清单](materials-quality-next/kimi-v4/source-manifest-20261213.json)，SHA-256 为 `5b878b5f9880fbd924a7dbf3e3d49403174c4c81152acbc1fb56e421c493ada8`。全部 1,041 项与原清单逐项比较，差异仅为上述索引。14 份运行附件全部匹配。用 `freeze-requests.mjs --verify-private` 重建的 30 份请求与[冻结请求清单](materials-quality-next/kimi-v4/request-bindings.json)一致。继续沿用[英文界面和原生规划验收](materials-native-acceptance/v4-offline-20261204.md)。
+
+17:54:55（北京时间），`--inspect-verbatim-route` 在两份目录中均找到唯一的 `moonshotai/kimi-k3.1-pro` / `modal/mxfp4` 标准路由。公开模型页的端点编号 `42406f15-f64c-4bae-95b7-d03877cfff58`、版本、隐私字段与候选一致。每百万 token 输入、缓存读取、输出价格分别为 2.00、0.20、10.00 美元。18:00 至 18:03 只读核对控制台，严格 ZDR 护栏已指派给专用 key，Safety Retention、训练、公开提示词及正文日志均关闭，外部追踪、Modal BYOK 和预设均为空。[普通目录](https://openrouter.ai/api/v1/models/moonshotai/kimi-k3.1-pro/endpoints) · [严格目录](https://openrouter.ai/api/v1/endpoints/zdr) · [Modal 价格](https://modal.com/library/moonshot/kimi-k3-1-pro)
+
+下一步在本机受控目录 `quality-preflight/20261213/` 读取本次 `inspect-account.ps1` 的精确额度结果，核对原 key、持有人、工作区与有效余额。随后单独申请 24＋6 份合成资料的新授权。原授权、旧账户读数和旧执行包仅用于追溯。启动时另查 15 分钟内的控制台证据与最新路由，首份 `resume-01` 配对通过后继续。[核验范围和通过标准](materials-quality-next/kimi-v4/quality-preparation.md)
+
+## 2026-12-06 B2 启动前暂停，R1 授权已到期
 
 12 月 5 日 23:49（北京时间），持有人要求在 B2 启动前暂停。`kimi-v4-modal-quality-20261205-r1` 的有效期为北京时间 **12 月 5 日 23:22:38 至 12 月 6 日 01:22:38**，现已到期。持有人当时批准了调额、30 份合成资料及所列缓存、筛查和法定保留条款。第一组为 12 份简历和 12 份 JD，上限为 2.00 美元。第二组为 6 份补充资料，上限为 0.45 美元。OpenRouter 已保存原 `materials-b2` 专用 key 的累计上限 **3.75 美元**，此次充值 0 美元。[路由和预算依据](materials-quality-next/kimi-v4/read-only-preflight-20261205.md)
 
