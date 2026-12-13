@@ -35,7 +35,13 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(refs.nativeBehaviorReuse.newExecution, false);
   assert.deepEqual(refs.digests.replayProduct, reviewed.replay.source);
   const admission = JSON.parse(await readFile(new URL("./provider-admission-review.json", import.meta.url)));
-  assert.deepEqual(refs.digests.candidateProduct, admission.product);
+  const retry = JSON.parse(await readFile(new URL("./receipt-retry-review.json", import.meta.url)));
+  assert.equal(retry.baseline, admission.commit);
+  assert.deepEqual(retry.previousProduct, admission.product);
+  assert.deepEqual(refs.digests.admittedProduct, admission.product);
+  assert.deepEqual(refs.digests.candidateProduct, retry.product);
+  assert.equal(refs.integrityFiles.find(file => file.path === retry.change.path)?.sha256, retry.change.afterSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/receipt-retry-review.json"))?.sha256, refs.digests.receiptRetry);
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
   assert.equal(refs.integrityFiles.find(file => file.path === admission.change.path)?.sha256, admission.change.afterSha256);
   assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
@@ -74,6 +80,7 @@ test("rechecks actual files and inventories after loading, independently of late
   }
   const copy = await api.loadV4ReviewedReferences(dir);
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
+    "worker/document-executor/generation-receipt.ts", "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
     "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",
     reviewed.ui.uiTestPath, "tests/helpers/material-planning.ts", "drizzle/0012_account_recovery.sql", segmenter,
     "docs/verification/materials-quality-v2/annotations.draft.json", "tests/fixtures/documents/supplement-quality-corpus.json",

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "materials-v4-receipt-retry-review-v1",
+  "baseline": "aea45e84ab0d19cb569a05ca76991080ca34d00f",
+  "commit": "799cde9aec80f5b8ea3585f14c9dd8af08827279",
+  "change": {
+    "path": "worker/document-executor/generation-receipt.ts",
+    "beforeSha256": "8ade614b796fd4d8f77478c45d6aea2bcb2a6dcb3c8da1ee7ca106f30b148f27",
+    "afterSha256": "a09cda48774f01bda45b7b6fed78d4acfd623ab3626a6244e0b02a6ee64ce200"
+  },
+  "previousProduct": {
+    "files": 443,
+    "sha256": "58687c47e26d39154b9eceaffbb84b6714cdca4eb688e211239a00139678d6aa"
+  },
+  "product": {
+    "files": 443,
+    "sha256": "d6470bb09106a40e4b2ef4489cea525de962e6f1a64bc291ced4492c9863ca17"
+  },
+  "scope": "For the V4 policy only, a failed generation GET before response headers that rejects with TypeError may use the next read slot. No additional inference, no new read slot, no change to decoding, user confirmation, planning, or grading.",
+  "verification": {
+    "testPath": "tests/server/document-verbatim-qualification.test.ts",
+    "testSha256": "3882c556a7c355f2117c70df69fca6a5e188c13f90df5d866f85d87bbd69c629",
+    "regressions": 5,
+    "relatedTestsIncludingRegressions": 164,
+    "receiptLookupLimit": 3,
+    "sharedDeadlineMs": 30000,
+    "nativeSourceOverlap": 0,
+    "courseDependencyOverlap": 0,
+    "englishUiCasesReused": 6,
+    "nativeCasesReused": 14
+  },
+  "realModelCallsForFix": 0,
+  "releaseApproved": false
+}
