@@ -53,7 +53,24 @@ test("binds the historical gold and actual course to the corrected December nati
   const phrases = JSON.parse(await readFile(new URL("./task-phrase-review.json", import.meta.url)));
   assert.equal(phrases.baseline, current.applicationCommit);
   assert.deepEqual(phrases.previousProduct, current.replay.source);
-  assert.deepEqual(refs.digests.candidateProduct, phrases.product);
+  assert.deepEqual(refs.digests.taskPhraseProduct, phrases.product);
+  const clauses = JSON.parse(await readFile(new URL("./clause-coverage-review.json", import.meta.url)));
+  assert.equal(clauses.baseline, phrases.commit);
+  assert.deepEqual(clauses.previousProduct, phrases.product);
+  assert.deepEqual(refs.digests.candidateProduct, clauses.product);
+  assert.notEqual(clauses.product.sha256, phrases.product.sha256);
+  assert.equal(clauses.product.files, phrases.product.files);
+  assert.equal(clauses.verification.originalRequestsSha256, phrases.verification.requestBindingsSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/clause-coverage-review.json"))?.sha256, refs.digests.clauseReview);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/clause-request-bindings.json"))?.sha256, clauses.verification.clauseRequestsSha256);
+  for (const artifact of clauses.verification.files) assert.deepEqual(refs.integrityFiles.find(file => file.path === artifact.path), artifact);
+  for (const [i, change] of clauses.changes.entries()) {
+    const prior = [admission.change, phrases.changes[0]][i];
+    assert.equal(change.path, prior.path);
+    assert.equal(change.beforeSha256, prior.afterSha256);
+    assert.notEqual(change.afterSha256, change.beforeSha256);
+    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+  }
   assert.notEqual(phrases.product.sha256, current.replay.source.sha256);
   assert.equal(phrases.product.files, current.replay.source.files);
   assert.deepEqual(phrases.changes.map(change => change.path), nominations.changes.map(change => change.path));
@@ -65,14 +82,16 @@ test("binds the historical gold and actual course to the corrected December nati
   for (const [index, change] of phrases.changes.entries()) {
     assert.equal(change.beforeSha256, nominations.changes[index].afterSha256);
     assert.notEqual(change.afterSha256, change.beforeSha256);
-    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+    const subsequent = clauses.changes.find(next => next.path === change.path);
+    const observed = subsequent?.beforeSha256 ?? refs.integrityFiles.find(file => file.path === change.path)?.sha256;
+    assert.equal(observed, change.afterSha256);
   }
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/nomination-review.json"))?.sha256, refs.digests.nominationReview);
   assert.equal(refs.integrityFiles.find(file => file.path === nominations.verification.testPath)?.sha256, nominations.verification.testSha256);
   assert.equal(refs.integrityFiles.find(file => file.path === retry.change.path)?.sha256, retry.change.afterSha256);
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/receipt-retry-review.json"))?.sha256, refs.digests.receiptRetry);
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
-  assert.equal(refs.integrityFiles.find(file => file.path === admission.change.path)?.sha256, admission.change.afterSha256);
+  assert.equal(clauses.changes[0].beforeSha256, admission.change.afterSha256);
   assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
   assert.equal(refs.integrityFiles.find(file => file.path === currentPath)?.sha256, refs.digests.currentNativeReceipt);
   assert.equal(refs.digests.nativeArchive, current.archive.sha256);
@@ -115,6 +134,9 @@ test("rechecks actual files and inventories after loading, independently of late
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
     "worker/document-executor/verbatim-nominations.ts", "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
     "tests/server/document-verbatim-task-phrases.test.ts", "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json",
+    "tests/server/document-verbatim-clause-coverage.test.ts", "tests/server/document-verbatim-qualification.test.ts",
+    "docs/verification/materials-quality-next/kimi-v4/clause-coverage-review.json", "scripts/materials-qualification-runner.ts",
+    "docs/verification/materials-quality-next/kimi-v4/clause-request-bindings.json",
     "tests/server/document-verbatim-nominations.test.ts",
     "worker/document-executor/generation-receipt.ts", "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
     "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",

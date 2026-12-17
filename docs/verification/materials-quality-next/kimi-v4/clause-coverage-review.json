@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "materials-v4-clause-coverage-review-v1",
+  "baseline": "f6a0a302a5ad91903f9fa7c181faf9ce5f33164c",
+  "commit": "581f865e7be79236dac1cca1c47e81091d2f4671",
+  "changes": [
+    {
+      "path": "worker/document-executor/provider-http.ts",
+      "beforeSha256": "6b0f95f61c283aaa74f0b8f5f7dcd04ac26e9847f18e2a30a1382dd6729294fd",
+      "afterSha256": "4d1afc30354816d9b55e86c8e727119a073e6201f6c25b049fd1531c971bc42a"
+    },
+    {
+      "path": "worker/document-executor/source-span-extraction.ts",
+      "beforeSha256": "38be2bfcbd0ae59d1cc2f7ffc9f9354fdabd0ca1ccc84f96c2836e8db2ff2a93",
+      "afterSha256": "3c38b9c47a059d7fe98ca83495132701b7e9095470d4368500dcd29e3cd92e38"
+    }
+  ],
+  "previousProduct": {
+    "files": 444,
+    "sha256": "b929a8bc6ca290498cb34c8a02d353a30da4486011fa4f3afd05edca17dda246"
+  },
+  "product": {
+    "files": 444,
+    "sha256": "e58d89abd5310e2302b8e9005479437fb1d60c17f620555661e5f75a8f4dd787"
+  },
+  "scope": "An explicitly selected V4 prompt revision for multiple topics in one quote. The response decoder, stored projection, confirmation and planning remain unchanged.",
+  "verification": {
+    "files": [
+      {
+        "path": "tests/server/document-verbatim-clause-coverage.test.ts",
+        "sha256": "109d60e60f381f335c5cb8cfc812f77f238d048e097456cdd960c9be0fce0ec1"
+      },
+      {
+        "path": "tests/server/document-verbatim-qualification.test.ts",
+        "sha256": "403be04d4a92a18c3ebc625e581dbbdcdfe53103512c013a4f6aafd29f6a458e"
+      },
+      {
+        "path": "scripts/materials-qualification-runner.ts",
+        "sha256": "19ce70907b98557d1270faa096e0be9c1e8d1bc9463f2a7ea203450a3c567d88"
+      }
+    ],
+    "originalRequestsSha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981",
+    "clauseRequestsSha256": "5952a7527738549526c4e0d38a8213d240db499204ee920fde7289d8ff511ad7",
+    "nativeSources": 147,
+    "nativeSourceOverlap": 0,
+    "courseDependencies": 85,
+    "courseDependencyOverlap": 0,
+    "originalAndRevisedRequestsCompared": 30
+  },
+  "realModelCallsForFix": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}

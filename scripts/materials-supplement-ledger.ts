@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import type { DocumentReceiptClaim } from "../app/server/documents/provider";
@@ -10,7 +10,7 @@ import { z } from "zod";
 import { DOCUMENT_SCHEMA_VERSION, materialDigestSchema, materialIdSchema, materialTimestampSchema } from "../app/contracts/documents";
 import { documentAnalysisMetadataSchema, KIMI_VERBATIM_TERMS_POLICY_ID } from "../app/server/documents/policy";
 import { documentProviderQualificationSchema, type DocumentQualificationPurpose } from "../worker/document-executor/provider-http";
-import type requestManifest from "../docs/verification/materials-quality-next/kimi-v4/request-bindings.json";
+import { readVerbatimRequests, type VerbatimManifest } from "./materials-verbatim-bindings";
 import type { QualificationChatCapture } from "./materials-qualification-capture";
 import { supplementCorpusSha256 } from "./score-materials-supplements";
 
@@ -18,11 +18,8 @@ export const supplementPurpose = "collect-six-synthetic-supplements";
 export const supplementLimits = { maxRequests: 6, perRequestMicroUsd: 75_000, totalBudgetMicroUsd: 450_000, maxWindowMs: 2 * 60 * 60 * 1000 } as const;
 export const supplementSettingsSchema = z.strictObject({ config: documentAnalysisMetadataSchema, qualification: documentProviderQualificationSchema });
 /** Load the review by its original bytes before using a V4 budget or document commitment. */
-export function readVerbatimSupplementBindings() {
-  const bytes = readFileSync(new URL("../docs/verification/materials-quality-next/kimi-v4/request-bindings.json", import.meta.url));
-  if (createHash("sha256").update(bytes).digest("hex") !== "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981")
-    throw new Error("supplement-request-bindings-mismatch");
-  const manifest: typeof requestManifest = JSON.parse(bytes.toString("utf8"));
+export function readVerbatimSupplementBindings(revision?: Parameters<typeof readVerbatimRequests>[0]) {
+  const manifest = readVerbatimRequests(revision);
   return { settings: manifest.configurations.supplement, records: manifest.records.filter(row => row.group === "supplement") };
 }
 const authorizationSchema = z.strictObject({
@@ -321,7 +318,7 @@ function captureMismatch(): never { throw new Error("supplement-capture-mismatch
 
 type WireFields = { evidenceSha256: string | null; sourceTextSha256?: string | null; requestBodySha256?: string | null;
   chat?: QualificationChatCapture | null; receiptClaim?: ObservedClaim | null };
-function verifiedWireFields(binding: SupplementIssuanceBinding, document: Identity, request: (typeof requestManifest.records)[number], primaryReceiptsSha256: string,
+function verifiedWireFields(binding: SupplementIssuanceBinding, document: Identity, request: VerbatimManifest["records"][number], primaryReceiptsSha256: string,
   row: Record<string, SQLOutputValue>, receiptClaim: ObservedClaim | null, audit: DocumentReceiptAudit | null): WireFields {
   const text = (field: string) => typeof row[field] === "string" ? row[field] as string : null;
   if (request.documentId !== document.documentId || request.documentVersionId !== document.documentVersionId || request.textVersionId !== document.textVersionId)
@@ -359,7 +356,7 @@ export function readSupplementCaptureArchive(directory: string, binding: Supplem
   if (!checkedBindings.has(binding)) throw new Error("supplement-run-binding-mismatch");
   const issued = issuanceSchema.parse(JSON.parse(binding.publicIssuance));
   const { authorization, qualification, config } = issued;
-  const verbatim = config.providerPolicyId === KIMI_VERBATIM_TERMS_POLICY_ID ? readVerbatimSupplementBindings() : null;
+  const verbatim = config.providerPolicyId === KIMI_VERBATIM_TERMS_POLICY_ID ? readVerbatimSupplementBindings(qualification.promptRevision) : null;
   const path = join(directory, "ledger.sqlite");
   checkLedgerPath(path);
   if (!existsSync(path)) throw new Error("supplement-ledger-unregistered");

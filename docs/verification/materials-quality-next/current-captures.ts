@@ -197,7 +197,7 @@ export async function assertV4CapturePair(qualification: CaptureBatch, supplemen
 export async function readV4QualificationCaptures(directory: string, bindingSha256: string, issuance: string, input: V4RunExpectation): Promise<CaptureBatch> {
   try {
     const integrity = await v4Integrity(), expected = integrity.checkedRunExpectation(input);
-    const context = await integrity.loadV4CaptureContext();
+    const context = await integrity.loadV4CaptureContext(expected.promptRevision);
     const { config, qualification, operatorConfigurationSha256IfQualified, window } = await integrity.checkedIssuance(issuance, expected, "resume-jd", context.manifest);
     const { runId, authorizationId, issuanceSha256 } = expected.qualification;
     const requestBodies = context.manifest.records.filter(row => row.group === "resume-jd");
@@ -224,7 +224,7 @@ export async function readV4QualificationCaptures(directory: string, bindingSha2
 export async function readV4SupplementCaptures(directory: string, issuance: string, input: V4RunExpectation): Promise<CaptureBatch> {
   try {
     const integrity = await v4Integrity(), expected = integrity.checkedRunExpectation(input);
-    const context = await integrity.loadV4CaptureContext();
+    const context = await integrity.loadV4CaptureContext(expected.promptRevision);
     const { config, operatorConfigurationSha256IfQualified, window } = await integrity.checkedIssuance(issuance, expected, "supplement", context.manifest);
     const { runId, authorizationId, issuanceSha256 } = expected.supplement;
     const { exportSupplementRun } = await import("../../../scripts/collect-materials-supplements");

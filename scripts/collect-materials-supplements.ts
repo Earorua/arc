@@ -55,7 +55,7 @@ export async function inspectSupplementSettings(input: unknown, purpose: Documen
     documentId: doc.id, documentVersionId: doc.documentVersionId, textVersionId: doc.textVersionId,
   }));
   const configurationSha256 = await documentAcceptanceConfigurationDigest(config, qualification);
-  if (purpose === "verbatim-quality" && configurationSha256 !== readVerbatimSupplementBindings().settings.operatorConfigurationSha256IfQualified)
+  if (purpose === "verbatim-quality" && configurationSha256 !== readVerbatimSupplementBindings(qualification.promptRevision).settings.operatorConfigurationSha256IfQualified)
     throw new Error("invalid-supplement-configuration");
   return { purpose: supplementPurpose, ...limits, documents, corpusSha256: supplementCorpusSha256, outputSchemaVersion: DOCUMENT_SCHEMA_VERSION, configurationSha256,
     reservationMicroUsd: calculateDocumentReservation(config, qualification) };
@@ -145,7 +145,7 @@ async function collect(raw: string, env: Environment, options: CollectionOptions
     return at >= end || signal.aborted ? "authorization-expired" : null;
   };
   const documents = readFrozenSupplementDocuments(), { runId } = authorization;
-  const verbatim = options.purpose === "verbatim-quality" ? readVerbatimSupplementBindings() : null;
+  const verbatim = options.purpose === "verbatim-quality" ? readVerbatimSupplementBindings(qualification.promptRevision) : null;
   const ledger = openSupplementLedger(options.directory, runId, authorization.ledgerSha256);
   try {
     if (windowFailure()) throw new Error("supplement-authorization-invalid");

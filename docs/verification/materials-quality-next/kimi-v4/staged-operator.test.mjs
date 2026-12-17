@@ -11,19 +11,21 @@ import { loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "../../../../sc
 import { fixtureGenerationResponse } from "../../../../tests/helpers/document-generation-response.ts";
 
 const sha = value => createHash("sha256").update(value).digest("hex");
-const manifestBytes = await readFile(new URL("./request-bindings.json", import.meta.url));
-const manifest = JSON.parse(manifestBytes), primary = manifest.configurations["resume-jd"], six = manifest.configurations.supplement;
+const [originalBytes, clauseBytes] = await Promise.all(["request-bindings.json", "clause-request-bindings.json"]
+  .map(name => readFile(new URL(name, import.meta.url))));
 const account = { creatorUserId: "fixture-owner", organizationId: null, workspaceId: "fixture-workspace" };
 const at = "2026-12-04T09:05:00.000Z", now = () => new Date(at);
 const window = { approvedAt: "2026-12-04T09:00:00.000Z", expiresAt: "2026-12-04T11:00:00.000Z" };
 const attachment = (file, bytes = "fixture") => ({ path: file, sha256: sha(bytes) });
 
-function packet(ledgerSha256) {
+function packet(ledgerSha256, manifestBytes) {
+  const manifest = JSON.parse(manifestBytes), primary = manifest.configurations["resume-jd"], six = manifest.configurations.supplement;
   const ids = { candidateCommit: "b".repeat(40), credentialSha256: sha(supplementFixtureToken) };
   const settings = JSON.stringify({ runId: "v4-fixture-primary", config: primary.config, qualification: { ...primary.qualification, qualified: true }, authorization: {
     id: "v4-fixture-primary-grant", runId: "v4-fixture-primary", ...window, endpoint: primary.config.endpoint, provider: primary.config.provider,
     model: primary.config.model, providerPolicyId: primary.config.providerPolicyId, priceVersion: primary.config.priceVersion,
     routingPolicy: primary.config.routingPolicy, receiptRoute: primary.qualification.receiptRoute, inputMicroUsdPerMillionTokens: 2_000_000,
+    promptRevision: primary.qualification.promptRevision,
     outputMicroUsdPerMillionTokens: 10_000_000, maxRequests: 24, totalBudgetMicroUsd: 2_000_000, corpusSha256: manifest.sources.corpora[0].sha256,
     privacyEvidence: "https://example.invalid/privacy", pricingEvidence: "https://example.invalid/pricing" } });
   const supplementRaw = JSON.stringify({ config: six.config, qualification: { ...six.qualification, qualified: true }, authorization: {
@@ -48,8 +50,8 @@ function packet(ledgerSha256) {
   return { approvalRaw, approvalSha256: sha(approvalRaw), creditsRaw, settings, supplementRaw };
 }
 
-function transportFixture(scenario) {
-  const { config, qualification } = primary;
+function transportFixture(scenario, manifest) {
+  const { config, qualification } = manifest.configurations["resume-jd"];
   const route = { name: "Modal | " + qualification.receiptRoute.generationModel, model_id: config.model, provider_name: "Modal", tag: "modal/mxfp4",
     quantization: "mxfp4", service_tier: null, status: 0, pricing: { prompt: "0.000002", completion: "0.00001", input_cache_read: "0.0000002" },
     max_completion_tokens: 4096, max_prompt_tokens: null, context_length: 20096, supported_parameters: ["max_tokens", "response_format", "reasoning"] };
@@ -84,6 +86,7 @@ function transportFixture(scenario) {
     const record = manifest.records[observed.bodies.length];
     assert.equal(sha(init.body), record.requestBodySha256); observed.bodies.push(record.documentId);
     const args = JSON.parse(init.body); assert.equal(args.reasoning.effort, "low");
+    assert.equal(sha(args.messages[0].content), manifest.policy.systemPromptSha256);
     const wire = { format: "source-spans-v3", items: [], reviewPoints: [] };
     if (record.documentId === "resume-01") {
       const { segments } = JSON.parse(args.messages[1].content), segment = segments.find(s => s.segmentId.endsWith("segment-2"));
@@ -103,6 +106,8 @@ const scenarios = {
   source: "distinguishes private source failures without retaining the exception",
   withdrawn: "rejects a changed privacy policy before the first supplement without retry",
   complete: "reopens two settled fixture ledgers and scores the 30 V4 wire responses",
+  clauses: "binds the clause revision across all 30 simulated requests, both ledgers and the score",
+  mixed: "rejects an original operator packet with revised issuance files before contacting the fixture",
   balance: "stops before the 25th handoff when the second funding check fails",
   duplicate: "holds the first supplement that repeats a primary receipt without another metadata read or inference",
 };
@@ -115,11 +120,20 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
     await rm(target, { recursive: true, force: true });
   });
   const supplementDirectory = path.join(directory, "six-ledger"); await mkdir(supplementDirectory);
-  const inputs = packet(registerSupplementLedger(supplementDirectory)), { observed, transport } = transportFixture(scenario);
+  const bytes = ["clauses", "mixed"].includes(scenario) ? clauseBytes : originalBytes;
+  const manifest = JSON.parse(bytes);
+  const inputs = packet(registerSupplementLedger(supplementDirectory), bytes), { observed, transport } = transportFixture(scenario, manifest);
   let checks = 0;
   const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now, transport, verifySource: async () => {
     if (scenario === "source" && ++checks === 3) throw new Error("private source detail");
   } });
+  if (scenario === "mixed") {
+    inputs.approvalRaw = JSON.stringify({ ...JSON.parse(inputs.approvalRaw), requestDraftSha256: sha(originalBytes) });
+    inputs.approvalSha256 = sha(inputs.approvalRaw);
+    await assert.rejects(run(), /current-quality-operator-refused/u);
+    assert.equal(observed.funding + observed.regularCatalogues + observed.zdrCatalogues + observed.bodies.length, 0);
+    return;
+  }
   if (["interrupted", "withdrawn", "source"].includes(scenario)) {
     await assert.rejects(run());
     const sent = { interrupted: 10, withdrawn: 24, source: 0 }[scenario];
@@ -167,13 +181,22 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
     const approval = JSON.parse(inputs.approvalRaw);
     const expectedGroup = group => ({ runId: group.runId, authorizationId: group.authorizationId, issuanceSha256: group.issuance.sha256 });
     const expected = { mode: "offline-test", candidateCommit: approval.candidateCommit,
+      ...(manifest.policy.promptRevision ? { promptRevision: manifest.policy.promptRevision } : {}),
       qualification: expectedGroup(approval.qualification), supplement: expectedGroup(approval.supplement) };
+    assert.deepEqual(grade.runExpectation, expected);
     const runtime = await loadVerbatimQualityRuntime();
     const references = await runtime.loadV4ReviewedReferences();
     const captureDirectory = path.join(directory, "captures", expected.qualification.runId);
     const bindingSha256 = sha(await readFile(path.join(captureDirectory, "binding.json")));
     const qualification = await runtime.readV4QualificationCaptures(captureDirectory, bindingSha256, inputs.settings, expected);
     const supplement = await runtime.readV4SupplementCaptures(supplementDirectory, inputs.supplementRaw, expected);
+    if (scenario === "clauses") {
+      const legacy = { ...expected };
+      delete legacy.promptRevision;
+      await assert.rejects(runtime.readV4QualificationCaptures(captureDirectory, bindingSha256, inputs.settings, legacy), /capture-integrity/u);
+      await assert.rejects(runtime.readV4SupplementCaptures(supplementDirectory, inputs.supplementRaw, legacy), /capture-integrity/u);
+      await assert.rejects(runtime.evaluateV4CapturedQuality({ qualification, supplement }, references, legacy), /capture-integrity/u);
+    }
     const wrongPair = await runtime.readV4SupplementCaptures(supplementDirectory, inputs.supplementRaw,
       { ...expected, qualification: { ...expected.qualification, runId: "different-fixture-run" } });
     for (const other of [structuredClone(supplement), wrongPair]) {

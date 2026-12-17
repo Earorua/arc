@@ -113,7 +113,7 @@ export async function evaluateCurrentQuality(input: QualityInput, references: Re
   return evaluate(input, references, KIMI_SOURCE_MENTIONS_POLICY_ID);
 }
 
-async function v4ReviewContext(references: V4References) {
+async function v4ReviewContext(references: V4References, revision?: V4RunExpectation["promptRevision"]) {
   for (const file of ["./kimi-v4/references.mjs", "./kimi-v4/capture-integrity.ts", "./kimi-v4/request-source.mjs"]) {
     const expected = new URL(file, import.meta.url).href;
     if (import.meta.resolve(expected) !== expected) throw new Error("v4-runtime-resolution-mismatch");
@@ -124,7 +124,7 @@ async function v4ReviewContext(references: V4References) {
     import("./kimi-v4/capture-integrity.ts"), import("../../../app/server/documents/policy"),
     import("../../../app/contracts/documents"), import("../../../app/lib/materials/skill-labels"),
   ]);
-  const { sources, decode } = await loadV4CaptureContext();
+  const { sources, decode } = await loadV4CaptureContext(revision);
   const review: V4Review = { sources, courseItems(projection) {
     if (projection.reviewProjection !== contracts.VERBATIM_MATERIAL_REVIEW_PROJECTION) throw new Error("current-quality: unexpected V4 review projection");
     return contracts.confirmedMaterialItemsSchema.parse(labels.confirmationItemsForReview(projection));
@@ -156,7 +156,7 @@ export async function evaluateV4CapturedQuality(input: { qualification: CaptureB
     throw new Error("capture-integrity: invalid V4 captured grading input");
   const { assertV4CapturePair } = await import("./current-captures");
   const pair = await assertV4CapturePair(qualification, supplement, expected);
-  const { policy, review } = await v4ReviewContext(references);
+  const { policy, review } = await v4ReviewContext(references, pair.promptRevision);
   return { ...evaluate({ qualification, supplement, courseView }, references, policy, review), runExpectation: pair };
 }
 

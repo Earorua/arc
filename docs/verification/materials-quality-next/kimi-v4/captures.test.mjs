@@ -12,7 +12,8 @@ import { collectSupplementRun } from "../../../../scripts/collect-materials-supp
 import { fixtureGenerationResponse } from "../../../../tests/helpers/document-generation-response.ts";
 
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
-const manifest = JSON.parse(await readFile(new URL("./request-bindings.json", import.meta.url)));
+const manifestBytes = await readFile(new URL("./request-bindings.json", import.meta.url));
+const manifest = JSON.parse(manifestBytes);
 const { config, qualification } = manifest.configurations["resume-jd"];
 const window = { approvedAt: "2026-12-04T09:00:00.000Z", expiresAt: "2026-12-04T11:00:00.000Z" };
 const runId = "v4-readback-primary", authorizationId = "v4-readback-grant";
@@ -36,7 +37,7 @@ test("reads a stopped V4 qualification from its original captures and journal wi
   let sent = 0;
   const fixture = await runCurrentQualificationFixture({ directory, settings,
     approval: { version: "materials-current-quality-modal-verbatim-v4", candidateCommit: expected.candidateCommit, ...window,
-      credentialSha256: sha(supplementFixtureToken) }, now: () => new Date("2026-12-04T09:03:00.000Z"),
+      requestDraftSha256: sha(manifestBytes), credentialSha256: sha(supplementFixtureToken) }, now: () => new Date("2026-12-04T09:03:00.000Z"),
     verifySource: async () => {}, checkRoute: async () => { if (sent === 3) throw new Error("fixture stopped"); },
     fetch: async (url, init) => {
       if (init.method === "GET") return fixtureGenerationResponse(new URL(url).searchParams.get("id"), config.model, qualification.receiptRoute);

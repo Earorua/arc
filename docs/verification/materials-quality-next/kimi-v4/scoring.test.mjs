@@ -42,3 +42,30 @@ test("V4 scores an authored wire response via the confirmation snapshot and pres
   await assert.rejects(adapter.evaluateV4QualityControls([reply("not-in-corpus", "stop", body)], refs), /document/u);
   await assert.rejects(adapter.evaluateV4QualityControls([reply(doc.id, "stop", body), reply(doc.id, "stop", body)], refs), /duplicate/u);
 });
+
+test("an authored mixed-language fact maps each supplied topic and never fills missing nominations", async () => {
+  const { loadV4ReviewedReferences } = await import("./references.mjs");
+  const refs = await loadV4ReviewedReferences();
+  const raw = corpus.documents.find(d => d.id === "resume-09"), statement = raw.segments[1];
+  const terms = ["React", "prototype", "交互测试"];
+  for (const supplied of [terms.slice(0, 1), terms]) {
+    const item = { kind: "experience", source: { segmentId: statement.id, quote: statement.text },
+      requirementLevel: null, skillTerms: supplied, selfLevelHint: null };
+    const result = await adapter.evaluateV4QualityControls([reply(raw.id, "stop",
+      { format: "source-spans-v3", items: [item], reviewPoints: [] })], refs);
+    assert.equal(result.provenance.kind, "constructed-control");
+    assert.equal(result.actualModelQualityEvaluated, false);
+    assert.equal(result.captureAccounting.receiptVerifiedDocuments, 0);
+    assert.equal(result.gateApproved, false);
+    const [observation] = result.componentObservations;
+    assert.equal(observation.sourceValidation.status, "valid");
+    assert.deepEqual(observation.confirmationItemsForCourse.map(fact => fact.skillLabels), [supplied]);
+    const matched = observation.views.baseline.observations;
+    assert.deepEqual(matched.map(row => row.literal), supplied);
+    assert.deepEqual(matched.map(row => row.topic.skillIds), [["react"], ["react"], ["react", "testing"]].slice(0, supplied.length));
+    assert.ok(matched.every(row => row.taskCoverage.status === "partial"));
+    const scored = result.course.observations.filter(row => row.documentId === raw.id);
+    assert.equal(scored.length, supplied.length);
+    assert.ok(scored.every(row => row.status === "passed"));
+  }
+});

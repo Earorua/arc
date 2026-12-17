@@ -24,6 +24,7 @@ const admissionFile = { path: "docs/verification/materials-quality-next/kimi-v4/
 const retryFile = { path: "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json", sha256: "9e5f51316f62b6704f53168bb972b05fe0bf929c0b63ada62f87efc4249c53e2" };
 const nominationFile = { path: "docs/verification/materials-quality-next/kimi-v4/nomination-review.json", sha256: "bfdb185196e47544cff1400726d028c3918bbdc91e45b2eab65a09dfb7b3a484" };
 const taskPhraseFile = { path: "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json", sha256: "1242c2033c2fea36b7c3a5b260289ced4a45332fcb22882b2a7a80f898e518a7" };
+const clauseFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-coverage-review.json", sha256: "f6ecd94f0f513f351b9d18cefc19a513fb26990bb0980be25cc16d11a59caa38" };
 const verified = new WeakMap();
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = args => execFileSync("git", ["--no-lazy-fetch", "--no-replace-objects", ...args], { cwd: defaultRoot, windowsHide: true,
@@ -206,9 +207,9 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   committed(reviewedCommit, historical.regressionTests);
   add(agreement.verifier);
 
-  const [priorZip, priorCheck, zip, check, admission, retry, nominations, phrases] = await Promise.all([
+  const [priorZip, priorCheck, zip, check, admission, retry, nominations, phrases, clauses] = await Promise.all([
     read(receipt.archive), json(historical.recheckedResult), read(current.archive), json(agreement.recheckedResult),
-    json(admissionFile), json(retryFile), json(nominationFile), json(taskPhraseFile),
+    json(admissionFile), json(retryFile), json(nominationFile), json(taskPhraseFile), json(clauseFile),
   ]);
   const previous = nativeObservations(receipt, priorZip, priorCheck);
   const manifest = nativeObservations(current, zip, check);
@@ -221,8 +222,13 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   // Preserve the exact application and course mapping used for the native run.
   // Apply the later decoder diff only after verifying that historical snapshot.
   const mapped = verifyMappingChange(nominated, nominations.commit, previous, manifest, current);
-  verifyIsolatedChange(mapped, manifest, phrases, ["worker/document-executor/source-span-extraction.ts",
-    "worker/document-executor/verbatim-nominations.ts"], current.applicationCommit, current.replay.source).forEach(add);
+  const decoded = verifyIsolatedChange(mapped, manifest, phrases, ["worker/document-executor/source-span-extraction.ts",
+    "worker/document-executor/verbatim-nominations.ts"], current.applicationCommit, current.replay.source);
+  verifyIsolatedChange(decoded, manifest, clauses, ["worker/document-executor/provider-http.ts",
+    "worker/document-executor/source-span-extraction.ts"], phrases.commit, phrases.product).forEach(add);
+  assert.equal(clauses.verification.originalRequestsSha256, phrases.verification.requestBindingsSha256);
+  add({ path: "docs/verification/materials-quality-next/kimi-v4/clause-request-bindings.json", sha256: clauses.verification.clauseRequestsSha256 });
+  for (const file of clauses.verification.files) committed(clauses.commit, add(file));
   assert.equal(phrases.verification.requestBindingsSha256, nominations.verification.requestBindingsSha256);
   committed(phrases.commit, add({ path: phrases.verification.testPath, sha256: phrases.verification.testSha256 }));
   committed(retry.commit, { path: retry.verification.testPath, sha256: retry.verification.testSha256 });
@@ -236,7 +242,7 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   const prior = await json(binding.previous.binding);
   const review = await json(receipt.course.review);
   const snapshot = await json(receipt.course.snapshot);
-  for (const change of [admission.change, retry.change, ...nominations.changes, ...phrases.changes, ...mappingFiles.map(path => ({ path }))]) {
+  for (const change of [admission.change, retry.change, ...nominations.changes, ...phrases.changes, ...clauses.changes, ...mappingFiles.map(path => ({ path }))]) {
     assert.ok(!snapshot.dependencies.some(file => file.path === change.path), "Change overlaps course dependencies");
   }
   assert.equal(review.bindingId, binding.id);
@@ -292,7 +298,8 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
       nativeManifest: current.native.manifestSha256, nativeCheck: current.native.checkSha256, nativeSourceCheck: agreement.recheckedResult.sha256,
       replayProduct: receipt.replay.source, admittedProduct: admission.product, receiptRetryProduct: retry.product,
       nominationProduct: nominations.product, mappingProduct: current.replay.source, nominationReview: nominationFile.sha256,
-      candidateProduct: phrases.product, taskPhraseReview: taskPhraseFile.sha256,
+      taskPhraseProduct: phrases.product, taskPhraseReview: taskPhraseFile.sha256,
+      candidateProduct: clauses.product, clauseReview: clauseFile.sha256,
       providerAdmission: admissionFile.sha256, receiptRetry: retryFile.sha256 }, integrityFiles };
   deepFreeze(references);
   verified.set(references, root);

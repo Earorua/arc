@@ -8,7 +8,8 @@ import { KIMI_VERBATIM_TERMS_POLICY_ID } from "../../../../app/server/documents/
 import type { DocumentExtractionRead, DocumentReceiptAudit } from "../../../../app/server/documents/provider-receipt";
 import type { QualificationChatCapture } from "../../../../scripts/materials-qualification-capture";
 import type { QualificationCheckpoint, QualificationResult } from "../../../../scripts/materials-qualification-runner";
-import { incompleteSourceSpanOutput, readSourceSpanExtraction, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction";
+import { CLAUSE_COVERAGE_REVISION, incompleteSourceSpanOutput, readSourceSpanExtraction, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction";
+import { readVerbatimRequests, type VerbatimManifest as Manifest } from "../../../../scripts/materials-verbatim-bindings";
 import type { CaptureBatch, CapturedDocument } from "../current-captures";
 
 const digest = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
@@ -17,7 +18,7 @@ function check(condition: unknown, message: string): asserts condition {
 }
 const grant = z.strictObject({ runId: materialIdSchema, authorizationId: materialIdSchema, issuanceSha256: materialDigestSchema });
 const pair = z.strictObject({ mode: z.enum(["offline-test", "authorized-live"]), candidateCommit: z.string().regex(/^[a-f0-9]{40}$/u),
-  qualification: grant, supplement: grant });
+  promptRevision: z.literal(CLAUSE_COVERAGE_REVISION).optional(), qualification: grant, supplement: grant });
 export type V4RunExpectation = z.infer<typeof pair>;
 export function checkedRunExpectation(input: V4RunExpectation) {
   const parsed = pair.safeParse(input);
@@ -28,21 +29,17 @@ export function checkedRunExpectation(input: V4RunExpectation) {
   return parsed.data;
 }
 
-type Manifest = typeof import("./request-bindings.json");
 type CorpusDocument = Pick<MaterialReferenceContext, "text" | "segments" | "documentVersionId" | "textVersionId"> & { id: string; kind: string };
-const manifestSha256 = "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981";
 
 /** These sources are exactly the segments that the verified request builder placed on the wire. */
-export async function loadV4CaptureContext() {
+export async function loadV4CaptureContext(revision?: V4RunExpectation["promptRevision"]) {
   const resolution = new URL("./request-source.mjs", import.meta.url).href;
   check(import.meta.resolve(resolution) === resolution, "V4 request source resolution differs");
-  const [{ documentRequestSource }, manifestBytes] = await Promise.all([
-    import("./request-source.mjs"), readFile(new URL("./request-bindings.json", import.meta.url)),
-  ]);
-  check(digest(manifestBytes) === manifestSha256, "V4 request manifest differs");
-  const manifest: Manifest = JSON.parse(manifestBytes.toString("utf8"));
-  const policy = sourceSpanPolicy(KIMI_VERBATIM_TERMS_POLICY_ID);
-  check(policy?.verbatimTerms && manifest.policy.policyId === KIMI_VERBATIM_TERMS_POLICY_ID, "missing V4 decoder");
+  const { documentRequestSource } = await import("./request-source.mjs");
+  const manifest = readVerbatimRequests(revision);
+  const policy = sourceSpanPolicy(KIMI_VERBATIM_TERMS_POLICY_ID, revision);
+  check(policy?.verbatimTerms && manifest.policy.policyId === KIMI_VERBATIM_TERMS_POLICY_ID
+    && digest(policy.prompt) === manifest.policy.systemPromptSha256, "missing or mismatched V4 policy");
   const sources = new Map<string, Pick<MaterialReferenceContext, "text" | "segments">>();
   for (const corpus of manifest.sources.corpora) {
     const bytes = await readFile(new URL("../../../../" + corpus.path, import.meta.url));
@@ -77,6 +74,7 @@ export async function checkedIssuance(raw: string, expected: V4RunExpectation, g
   const scope = expected[group === "resume-jd" ? "qualification" : "supplement"];
   check(typeof raw === "string" && Buffer.byteLength(raw) <= 32768 && digest(raw) === scope.issuanceSha256, "issued bytes differ from packet");
   const issued = JSON.parse(raw), frozen = manifest.configurations[group];
+  check(issued.qualification?.promptRevision === expected.promptRevision, "issued V4 prompt revision differs");
   check(equal(issued.config, frozen.config) && equal(issued.qualification, { ...frozen.qualification, qualified: true }), "issued V4 configuration differs");
   check(issued.authorization?.id === scope.authorizationId && issued.authorization.runId === scope.runId, "issued V4 run identity differs");
   const window = issuanceWindow.parse(issued.authorization);

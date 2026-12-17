@@ -12,7 +12,7 @@ import { z } from "zod";
 import { materialDigestSchema as digest, materialIdSchema as id, materialTimestampSchema as timestamp } from "../app/contracts/documents";
 import historicalDraft from "../docs/verification/materials-quality-next/request-draft/manifest.json" with { type: "json" };
 import modalDraft from "../docs/verification/materials-quality-next/modal-request-bindings.json" with { type: "json" };
-import verbatimDraft from "../docs/verification/materials-quality-next/kimi-v4/request-bindings.json" with { type: "json" };
+import { clauseRequests, originalRequests, readVerbatimRequests, revisionForRequestDigest } from "./materials-verbatim-bindings";
 import { assertNoLinks, readRegularFile, safeRelative } from "./lib/restricted-candidate-files.mjs";
 import { readQualificationConfiguration, runDocumentQualification, type MaterialCollectionBeforeSend } from "./materials-qualification-runner";
 import { createQualificationJournal } from "./materials-qualification-journal";
@@ -23,12 +23,11 @@ import { readPinnedSupplementIssuance, supplementFixtureToken } from "./material
 import { documentAcceptanceConfigurationDigest } from "../worker/document-executor/acceptance-policy";
 import { DocumentHttpTimeout, withDocumentDeadline } from "../worker/document-executor/generation-receipt";
 import type { DocumentFetch } from "../worker/document-executor/provider-http";
-import type { CaptureBatch } from "../docs/verification/materials-quality-next/current-captures";
+import type { CaptureBatch, V4RunExpectation } from "../docs/verification/materials-quality-next/current-captures";
 import { loadCurrentQualityRuntime, loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "./materials-current-quality-runtime";
 
 export const CURRENT_REQUEST_DRAFT_SHA256 = "06238bde3fbc45aa33efb38da95234cfbb74d34d162bf1941d9ac0c56c964ac7";
 const MODAL_REQUEST_DRAFT_SHA256 = "c16349e254118befba96cb9b729acec998aceaa3d4762ac83a4ebd926a5bf981";
-const VERBATIM_REQUEST_SHA256 = "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981";
 const verbatimVersion = "materials-current-quality-modal-verbatim-v4";
 const historicalDraftPath = "docs/verification/materials-quality-next/request-draft/manifest.json";
 const modalDraftPath = "docs/verification/materials-quality-next/modal-request-bindings.json";
@@ -76,11 +75,11 @@ const modalApprovalSchema = historicalApprovalSchema.extend({
   firstReceiptDocumentId: z.literal("resume-01"), implicitCacheAccepted: z.literal(true), screeningAndLegalPreservationAccepted: z.literal(true),
 });
 const verbatimApprovalSchema = modalApprovalSchema.extend({ version: z.literal(verbatimVersion),
-  requestDraftSha256: z.literal(VERBATIM_REQUEST_SHA256), approvedKeyLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
+  requestDraftSha256: z.enum([originalRequests.sha256, clauseRequests.sha256]), approvedKeyLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 const approvalSchema = z.discriminatedUnion("version", [historicalApprovalSchema, modalApprovalSchema, verbatimApprovalSchema]);
 type Approval = z.infer<typeof approvalSchema>;
 function requestDraft(approval: Approval) {
-  if (approval.version === verbatimVersion) return verbatimDraft;
+  if (approval.version === verbatimVersion) return readVerbatimRequests(revisionForRequestDigest(approval.requestDraftSha256));
   return approval.version === "materials-current-quality-modal-v1" ? modalDraft : historicalDraft;
 }
 function acceptancePurpose(approval: Approval) {
@@ -360,7 +359,8 @@ async function readKey(key: string, account: Account | null, needed: number, ins
 
 /** Only public catalogues are read. The first generation receipt must still establish the actual endpoint UUID. */
 export async function checkCurrentModalCatalogue(transport: DocumentFetch, purpose: "current-quality" | "verbatim-quality" = "current-quality", now = () => new Date()) {
-  const { config, qualification } = (purpose === "verbatim-quality" ? verbatimDraft : modalDraft).configurations["resume-jd"];
+  // Both V4 prompt revisions have the same frozen provider, parameters and prices.
+  const { config, qualification } = (purpose === "verbatim-quality" ? readVerbatimRequests() : modalDraft).configurations["resume-jd"];
   const rows = z.array(z.record(z.string(), z.unknown()));
   const tag = config.routingPolicy.providerOrder[0]!;
   const match = (entries: z.infer<typeof rows>) => {
@@ -436,7 +436,9 @@ async function loadGrader(approval: Approval, settings: string) {
   if (approval.version === verbatimVersion) {
     const runtime = await loadVerbatimQualityRuntime(), references = await runtime.loadV4ReviewedReferences(checkout);
     const group = (grant: Approval["qualification"]) => ({ runId: grant.runId, authorizationId: grant.authorizationId, issuanceSha256: grant.issuance.sha256 });
-    const expected = (mode: RunMode) => ({ mode, candidateCommit: approval.candidateCommit, qualification: group(approval.qualification), supplement: group(approval.supplement) });
+    const promptRevision = revisionForRequestDigest(approval.requestDraftSha256);
+    const expected = (mode: RunMode): V4RunExpectation => ({ mode, candidateCommit: approval.candidateCommit, ...(promptRevision ? { promptRevision } : {}),
+      qualification: group(approval.qualification), supplement: group(approval.supplement) });
     return {
       primary: (run: PrimaryCollection, mode: RunMode) => runtime.readV4QualificationCaptures(run.captureDirectory, run.bindingSha256, settings, expected(mode)),
       six: (issuance: string, directory: string, mode: RunMode) => runtime.readV4SupplementCaptures(directory, issuance, expected(mode)),
@@ -474,6 +476,7 @@ async function verifyScopes(approval: Approval, settings: string, supplementRaw:
     && supplement.authorization.configurationSha256 === six.configurationSha256
     && [checked.authorization, supplement.authorization].every(grant => grant.approvedAt === approval.approvedAt && grant.expiresAt === approval.expiresAt));
   if (approval.version === verbatimVersion) {
+    const verbatimDraft = readVerbatimRequests(revisionForRequestDigest(approval.requestDraftSha256));
     const primaryConfiguration = await documentAcceptanceConfigurationDigest(checked.config, checked.qualification);
     requireMatch(primaryConfiguration === verbatimDraft.configurations["resume-jd"].operatorConfigurationSha256IfQualified
       && six.configurationSha256 === verbatimDraft.configurations.supplement.operatorConfigurationSha256IfQualified);
@@ -506,8 +509,10 @@ async function loadPacket(packetId: string, packetSha256: string) {
     await pinned(directory, { path: "approved.json", sha256: packetSha256 }, 32_768);
     for (const attachment of [approval.ownerApproval, approval.accountReadback, approval.qualification.issuance, approval.supplement.issuance, credits.evidence])
       await pinned(directory, attachment);
-    await pinned(checkout, { path: approval.version === verbatimVersion ? verbatimDirectory + "request-bindings.json" : approval.version === "materials-current-quality-modal-v1" ? modalDraftPath : historicalDraftPath,
-      sha256: approval.requestDraftSha256 });
+    const requestFile = approval.version === verbatimVersion
+      ? (approval.requestDraftSha256 === clauseRequests.sha256 ? clauseRequests : originalRequests)
+      : { path: approval.version === "materials-current-quality-modal-v1" ? modalDraftPath : historicalDraftPath, sha256: approval.requestDraftSha256 };
+    await pinned(checkout, requestFile);
     for (const attachment of [approval.sourceManifest, ...approval.attachments]) { requireMatch(attachment.path.startsWith("docs/")); await pinned(checkout, attachment); }
     const actual = await inspectDiagnosticPilotSourceManifest(checkout, approval.candidateCommit);
     const expected = JSON.parse((await pinned(checkout, approval.sourceManifest)).toString("utf8")); requireMatch(isDeepStrictEqual(actual, expected));
