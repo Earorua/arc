@@ -48,11 +48,23 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(nominations.baseline, retry.commit);
   assert.deepEqual(nominations.previousProduct, retry.product);
   assert.deepEqual(refs.digests.nominationProduct, nominations.product);
-  assert.deepEqual(refs.digests.candidateProduct, current.replay.source);
-  assert.notEqual(refs.digests.candidateProduct.sha256, nominations.product.sha256);
+  assert.deepEqual(refs.digests.mappingProduct, current.replay.source);
+  assert.notEqual(refs.digests.mappingProduct.sha256, nominations.product.sha256);
+  const phrases = JSON.parse(await readFile(new URL("./task-phrase-review.json", import.meta.url)));
+  assert.equal(phrases.baseline, current.applicationCommit);
+  assert.deepEqual(phrases.previousProduct, current.replay.source);
+  assert.deepEqual(refs.digests.candidateProduct, phrases.product);
+  assert.notEqual(phrases.product.sha256, current.replay.source.sha256);
+  assert.equal(phrases.product.files, current.replay.source.files);
+  assert.deepEqual(phrases.changes.map(change => change.path), nominations.changes.map(change => change.path));
+  assert.equal(phrases.verification.requestBindingsSha256, nominations.verification.requestBindingsSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/task-phrase-review.json"))?.sha256, refs.digests.taskPhraseReview);
+  assert.equal(refs.integrityFiles.find(file => file.path === phrases.verification.testPath)?.sha256, phrases.verification.testSha256);
   assert.equal(nominations.product.files, retry.product.files + 1);
   assert.deepEqual(nominations.changes.map(change => change.beforeSha256 === null), [false, true]);
-  for (const change of nominations.changes) {
+  for (const [index, change] of phrases.changes.entries()) {
+    assert.equal(change.beforeSha256, nominations.changes[index].afterSha256);
+    assert.notEqual(change.afterSha256, change.beforeSha256);
     assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
   }
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/nomination-review.json"))?.sha256, refs.digests.nominationReview);
@@ -102,6 +114,7 @@ test("rechecks actual files and inventories after loading, independently of late
   const copy = await api.loadV4ReviewedReferences(dir);
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
     "worker/document-executor/verbatim-nominations.ts", "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
+    "tests/server/document-verbatim-task-phrases.test.ts", "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json",
     "tests/server/document-verbatim-nominations.test.ts",
     "worker/document-executor/generation-receipt.ts", "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json",
     "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", "app/lib/materials/skill-mapper.ts",

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "materials-v4-task-phrase-review-v1",
+  "baseline": "28f0274c4a220ad10027166ffdb983a2d3a74f04",
+  "commit": "f6a0a302a5ad91903f9fa7c181faf9ce5f33164c",
+  "changes": [
+    {
+      "path": "worker/document-executor/source-span-extraction.ts",
+      "beforeSha256": "3fcd6b49dd2128b1bef76af8a547bf119cc702dda1e6b1a49243cd5aa45cb207",
+      "afterSha256": "38be2bfcbd0ae59d1cc2f7ffc9f9354fdabd0ca1ccc84f96c2836e8db2ff2a93"
+    },
+    {
+      "path": "worker/document-executor/verbatim-nominations.ts",
+      "beforeSha256": "aeb57ee451ed836b3d004543652d3384f8f4cccfd5d38a925d491a9b0bb7ffa1",
+      "afterSha256": "e831848393138653c712c54f7d12ef0e080cdfbaced2622b876c06b99b73bdc8"
+    }
+  ],
+  "previousProduct": {
+    "files": 444,
+    "sha256": "2a38432b024db57c0f2a46dd7a899a32cba8af160eab8dda66d9f52336938dec"
+  },
+  "product": {
+    "files": 444,
+    "sha256": "b929a8bc6ca290498cb34c8a02d353a30da4486011fa4f3afd05edca17dda246"
+  },
+  "scope": "V4 decoding of tool and task nominations, distinct practice goals and optional evidence-based suggestions. No changes to request bytes, reference answers, scoring thresholds, adoption, course mapping, or planning.",
+  "verification": {
+    "testPath": "tests/server/document-verbatim-task-phrases.test.ts",
+    "testSha256": "10e2d56e222fa7d73b8dcaef32691dea321a8c7d2e1636fe5a183ca172e77939",
+    "regressions": 47,
+    "relatedTestFiles": 12,
+    "relatedTestsIncludingRegressions": 1475,
+    "requestBindingsSha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981",
+    "nativeSources": 147,
+    "nativeSourceOverlap": 0,
+    "courseDependencies": 85,
+    "courseDependencyOverlap": 0,
+    "englishUiCasesReused": 6,
+    "nativeCasesReused": 14
+  },
+  "realModelCallsForFix": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}
