@@ -1,6 +1,6 @@
 # Kimi V4 合成资料质量验收准备
 
-**12 月 17 日候选更新。** 新增 `clause-coverage-v1`，仅做离线验证。后续应使用[新版请求清单](clause-request-bindings.json)及新版配置摘要，不能再沿用下文历史操作包、额度或授权。旧版 9/10 的结果只用于排查遗漏。[恢复入口](../../2026-11-06-materials-grounding-pause.md)
+**12 月 17 日候选更新。** 新增 `clause-coverage-v1`，仅做离线验证。后续应使用[新版请求清单](clause-request-bindings.json)及新版配置摘要，不能再沿用下文历史操作包、额度或授权。旧版 9/10 的结果只用于排查遗漏。[离线结果](clause-coverage-20261217.md) · [未授权草案](proposal-20261217-clauses.json) · [恢复入口](../../2026-11-06-materials-grounding-pause.md)
 
 **12 月 17 日离线复测。** 10 份回执有 9 份符合原文标准，保留 1 份漏提。未启动新测量。[修复结果](offline-20261217.md)
 
