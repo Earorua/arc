@@ -20,6 +20,18 @@ const chat = (id: string, cost = 0.000007) => Response.json({ id, model: primary
   choices: [{ finish_reason: "stop", native_finish_reason: "stop", message: { content: rawContent } }],
   usage: { prompt_tokens: 100, completion_tokens: 20, cost } });
 
+it("requires the primary grant to name exactly the prompt revision in the qualified settings", () => {
+  const env = settings();
+  const packet = JSON.parse(env.ARC_DOCUMENT_QUALIFICATION_SETTINGS);
+  const read = () => readQualificationConfiguration({ ...env, ARC_DOCUMENT_QUALIFICATION_SETTINGS: JSON.stringify(packet) }, now(), purpose);
+  packet.qualification.promptRevision = "clause-coverage-v1";
+  expect(read).toThrow("qualification-authorization-mismatch");
+  packet.authorization.promptRevision = packet.qualification.promptRevision;
+  expect(read().qualification).toMatchObject({ promptRevision: "clause-coverage-v1" });
+  delete packet.qualification.promptRevision;
+  expect(read).toThrow("qualification-authorization-mismatch");
+});
+
 function settings(selected: Pick<typeof primary, "config" | "qualification"> = primary, totalBudgetMicroUsd = selected.config.userDailyMicroUsd) {
   const { config } = selected, qualification = { ...selected.qualification, qualified: true };
   const { endpoint, model, provider, providerPolicyId, priceVersion, routingPolicy } = config;

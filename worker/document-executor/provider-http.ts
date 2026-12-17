@@ -7,7 +7,7 @@ import { materialIdSchema, materialVersionSchema } from "../../app/contracts/doc
 import { documentReceiptRouteSchema } from "../../app/server/documents/provider-receipt";
 import { auditDocumentGeneration, documentTokenPriceCeiling, DocumentHttpTimeout, isFailedChatResponse, readChatReceipt, readDocumentHttpJson,
   withDocumentDeadline } from "./generation-receipt";
-import { KIMI_SOURCE_MENTIONS_POLICY_ID, KIMI_SOURCE_SPAN_POLICY_PREFIX, KIMI_SOURCE_SPAN_ROUTE, readSourceSpanExtraction, sourceSpanPolicy } from "./source-span-extraction";
+import { CLAUSE_COVERAGE_REVISION, KIMI_SOURCE_MENTIONS_POLICY_ID, KIMI_SOURCE_SPAN_POLICY_PREFIX, KIMI_SOURCE_SPAN_ROUTE, readSourceSpanExtraction, sourceSpanPolicy } from "./source-span-extraction";
 import { MODAL_KIMI_ROUTE } from "./kimi-modal-route";
 
 const rate = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -22,7 +22,8 @@ export const documentProviderQualificationSchema = z.object({
   providerPolicyId: materialIdSchema, priceVersion: materialVersionSchema, routingPolicy: documentRoutingPolicySchema,
   receiptRoute: documentReceiptRouteSchema, inputMicroUsdPerMillionTokens: rate, outputMicroUsdPerMillionTokens: rate,
   inputTokenBound: z.literal("utf8-bytes-plus-4096"),
-}).strict();
+  promptRevision: z.literal(CLAUSE_COVERAGE_REVISION).optional(),
+}).strict().refine(q => q.promptRevision === undefined || q.providerPolicyId === KIMI_VERBATIM_TERMS_POLICY_ID);
 export type DocumentProviderQualification = z.infer<typeof documentProviderQualificationSchema>;
 export type DocumentQualificationPurpose = "current-quality" | "verbatim-quality";
 export const VERBATIM_QUALITY_GROUP_BUDGETS = Object.freeze({ "resume-jd": 2_000_000, supplement: 450_000 });
@@ -83,7 +84,7 @@ export function isDocumentProviderQualified(config: DocumentAnalysisMetadata, qu
 
 /** Construct the exact outbound bytes. Offline request inspection uses the same input and budget checks. */
 export function buildDocumentAnalysisBody(input: Pick<DocumentProviderInput, "text" | "kind" | "segments">,
-  config: DocumentAnalysisMetadata, prices: Pick<DocumentProviderQualification, "inputMicroUsdPerMillionTokens" | "outputMicroUsdPerMillionTokens">): string | null {
+  config: DocumentAnalysisMetadata, prices: Pick<DocumentProviderQualification, "inputMicroUsdPerMillionTokens" | "outputMicroUsdPerMillionTokens" | "promptRevision">): string | null {
   let offset = 0;
   const ids = new Set<string>(), segments: { segmentId: string; text: string }[] = [];
   for (const segment of input.segments) {
@@ -95,11 +96,13 @@ export function buildDocumentAnalysisBody(input: Pick<DocumentProviderInput, "te
   }
   if (offset !== input.text.length || !segments.length) return null;
   const data = JSON.stringify({ kind: input.kind, segments });
-  if (new TextEncoder().encode(data).byteLength + 4096 > config.maxInputTokens) return null;
+  const encoder = new TextEncoder(), inputBound = encoder.encode(data).byteLength + 4096;
+  if (inputBound > config.maxInputTokens) return null;
   const tag = config.routingPolicy.providerOrder[0];
   const kimi = config.model === KIMI_SOURCE_SPAN_ROUTE.model && (tag === KIMI_SOURCE_SPAN_ROUTE.tag || tag === MODAL_KIMI_ROUTE.tag);
-  const policy = sourceSpanPolicy(config.providerPolicyId);
-  return JSON.stringify({
+  const policy = sourceSpanPolicy(config.providerPolicyId, prices.promptRevision);
+  if (prices.promptRevision !== undefined && !policy) return null;
+  const body = JSON.stringify({
     model: config.model, messages: [{ role: "system", content: policy?.prompt ?? systemPrompt }, { role: "user", content: data }],
     ...(kimi ? { max_tokens: config.maxOutputTokens } : { max_completion_tokens: config.maxOutputTokens, temperature: 0 }),
     ...(policy?.reasoningEffort ? { reasoning: { effort: policy.reasoningEffort } } : {}),
@@ -111,6 +114,8 @@ export function buildDocumentAnalysisBody(input: Pick<DocumentProviderInput, "te
         completion: prices.outputMicroUsdPerMillionTokens / 1_000_000, request: 0 },
     },
   });
+  // Account for escaping the nested JSON as well as the additional instruction.
+  return prices.promptRevision && encoder.encode(body).byteLength > inputBound ? null : body;
 }
 
 type ProviderOptions = { fetch: DocumentFetch; qualification: DocumentProviderQualification | null; now?: () => Date; singleMetadataRead?: true; purpose?: DocumentQualificationPurpose };
@@ -129,7 +134,7 @@ export class HttpDocumentAnalysisProvider implements DocumentAnalysisProvider {
         input.execution.acceptance?.configurationSha256,input.execution.production?.authorizationSha256))) return notSent;
     const body = buildDocumentAnalysisBody(input, config, qualification);
     if (body === null) return notSent;
-    const spanPolicy = sourceSpanPolicy(config.providerPolicyId);
+    const spanPolicy = sourceSpanPolicy(config.providerPolicyId, qualification.promptRevision);
     if (signal.aborted) return { kind: "not-sent", code: "aborted-before-send" };
     if (beforeSend) {
       try { if (!await beforeSend()) return notSent; } catch { return notSent; }

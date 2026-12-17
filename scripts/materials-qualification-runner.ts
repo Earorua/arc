@@ -26,6 +26,7 @@ const authorizationSchema = z.object({
   providerPolicyId: materialIdSchema, priceVersion: materialVersionSchema,
   routingPolicy: documentRoutingPolicySchema, receiptRoute: documentReceiptRouteSchema,
   inputMicroUsdPerMillionTokens: amountSchema, outputMicroUsdPerMillionTokens: amountSchema,
+  promptRevision: documentProviderQualificationSchema.shape.promptRevision,
   maxRequests: z.literal(24), totalBudgetMicroUsd: amountSchema.refine(value => value > 0),
   corpusSha256: materialDigestSchema, privacyEvidence: safeUrl, pricingEvidence: safeUrl,
   approvedAt: materialTimestampSchema, expiresAt: materialTimestampSchema,
@@ -58,6 +59,7 @@ export function readQualificationConfiguration(env: Readonly<Record<string, stri
     || authorization.runId !== settings.runId || authorization.endpoint !== config.endpoint
     || authorization.model !== config.model || authorization.provider !== config.provider
     || authorization.providerPolicyId !== config.providerPolicyId || authorization.priceVersion !== config.priceVersion
+    || authorization.promptRevision !== qualification.promptRevision
     || !equal(authorization.routingPolicy, config.routingPolicy)
     || !equal(authorization.receiptRoute, qualification.receiptRoute)
     || authorization.inputMicroUsdPerMillionTokens !== qualification.inputMicroUsdPerMillionTokens
