@@ -4,6 +4,8 @@
 
 最新候选为 `9a9c45a`，通过源码、运行附件和请求清单的离线复核。[完整结果与复核命令](materials-quality-next/kimi-v4/clause-coverage-20261217.md) · [未授权草案](materials-quality-next/kimi-v4/proposal-20261217-clauses.json)
 
+后续已在独立副本验证[浏览器验收兼容补丁](materials-clause-browser-preparation/README.md)。352 项相关测试通过，模拟服务与模拟核账各核对 24 份合成请求，未合入 B2。浏览器与评测分段不同，不能复用请求摘要。若 B2 最终通过且仍采用同一候选，再复审补丁。勿同时套用历史 V3 补丁。当前未进入云端验收。
+
 从资料分支继续。先读 `SOURCE_INDEX.md`，核对分支、Git 状态和本段。模型保留了完整引文，却只提名一个工具。应用改动 `581f865` 新增 `clause-coverage-v1`，要求逐分句核对工具、技术产物、协作任务和分句归属。未改变产品默认资格、原有 V4 提示、解码器、评分标准或真实回执。[新请求清单](materials-quality-next/kimi-v4/clause-request-bindings.json) · [源码差异](materials-quality-next/kimi-v4/clause-coverage-review.json)
 
 30 份合成输入的历史和新版请求已逐字节对照，只有系统提示有变化。两组模拟账本已走通，错版授权和跨版回读会被拒绝。独立构造三词响应可通过审核投影和课程关系检查，原 R2 仍为 9/10。新版真实结果为 0 份，未签发授权，B2 未通过。不要补发历史请求或合并不同版本的分数。

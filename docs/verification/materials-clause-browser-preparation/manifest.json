@@ -1,0 +1,100 @@
+{
+  "status": "isolated-offline-preparation",
+  "appliedToApplication": false,
+  "baseCommit": "783357b409bac3e38cac227fc8ad6680605fa52e",
+  "basePlusPatchGitTree": "70498ee47b4ef91e960d6222f2eb2dcd3669daaa",
+  "b2CandidateCommit": "9a9c45a20ea6b71360e2abdf719c962ee2388f9a",
+  "patchSha256": "8cdf8cb749c0639f3b5ecf5da64b4c8b7063096f51bae7b350ac553212792586",
+  "upgradeTestSha256": "74d78209c5c3db20e7fd39c7d9a1d6cf9df670fbfa6e7bae75e8d837566e7f4d",
+  "files": [
+    {
+      "file": "app/server/documents/runtime-policy.ts",
+      "sha256": "e22b206865123bb433fd1204140a968975a35168c79c95a52b3ac00077040797"
+    },
+    {
+      "file": "build/cloudflare-target.ts",
+      "sha256": "4a8ddd90f6e4e024fbb3507405e662e49c782f5c6c80e7ddb57600fb4b814338"
+    },
+    {
+      "file": "scripts/materials-ui-acceptance-enroll.ts",
+      "sha256": "2d10e85d07390b609283c332aa9a7bb0bec888e4f5353d8d59df714b4943bd6d"
+    },
+    {
+      "file": "tests/build/document-fake-transport.test.ts",
+      "sha256": "94f5cec33f94d0b7f699bfea051fb72e9495f0df50c184d719b85b4511df0205"
+    },
+    {
+      "file": "tests/helpers/clause-browser-fixture.ts",
+      "sha256": "84c6eb80262fb7282ce7a60aca7a1d5e18f57df67077b6bec767ee0be3c876b4"
+    },
+    {
+      "file": "tests/server/document-clause-browser.test.ts",
+      "sha256": "09d24ac2f61898513a6e2e862549915954ab4dc794b2bc9d8dffa0a8a4b057e8"
+    },
+    {
+      "file": "worker/document-executor/clause-acceptance.ts",
+      "sha256": "213d4970d1c7d67aa1cf8e94f69f854e25bc5f274e6a8f1e83aa11216b12574f"
+    },
+    {
+      "file": "worker/document-executor/d1-job-store.ts",
+      "sha256": "3ee0d6b923fb60816595590c81fb42c37a0923aa9c92d25cf5372922e8e24374"
+    },
+    {
+      "file": "worker/document-executor/migrations/0006_document_clause_receipt_budget.sql",
+      "sha256": "1fa697dc5b86cf78b213376a2b8d62e81ffdd809a37f2a7adeb650bd87806d11"
+    },
+    {
+      "file": "worker/document-executor/provider-http.ts",
+      "sha256": "48d246928885bc4f7a98cda3a6146a263d95f6491e8588f8837618f51cdcbcd3"
+    },
+    {
+      "file": "worker/document-executor/runtime.ts",
+      "sha256": "fd2c8edc67129912a1aa0e8082b8c34eb5c3ac8c0805a03832e0e5010a2d2d4d"
+    },
+    {
+      "file": "worker/document-fake-transport/index.ts",
+      "sha256": "dc06f70b9b433379d5a7eea85c8aee1dab430c7d530b42f912dabf0975c96bb4"
+    }
+  ],
+  "browser": {
+    "fixtureCount": 24,
+    "segmenter": "segmentDocumentText",
+    "bytesMin": 4170,
+    "bytesMax": 4254,
+    "orderedBodyDigestsSha256": "60f978e47dc36ab915f28a17be2d9c6e240a5d3cde62a8ba53ecaa5a69b131f7",
+    "observedAgainstRealBrowser": false
+  },
+  "localChecks": {
+    "vitestSuites": 11,
+    "vitestTests": 352,
+    "vitestPaths": [
+      "tests/server/document-clause-browser.test.ts",
+      "tests/build/document-fake-transport.test.ts",
+      "tests/build/materials-acceptance-target.test.ts",
+      "tests/server/document-acceptance-admission.test.ts",
+      "tests/server/document-acceptance-budget.test.ts",
+      "tests/server/document-production-admission.test.ts",
+      "tests/server/document-executor-runtime.test.ts",
+      "tests/server/document-verbatim-qualification.test.ts",
+      "tests/server/document-verbatim-clause-coverage.test.ts",
+      "tests/server/document-source-span-provider.test.ts",
+      "tests/server/document-policy.test.ts"
+    ],
+    "typescriptDiagnostics": 0,
+    "eslintWarnings": 0,
+    "eslintErrors": 0,
+    "legacyRuns": 3,
+    "legacyCases": 72,
+    "held": 1,
+    "priorReceipts": 1,
+    "foreignKeyViolations": 0,
+    "conflictRollback": true
+  },
+  "paidRequests": 0,
+  "spendMicroUsd": 0,
+  "remoteMigrations": 0,
+  "deployments": 0,
+  "credentialsUsed": false,
+  "gateApproval": false,
+  "releaseApproval": false
+}
