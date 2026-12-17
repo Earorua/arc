@@ -1,0 +1,36 @@
+import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import { MaterialSetupProvider, MaterialSetupSlot, MaterialSetupLibrary } from "../app/components/materials/material-setup-provider";
+import { MaterialContextReview } from "../app/components/materials/material-context-review";
+import { documentsClient } from "../app/lib/documents-client";
+import { flagshipBlueprint } from "../app/data/flagship-blueprint";
+import { MaterialHistory } from "../app/components/materials/material-history";
+
+const input = PLANNING_INPUT;
+const skills = flagshipBlueprint.skills;
+function LocalFlow() {
+  const [adoptions, setAdoptions] = useState(0);
+  const [ready, setReady] = useState(null);
+  const [goal,setGoal] = useState(null);
+  async function generate() {
+    const response = await documentsClient.request("generatePlanning", { ...input,
+      mutationId: "generate-" + crypto.randomUUID(), materials: ready.reference });
+    setGoal(response.result.workspace.goalId);
+  }
+  return <main className="setup-page">
+    <section className="setup-flow adaptive-setup-flow">
+      <small>Offline fixture · synthetic materials · no external requests</small>
+      <h1>AI-native full-stack engineer</h1>
+      <MaterialSetupProvider ownerId="owner-a" scopeKey="r2-offline">
+        <MaterialSetupSlot kind="resume" skills={skills} onAdoptLevels={() => setAdoptions(n => n+1)} />
+        <MaterialSetupSlot kind="jd" skills={skills} />
+        <MaterialSetupLibrary />
+        <MaterialContextReview input={input} availableSkills={skills} onPreview={setReady} />
+        <output aria-label="Explicit ability actions">{adoptions}</output>
+        {ready && !goal && <button type="button" onClick={generate}>Generate in local test storage</button>}
+        {goal && <MaterialHistory ownerId="owner-a" goalId={goal} />}
+      </MaterialSetupProvider>
+    </section>
+  </main>;
+}
+createRoot(document.getElementById("root")!).render(<LocalFlow />);

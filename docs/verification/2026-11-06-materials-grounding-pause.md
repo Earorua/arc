@@ -4,7 +4,7 @@
 
 最新候选为 `9a9c45a`，通过源码、运行附件和请求清单的离线复核。[完整结果与复核命令](materials-quality-next/kimi-v4/clause-coverage-20261217.md) · [未授权草案](materials-quality-next/kimi-v4/proposal-20261217-clauses.json)
 
-后续已在独立副本验证[浏览器验收兼容补丁](materials-clause-browser-preparation/README.md)。352 项相关测试通过，模拟服务与模拟核账各核对 24 份合成请求，未合入 B2。浏览器与评测分段不同，不能复用请求摘要。若 B2 最终通过且仍采用同一候选，再复审补丁。勿同时套用历史 V3 补丁。当前未进入云端验收。
+后续已在独立副本验证[浏览器验收修订补丁](materials-clause-browser-preparation/README.md)。414 项相关测试通过，模拟服务与模拟核账各核对 24 份合成请求，未合入 B2。首次补丁共用了模拟与外发授权版本，修订版已隔离同意记录并补齐 Modal 提示。勿使用 `ce60e36` 中的首版或叠加历史 V3 补丁。[本地 Chromium 复核](materials-clause-browser-preparation/browser/README.md)已用两份旧回执和一份手动补充资料生成计划并回读历史。浏览器与评测分段不同，不能复用请求摘要。若 B2 最终通过且仍采用同一候选，再复审补丁。当前未进入云端验收。
 
 从资料分支继续。先读 `SOURCE_INDEX.md`，核对分支、Git 状态和本段。模型保留了完整引文，却只提名一个工具。应用改动 `581f865` 新增 `clause-coverage-v1`，要求逐分句核对工具、技术产物、协作任务和分句归属。未改变产品默认资格、原有 V4 提示、解码器、评分标准或真实回执。[新请求清单](materials-quality-next/kimi-v4/clause-request-bindings.json) · [源码差异](materials-quality-next/kimi-v4/clause-coverage-review.json)
 

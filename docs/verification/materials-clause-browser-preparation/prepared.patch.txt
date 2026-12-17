@@ -1,3 +1,87 @@
+diff --git a/app/components/materials/material-context-review.tsx b/app/components/materials/material-context-review.tsx
+index 5d90c65ac88c2e30cbe85d54e14b523fa8b25749..2121766f224fd0f7e3bbdbc87c0d6e0d82cf80c9 100644
+--- a/app/components/materials/material-context-review.tsx
++++ b/app/components/materials/material-context-review.tsx
+@@ -169,7 +169,7 @@ export function MaterialContextReview({ input, availableSkills = [], previousGoa
+     const value = saved ? SAVED_CHOICE : ids?.length ? ids[0] : termChoice ? OMIT_TERM : "";
+     return <label>Matching existing skill<select aria-label={label} disabled={disabled || busy || recovering || blocked} value={value}
+       onChange={event => chooseSkill(confirmationId, itemId, event.target.value, skillLabel)}>
+-      <option value="">Match automatically; retain unmatched scope</option>
++      <option value="">Match automatically</option>
+       {skillLabel !== undefined && <option value={OMIT_TERM}>Exclude from this mapping</option>}
+       {saved && <option value={SAVED_CHOICE}>Saved: {skillNames(ids!)}</option>}
+       {availableSkills.map(skill => <option key={skill.id} value={skill.id}>{skill.name}</option>)}
+@@ -201,7 +201,7 @@ export function MaterialContextReview({ input, availableSkills = [], previousGoa
+           </> : <p>No skill terms were retained for mapping.</p>}
+         </li>;
+       })}</ul>
+-      {availableSkills.length > 0 && <p>For an unmatched or inaccurate term, you can choose an existing blueprint skill. This does not add courses or change your self-assessment.</p>}
++      {availableSkills.length > 0 && <p>Unmatched topics stay visible. For an unmatched or inaccurate term, you can choose an existing blueprint skill. This does not add courses or change your self-assessment.</p>}
+       <p>{mappedSkillCount !== null && <>Skills matched to courses: {mappedSkillCount}; </>}Skills prioritized: {preview.priorities.length}.</p>
+       <p>Topics in negative statements, other people&apos;s experience or future plans may match courses, but do not establish personal practice or ability. Your self-assessment remains the source of ability levels.</p>
+       <p>Task coverage describes the scope supported by existing course content. It does not establish ability, experience or an adopted priority.</p>
+diff --git a/app/components/materials/material-text-panel.tsx b/app/components/materials/material-text-panel.tsx
+index ae645bd297071d76120236f23ae8de086211fa64..fadb2bef02aae929fca27ba219834b62146ca0a6 100644
+--- a/app/components/materials/material-text-panel.tsx
++++ b/app/components/materials/material-text-panel.tsx
+@@ -62,6 +62,7 @@ export function MaterialTextPanel({ kind, capabilities, client = documentsClient
+     const consentScope = JSON.stringify([capabilities.analysisEnabled, capabilities.providerPolicyId, capabilities.policyVersion, capabilities.providerLabel, capabilities.privacyNotice]);
+     const [consentedScope, setConsentedScope] = useState<string | null>(null);
+     const allowed = consentedScope === consentScope;
++    const simulated = capabilities.privacyNotice === "synthetic-clauses-only";
+     if (consentedScope !== null && !allowed) setConsentedScope(null);
+     const [busy, setBusy] = useState(false);
+     const [draft, setDraft] = useState<DocumentReviewDraft | null>(null);
+@@ -542,13 +543,22 @@ export function MaterialTextPanel({ kind, capabilities, client = documentsClient
+         }
+     }
+     return <section className="material-text-panel" aria-label={`${label} material`}>
+-    <h2>{label}: assisted planning</h2><p>Paste material for AI to organize, then review its facts and ability suggestions. You can also skip this step.</p>
++    <h2>{label}: assisted planning</h2><p>{simulated ? "Paste an approved synthetic example to rehearse the review. You can also organize it manually." : "Paste material for AI to organize, then review its facts and ability suggestions. You can also skip this step."}</p>
+     <fieldset disabled={disabled || busy}><legend className="sr-only">{label}: import text</legend>
+       <label>Material name<input value={name} onChange={event => setName(event.target.value)} maxLength={200}/></label>
+       <label>{label} text<textarea aria-label={`${label} text`} value={text} maxLength={100000} onChange={event => { setText(event.target.value); setConsentedScope(null); clearConfirmation(); }} placeholder="Paste text. File and link imports will be available later."/></label>
+       {capabilities.analysisEnabled ? <>
+         <div id={consentDescriptionId}>
+-          <p>Processor: {capabilities.providerLabel}. Purpose: extract facts from this material for your review. Only the current text above is sent; links in it are not opened automatically.</p>
++          {simulated ?
++            <p>The private simulator uses only approved synthetic examples to prepare facts for review. No external model receives this text. Do not enter personal information.</p> :
++            <p>Processor: {capabilities.providerLabel}. Purpose: extract facts from this material for your review. Only the current text above is sent; links in it are not opened automatically.</p>}
++          {capabilities.privacyNotice === "kimi-modal-clauses-zdr" && <>
++            <p>Use only approved synthetic examples. OpenRouter sends the text to Modal to run Kimi K3.1 Pro on a Zero Data Retention (ZDR) route. Modal may cache inputs in memory. The maximum cache duration is unknown.</p>
++            <p>OpenRouter screens requests for suspected child sexual abuse material. Flagged content may be retained for review, reported or preserved as required by law.</p>
++            <p><a href="https://openrouter.ai/docs/guides/features/zdr" target="_blank" rel="noreferrer">OpenRouter Zero Data Retention policy</a>{" · "}
++              <a href="https://openrouter.ai/docs/guides/privacy/data-collection" target="_blank" rel="noreferrer">OpenRouter data collection policy</a>{" · "}
++              <a href="https://modal.com/products/model-apis" target="_blank" rel="noreferrer">Modal Model APIs</a></p>
++          </>}
+           {capabilities.privacyNotice === "kimi-k31-pro-zdr" && <>
+             <p>This request sends text through OpenRouter&apos;s global endpoint to Moonshot AI&apos;s Kimi K3.1 Pro using a Zero Data Retention (ZDR) route. The upstream provider may temporarily cache inputs. OpenRouter may sample a small amount of input for classification by ZDR models. Under its published safety-screening program, suspected child sexual abuse material may be retained for review and reported or preserved as required by law.</p>
+             <p><a href="https://openrouter.ai/docs/guides/features/zdr" target="_blank" rel="noreferrer">OpenRouter Zero Data Retention policy</a>{" · "}
+@@ -556,9 +566,9 @@ export function MaterialTextPanel({ kind, capabilities, client = documentsClient
+               <a href="https://platform.kimi.ai/docs/agreement/userprivacy" target="_blank" rel="noreferrer">Kimi Open Platform privacy policy</a></p>
+           </>}
+         </div>
+-        <label className="material-consent"><input type="checkbox" aria-describedby={consentDescriptionId} checked={allowed} onChange={event => setConsentedScope(event.target.checked ? consentScope : null)}/>Allow the processors above to analyze the current text for this request</label>
++        <label className="material-consent"><input type="checkbox" aria-describedby={consentDescriptionId} checked={allowed} onChange={event => setConsentedScope(event.target.checked ? consentScope : null)}/>{simulated ? "Allow the private simulator to process this synthetic text" : "Allow the processors above to analyze the current text for this request"}</label>
+       </> : <p role="status">AI analysis is temporarily unavailable. You can save the material and organize it manually; saved content is retained.</p>}
+-      <div className="material-actions">{capabilities.analysisEnabled && <button type="button" disabled={!allowed || !text.trim() || analysisBlocked} onClick={() => void save(true, canReanalyze)}>{pendingAnalysis && !textChanged ? "Continue the previous analysis request" : canReanalyze ? "Run AI analysis again" : "Save and analyze with AI"}</button>}<button type="button" className="text-action" disabled={!text.trim()} onClick={() => void save(false)}>Save and organize manually</button></div>
++      <div className="material-actions">{capabilities.analysisEnabled && <button type="button" disabled={!allowed || !text.trim() || analysisBlocked} onClick={() => void save(true, canReanalyze)}>{pendingAnalysis && !textChanged ? "Continue the previous analysis request" : simulated ? (canReanalyze ? "Run simulation again" : "Save and simulate analysis") : canReanalyze ? "Run AI analysis again" : "Save and analyze with AI"}</button>}<button type="button" className="text-action" disabled={!text.trim()} onClick={() => void save(false)}>Save and organize manually</button></div>
+     </fieldset>
+     {job && <MaterialJobStatus job={job} onCancel={() => void cancel()}/>}
+     {message && <p role="alert">{message}</p>}
+diff --git a/app/contracts/document-capabilities.ts b/app/contracts/document-capabilities.ts
+index 31a694a339ef133df35fd8f97402d9590ff7e7f5..8a999eddf241eaa4411b9cbd1732824c94b76f62 100644
+--- a/app/contracts/document-capabilities.ts
++++ b/app/contracts/document-capabilities.ts
+@@ -5,7 +5,7 @@ export const documentCapabilitiesSchema = z.object({
+   documentsEnabled: z.boolean(), analysisEnabled: z.boolean(), planningEnabled: z.boolean(),
+   hasDocuments: z.boolean(), providerLabel: z.string().min(1).max(200).nullable(),
+   providerPolicyId: materialIdSchema.nullable(), policyVersion: materialVersionSchema.nullable(),
+-  privacyNotice: z.literal("kimi-k31-pro-zdr").optional(),
++  privacyNotice: z.enum(["kimi-k31-pro-zdr", "kimi-modal-clauses-zdr", "synthetic-clauses-only"]).optional(),
+   reason: z.enum(["ready", "disabled", "configuration-incomplete", "qualification-required"]),
+ }).strict();
+ export type DocumentCapabilities = z.infer<typeof documentCapabilitiesSchema>;
 diff --git a/app/server/documents/runtime-policy.ts b/app/server/documents/runtime-policy.ts
 index e76349d18f72f43fe98c484c9f011a54a0c1d28f..1c0a9c05a4633080e105394eed737ecad2ac2969 100644
 --- a/app/server/documents/runtime-policy.ts
@@ -25,19 +109,46 @@ index e76349d18f72f43fe98c484c9f011a54a0c1d28f..1c0a9c05a4633080e105394eed737eca
    const reservationMicroUsd = analysis && qualification ? calculateDocumentReservation(analysis, qualification) : null;
    const productionRelease = mode === "production" && analysis && qualification && reservationMicroUsd !== null
      ? readDocumentProductionRelease(environment, analysis, qualification, reservationMicroUsd) : null;
+diff --git a/app/server/documents/runtime.ts b/app/server/documents/runtime.ts
+index ab4a8dfe753bca1e985e8e3da1a4e623a81fb2c7..1e6c403a8d6990e7cf5a3d8b757529ec04b50c5e 100644
+--- a/app/server/documents/runtime.ts
++++ b/app/server/documents/runtime.ts
+@@ -1,4 +1,5 @@
+ import { env } from "cloudflare:workers";
++import { clauseAcceptance } from "../../../worker/document-executor/clause-acceptance";
+ import { detachAdoptedMaterial } from "./detach-adopted-material";
+ import { documentEndpointContracts, type DocumentEndpoint, type DocumentEndpointRequest, type DocumentEndpointResponse } from "../../contracts/documents-api";
+ import { documentCapabilitiesSchema, type DocumentCapabilities } from "../../contracts/document-capabilities";
+@@ -89,9 +90,13 @@ export function createDocumentRuntime(environment: DocumentEnvironment, options:
+       const analysis = analysisEnabled ? policy.analysis : null;
+       const kimiNotice = analysis?.endpoint === "https://openrouter.ai/api/v1/chat/completions"
+         && analysis.model === "moonshotai/kimi-k3.1-pro" && analysis.routingPolicy.providerOrder[0] === "moonshotai/mxfp4";
++      const clause = analysis?.providerPolicyId === clauseAcceptance.providerPolicyId;
++      const simulated = clause && analysis.endpoint === clauseAcceptance.syntheticEndpoint;
++      const privacyNotice = simulated ? "synthetic-clauses-only" : clause ? "kimi-modal-clauses-zdr"
++        : kimiNotice ? "kimi-k31-pro-zdr" : undefined;
+       return documentCapabilitiesSchema.parse({ documentsEnabled: policy.documentsEnabled, analysisEnabled, planningEnabled: policy.planningEnabled,
+-        hasDocuments: Boolean(existing), providerLabel: analysis?.provider ?? null, providerPolicyId: analysis?.providerPolicyId ?? null,
+-        policyVersion: analysis?.routingPolicy.policyVersion ?? null, ...(kimiNotice ? { privacyNotice: "kimi-k31-pro-zdr" } : {}), reason: analysisEnabled ? "ready" : state.unavailableReason });
++        hasDocuments: Boolean(existing), providerLabel: simulated ? "Private simulator" : analysis?.provider ?? null, providerPolicyId: analysis?.providerPolicyId ?? null,
++        policyVersion: analysis?.routingPolicy.policyVersion ?? null, ...(privacyNotice ? { privacyNotice } : {}), reason: analysisEnabled ? "ready" : state.unavailableReason });
+     },
+   };
+   return {
 diff --git a/build/cloudflare-target.ts b/build/cloudflare-target.ts
-index d81fc99c19395e238686e8d68c29b4605559da51..a9d28ddff5615a4b809ccf1d06b9b933b83e254e 100644
+index d81fc99c19395e238686e8d68c29b4605559da51..3d12787fb3e884c739c0cc403ebee5379ed97e9c 100644
 --- a/build/cloudflare-target.ts
 +++ b/build/cloudflare-target.ts
-@@ -3,6 +3,7 @@ import { resolve } from "node:path";
+@@ -3,6 +3,8 @@ import { resolve } from "node:path";
  import type { WorkerConfig } from "@cloudflare/vite-plugin";
  import { z } from "zod";
  import { documentReceiptRouteSchema } from "../app/server/documents/receipt-route.ts";
 +import { clauseAcceptance } from "../worker/document-executor/clause-acceptance.ts";
++import { MODAL_KIMI_ROUTE } from "../worker/document-executor/kimi-modal-route.ts";
  import {
    createResearchAcceptanceConfigPair, parseResearchAcceptanceTarget, protectedCloudflareDatabaseIds, type ResearchAcceptanceTarget,
  } from "./research-acceptance-target.ts";
-@@ -125,9 +126,12 @@ const micros = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+@@ -125,9 +127,12 @@ const micros = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
  const approvedAnalysis = z.strictObject({
    provider: label, model: z.string().trim().min(1).max(200), endpoint: z.url().max(2048), providerPolicyId: publicId,
    policyVersion: version, priceVersion: version, upstream: label, receiptRoute: documentReceiptRouteSchema,
@@ -46,19 +157,22 @@ index d81fc99c19395e238686e8d68c29b4605559da51..a9d28ddff5615a4b809ccf1d06b9b933
    maxJobMicroUsd: micros, userDailyMicroUsd: micros, globalDailyMicroUsd: micros,
  }).refine(x => {
 +  if ((x.providerPolicyId === clauseAcceptance.providerPolicyId) !== (x.promptRevision !== undefined)) return false;
-+  if (x.promptRevision && x.upstream !== "modal/mxfp4") return false;
++  if (x.promptRevision && x.upstream !== MODAL_KIMI_ROUTE.tag) return false;
    const reserve = (BigInt(16000) * BigInt(x.inputMicroUsdPerMillionTokens) + BigInt(4096) * BigInt(x.outputMicroUsdPerMillionTokens) + BigInt(999999)) / BigInt(1000000);
    return reserve <= BigInt(x.maxJobMicroUsd) && x.maxJobMicroUsd <= x.userDailyMicroUsd && x.userDailyMicroUsd <= x.globalDailyMicroUsd;
  });
-@@ -151,6 +155,7 @@ const materialsSchema = z.discriminatedUnion("mode", [
+@@ -150,7 +155,10 @@ const materialsSchema = z.discriminatedUnion("mode", [
+   if (new Set(names).size !== names.length || site.d1.id.toLowerCase() === executor.d1.id.toLowerCase()
      || site.origin !== `https://${site.workerName}.23711031.workers.dev`) return false;
    if (t.mode === "closed") return true;
++  if (t.analysis.promptRevision && t.analysis.policyVersion !==
++    (t.mode === "synthetic" ? clauseAcceptance.syntheticPolicyVersion : MODAL_KIMI_ROUTE.version)) return false;
    if (t.mode === "live") return t.analysis.endpoint === "https://openrouter.ai/api/v1/chat/completions";
 +  if (t.analysis.promptRevision) return t.analysis.endpoint === clauseAcceptance.syntheticEndpoint;
    const url = new URL(t.analysis.endpoint);
    return url.protocol === "https:" && url.hostname.endsWith(".invalid") && url.pathname.endsWith("/chat/completions")
      && !url.search && !url.hash && !url.username && !url.password;
-@@ -174,6 +179,7 @@ export function createMaterialsAcceptanceConfigPair(input: unknown): {
+@@ -174,6 +182,7 @@ export function createMaterialsAcceptanceConfigPair(input: unknown): {
      const a = t.analysis;
      const routingPolicy = { policyVersion: a.policyVersion, providerOrder: [a.upstream], allowFallback: false, dataPolicy: "zdr-only" };
      const qualification = { qualified: true, endpoint: a.endpoint, model: a.model, providerPolicyId: a.providerPolicyId, priceVersion: a.priceVersion,
@@ -183,9 +297,58 @@ index 45d571627e8dfd89e6b17977e0d9d7fc9417326f..3dc03c40e63e58cf8dcd3a32ed601dc4
 +    }
 +  });
  });
+diff --git a/tests/components/materials-ai-flow.test.tsx b/tests/components/materials-ai-flow.test.tsx
+index a82eab73ca8b09c54be581e3cf416aaa7529e4d3..7b9f07c928b0b8ce74a09509abc9d1ace1c71ebe 100644
+--- a/tests/components/materials-ai-flow.test.tsx
++++ b/tests/components/materials-ai-flow.test.tsx
+@@ -206,6 +206,30 @@ describe("AI-first material review", () => {
+     expect(screen.getByRole("button", { name: "Save and organize manually" })).toBeEnabled();
+     expect(invoke).not.toHaveBeenCalled();
+   });
++  it("distinguishes private simulation from Modal processing and resets the visual permission on change", () => {
++    const {invoke} = fixture();
++    const props = { kind: "resume", value: null, onChange: vi.fn(), client: { request: invoke } as unknown as DocumentsClient } as const;
++    const simulation = { ...caps, providerLabel: "Private simulator", privacyNotice: "synthetic-clauses-only" } as const;
++    const modal = { ...caps, providerLabel: "OpenRouter / Modal", privacyNotice: "kimi-modal-clauses-zdr" } as const;
++    const view = render(<MaterialTextPanel {...props} capabilities={simulation} />);
++    fireEvent.change(screen.getByLabelText("Resume text"), {target:{value:"Synthetic test"}});
++    const check = screen.getByRole("checkbox");
++    expect(check).toHaveAccessibleDescription(/no external model/i);
++    expect(check).not.toHaveAccessibleDescription(/OpenRouter|Modal/i);
++    fireEvent.click(check);
++    expect(screen.getByRole("button",{name:"Save and simulate analysis"})).toBeEnabled();
++    view.rerender(<MaterialTextPanel {...props} capabilities={modal} />);
++    expect(check).not.toBeChecked();
++    expect(screen.getByRole("button",{name:"Save and analyze with AI"})).toBeDisabled();
++    for(const word of [/OpenRouter/,/Modal/,/Kimi K3\.1 Pro/,/Zero Data Retention/,/cache/,/screen/i,/law/,/synthetic/i])
++      expect(check).toHaveAccessibleDescription(word);
++    expect(screen.getByRole("link",{name:"Modal Model APIs"})).toHaveAttribute("href","https://modal.com/products/model-apis");
++    expect(screen.queryByRole("link",{name:"Kimi Open Platform privacy policy"})).not.toBeInTheDocument();
++    fireEvent.click(check);
++    view.rerender(<MaterialTextPanel {...props} capabilities={simulation} />);
++    expect(check).not.toBeChecked();
++    expect(invoke).not.toHaveBeenCalled();
++  });
+   it("manual fallback never creates a consent or analysis job", async () => {
+     const { Harness, invoke } = fixture(); render(<Harness />);
+     fireEvent.change(screen.getByLabelText("Resume text"), { target: { value: "SQL 原文" } });
+diff --git a/tests/components/materials-setup.test.tsx b/tests/components/materials-setup.test.tsx
+index 0b10070442a831f2885310f2d526d4f7bd29dd69..2e0fb1c56fae417d4f381e4f5383767aedc2bad2 100644
+--- a/tests/components/materials-setup.test.tsx
++++ b/tests/components/materials-setup.test.tsx
+@@ -135,7 +135,8 @@ describe("material context review in the existing setup", () => {
+     await waitFor(() => expect(screen.getByText("选择已确认 JD")).toBeEnabled());
+     fireEvent.click(screen.getByText("选择已确认 JD")); fireEvent.click(await screen.findByText("Review material impact on the path"));
+     const mapping = await screen.findByRole("combobox", { name: "Fact 1 matching existing skill" });
+-    expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Match automatically; retain unmatched scope", "React 19"]);
++    expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Match automatically", "React 19"]);
++    expect(screen.getByText(/Unmatched topics stay visible/)).toBeInTheDocument();
+     fireEvent.change(mapping, { target: { value: "react" } });
+     expect(onPreview.mock.lastCall?.[0]).toBeNull();
+     expect(screen.getByText("PRIVATE-SETUP-SENTINEL")).toBeInTheDocument();
 diff --git a/tests/helpers/clause-browser-fixture.ts b/tests/helpers/clause-browser-fixture.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..d65e6e1ba756f30a1b58d0c37cc25c4a999c6616
+index 0000000000000000000000000000000000000000..7d8ffdfea8fd849febbc1ddb8493643f06ee7d20
 --- /dev/null
 +++ b/tests/helpers/clause-browser-fixture.ts
 @@ -0,0 +1,38 @@
@@ -212,7 +375,7 @@ index 0000000000000000000000000000000000000000..d65e6e1ba756f30a1b58d0c37cc25c4a
 +export function browserPair(mode: "synthetic" | "live", replace: Record<string, unknown> = {}) {
 +  const { provider, model, priceVersion, providerPolicyId, routingPolicy, maxJobMicroUsd, userDailyMicroUsd, globalDailyMicroUsd } = config;
 +  const { inputMicroUsdPerMillionTokens, outputMicroUsdPerMillionTokens, receiptRoute, promptRevision } = qualification;
-+  const analysis = { provider, model, priceVersion, providerPolicyId, policyVersion: routingPolicy.policyVersion,
++  const analysis = { provider, model, priceVersion, providerPolicyId, policyVersion: mode === "synthetic" ? "2026.12.17" : routingPolicy.policyVersion,
 +    upstream: routingPolicy.providerOrder[0], maxJobMicroUsd, userDailyMicroUsd, globalDailyMicroUsd,
 +    inputMicroUsdPerMillionTokens, outputMicroUsdPerMillionTokens, receiptRoute, promptRevision,
 +    endpoint: mode === "live" ? config.endpoint : synthetic, ...replace };
@@ -229,15 +392,17 @@ index 0000000000000000000000000000000000000000..d65e6e1ba756f30a1b58d0c37cc25c4a
 +}
 diff --git a/tests/server/document-clause-browser.test.ts b/tests/server/document-clause-browser.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..8413883d792bbc350b2a779e0021097c2c7efdac
+index 0000000000000000000000000000000000000000..edfa0b230a2929288e002647607559bde511b89b
 --- /dev/null
 +++ b/tests/server/document-clause-browser.test.ts
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,205 @@
 +// @vitest-environment node
 +import { createHash, randomUUID } from "node:crypto";
 +import { readFileSync, readdirSync } from "node:fs";
 +import { afterEach, expect, it, vi } from "vitest";
 +import { documentRuntimePolicy } from "../../app/server/documents/runtime-policy";
++import { createDocumentRuntime, type DocumentEnvironment } from "../../app/server/documents/runtime";
++import { createMaterialsD1, seedUser } from "../helpers/materials-d1";
 +import { readDocumentSitePolicy } from "../../app/server/documents/policy";
 +import { segmentDocumentText } from "../../app/server/documents/text";
 +import { documentProviderConfigurationDigest, type DocumentProviderInput } from "../../app/server/documents/provider";
@@ -321,6 +486,42 @@ index 0000000000000000000000000000000000000000..8413883d792bbc350b2a779e0021097c
 +function site(env: Record<string, unknown>) {
 +  return documentRuntimePolicy({ ...env, DOCUMENT_EXECUTOR: { fetch: transport }, ARC_DOCUMENT_BRIDGE_SECRET: "s".repeat(40) });
 +}
++function sites(){
++  const db = createMaterialsD1();
++  dbs.push(db);
++  seedUser(db, "owner-a");
++  const assets = memoryBucket(), dispatch = vi.fn(transport);
++  const open = (mode: "synthetic" | "live") => createDocumentRuntime({ ...browserPair(mode).site.vars,
++    DOCUMENT_EXECUTOR: { fetch: dispatch }, ARC_DOCUMENT_BRIDGE_SECRET: "s".repeat(40),
++    DB: db, DOCUMENT_ASSETS: assets } as unknown as DocumentEnvironment);
++  return { simulated: open("synthetic"), external: open("live"), dispatch, db };
++}
++it("identifies the actual processor and notice before presenting a consent control", async () => {
++  const { simulated, external, dispatch } = sites();
++  const live = await external.invoke("owner-a", "readDocumentCapabilities", {});
++  const fake = await simulated.invoke("owner-a", "readDocumentCapabilities", {});
++  expect(live).toMatchObject({ analysisEnabled: true, providerLabel: "OpenRouter / Modal", privacyNotice: "kimi-modal-clauses-zdr" });
++  expect(fake).toMatchObject({ analysisEnabled: true, providerLabel: "Private simulator", privacyNotice: "synthetic-clauses-only" });
++  expect(fake.policyVersion).not.toEqual(live.policyVersion);
++  expect(() => browserPair("synthetic", { policyVersion: live.policyVersion })).toThrow();
++  expect(() => browserPair("live", { policyVersion: fake.policyVersion })).toThrow();
++  expect(dispatch).not.toHaveBeenCalled();
++});
++it("keeps a simulator consent from authorizing a job after switching the site to external acceptance", async () => {
++  const { simulated, external, dispatch, db } = sites();
++  const fake = await simulated.invoke("owner-a", "readDocumentCapabilities", {});
++  const saved = await simulated.invoke("owner-a", "createDocument", {
++    kind: "resume", text: corpus.documents[0]!.text, displayName: "Synthetic", mutationId: "save-original" });
++  const request = { textVersionId: saved.textVersionId, providerPolicyId: fake.providerPolicyId!,
++    purpose: "analysis" as const, policyVersion: fake.policyVersion!, mutationId: "simulation-only" };
++  const {consentId} = await simulated.invoke("owner-a", "createDocumentConsent", request);
++  await expect(external.invoke("owner-a", "createDocumentJob", { textVersionId: saved.textVersionId, consentId,
++    mutationId: "external-job" })).rejects.toMatchObject({ code: "not-found" });
++  await expect(external.invoke("owner-a", "createDocumentConsent", { ...request, mutationId: "stale-tab" }))
++    .rejects.toMatchObject({ code: "unavailable" });
++  expect(dispatch).not.toHaveBeenCalled();
++  expect(db.database.prepare("SELECT count(*) n FROM document_jobs").get()).toEqual({ n: 0 });
++});
 +it("carries the prompt revision through site and executor configurations without enabling ordinary traffic", async () => {
 +  const pair = browserPair("live"), env = pair.site.vars!;
 +  expect(JSON.parse(String(env.ARC_DOCUMENT_PROVIDER_QUALIFICATION))).toEqual(qualification);
@@ -402,19 +603,20 @@ index 0000000000000000000000000000000000000000..8413883d792bbc350b2a779e0021097c
 +});
 diff --git a/worker/document-executor/clause-acceptance.ts b/worker/document-executor/clause-acceptance.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f1cb8ab529a4bd0a53c32a96402c646d0e6fdf27
+index 0000000000000000000000000000000000000000..80a888a24ae4d7530abf8a9a3130d5102fb51ca4
 --- /dev/null
 +++ b/worker/document-executor/clause-acceptance.ts
-@@ -0,0 +1,11 @@
+@@ -0,0 +1,12 @@
 +// Browser acceptance uses the primary group's reviewed settings, never its authorization.
-+// The private simulator differs only in endpoint. Neither digest grants production access.
++// The private simulator has its own endpoint and consent policy. Neither digest grants production access.
 +export const clauseAcceptance = Object.freeze({
 +  plan: "b4-kimi-k31-pro-modal-clauses-v1",
 +  providerPolicyId: "materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-verbatim-v4",
 +  revision: "clause-coverage-v1",
 +  configurationSha256: "29c3e8dce48f33a0df87594105ec5e7a7590ed0d3c1a494676f446060aaf48c9",
 +  syntheticEndpoint: "https://synthetic.invalid/api/v1/chat/completions",
-+  syntheticSha256: "a916fe0c9c7bbcec5549b28c14debbaed4aab7b65ec296995971b3081c9a9d7c",
++  syntheticPolicyVersion: "2026.12.17",
++  syntheticSha256: "1dc8a417e6b0f4b90c1838ae5d11cc40b7e652dae3e3a5d7e37aa71235c56551",
 +  promptSha256: "2b989f0625ed0f20998a1ea35184c891c7d6e22c5364d03473a2f987de262f1e",
 +} as const);
 diff --git a/worker/document-executor/d1-job-store.ts b/worker/document-executor/d1-job-store.ts
@@ -466,7 +668,7 @@ index 0000000000000000000000000000000000000000..21abce067f612cd122de9f2bc6d91b5e
 +--> statement-breakpoint
 +ALTER TABLE document_acceptance_runs RENAME COLUMN clause_budget_guard TO budget_plan_guard;
 diff --git a/worker/document-executor/provider-http.ts b/worker/document-executor/provider-http.ts
-index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42b199e88b 100644
+index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..846bb7a5a6f23807f3d28525ed0ac9e5b037d722 100644
 --- a/worker/document-executor/provider-http.ts
 +++ b/worker/document-executor/provider-http.ts
 @@ -9,6 +9,9 @@ import { auditDocumentGeneration, documentTokenPriceCeiling, DocumentHttpTimeout
@@ -492,7 +694,7 @@ index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42
  export const VERBATIM_QUALITY_GROUP_BUDGETS = Object.freeze({ "resume-jd": 2_000_000, supplement: 450_000 });
  export type DocumentFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-@@ -43,15 +52,15 @@ export function calculateDocumentReservation(config: DocumentAnalysisMetadata, q
+@@ -43,15 +52,16 @@ export function calculateDocumentReservation(config: DocumentAnalysisMetadata, q
    if (!Number.isSafeInteger(amount) || amount > config.maxJobMicroUsd) throw new Error("Document provider unavailable");
    return amount;
  }
@@ -500,8 +702,10 @@ index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42
 +function matchesModalKimi(config: DocumentAnalysisMetadata, q: DocumentProviderQualification, synthetic = false) {
    return config.provider === MODAL_KIMI_ROUTE.provider
 -    && config.model === KIMI_SOURCE_SPAN_ROUTE.model && config.endpoint === KIMI_SOURCE_SPAN_ROUTE.endpoint
+-    && config.priceVersion === MODAL_KIMI_ROUTE.version && config.routingPolicy.policyVersion === MODAL_KIMI_ROUTE.version
 +    && config.model === KIMI_SOURCE_SPAN_ROUTE.model && config.endpoint === (synthetic ? clauseAcceptance.syntheticEndpoint : KIMI_SOURCE_SPAN_ROUTE.endpoint)
-     && config.priceVersion === MODAL_KIMI_ROUTE.version && config.routingPolicy.policyVersion === MODAL_KIMI_ROUTE.version
++    && config.priceVersion === MODAL_KIMI_ROUTE.version
++    && config.routingPolicy.policyVersion === (synthetic ? clauseAcceptance.syntheticPolicyVersion : MODAL_KIMI_ROUTE.version)
      && config.routingPolicy.providerOrder[0] === MODAL_KIMI_ROUTE.tag && q.receiptRoute.providerName === MODAL_KIMI_ROUTE.providerName
      && q.receiptRoute.endpointId === MODAL_KIMI_ROUTE.endpointId && q.receiptRoute.generationModel === KIMI_SOURCE_SPAN_ROUTE.generationModel
      && q.inputMicroUsdPerMillionTokens === MODAL_KIMI_ROUTE.inputRate && q.outputMicroUsdPerMillionTokens === MODAL_KIMI_ROUTE.outputRate;
@@ -511,7 +715,7 @@ index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42
    const parsed = documentProviderQualificationSchema.safeParse(qualification);
    if (!parsed.success || !validMetadata(config)) return false;
    const q = parsed.data;
-@@ -61,9 +70,11 @@ export function isDocumentProviderQualified(config: DocumentAnalysisMetadata, qu
+@@ -61,9 +71,11 @@ export function isDocumentProviderQualified(config: DocumentAnalysisMetadata, qu
      || q.routingPolicy.providerOrder[0] !== config.routingPolicy.providerOrder[0]
      || !/^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/u.test(q.routingPolicy.providerOrder[0]!)) return false;
    try { calculateDocumentReservation(config, q); } catch { return false; }
@@ -526,7 +730,7 @@ index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42
        && config.userDailyMicroUsd === config.globalDailyMicroUsd
        && (config.userDailyMicroUsd === VERBATIM_QUALITY_GROUP_BUDGETS["resume-jd"] || config.userDailyMicroUsd === VERBATIM_QUALITY_GROUP_BUDGETS.supplement)
        && config.maxJobMicroUsd === 75_000 && config.maxInputTokens === 16_000 && config.maxOutputTokens === 4096 && config.httpTimeoutMs === 180_000;
-@@ -118,7 +129,7 @@ export function buildDocumentAnalysisBody(input: Pick<DocumentProviderInput, "te
+@@ -118,7 +130,7 @@ export function buildDocumentAnalysisBody(input: Pick<DocumentProviderInput, "te
    return prices.promptRevision && encoder.encode(body).byteLength > inputBound ? null : body;
  }
 
@@ -535,7 +739,7 @@ index e10848164baaa62fb57ab3f5035c1fc4415e6ba0..483ef34865624bfa49a31afbb46ddd42
  export class HttpDocumentAnalysisProvider implements DocumentAnalysisProvider {
    constructor(private readonly config: DocumentAnalysisConfiguration, private readonly options: ProviderOptions) {}
 
-@@ -135,6 +146,19 @@ export class HttpDocumentAnalysisProvider implements DocumentAnalysisProvider {
+@@ -135,6 +147,19 @@ export class HttpDocumentAnalysisProvider implements DocumentAnalysisProvider {
      const body = buildDocumentAnalysisBody(input, config, qualification);
      if (body === null) return notSent;
      const spanPolicy = sourceSpanPolicy(config.providerPolicyId, qualification.promptRevision);
@@ -591,7 +795,7 @@ index c5203703d66b83f9fbf583a65fb8f1c5aa2fa2fa..7937db9caf73a7f696a81c7d99b31dee
          ()=>requestDocumentSendPermit(runtime.site,jobId,input));
      }
 diff --git a/worker/document-fake-transport/index.ts b/worker/document-fake-transport/index.ts
-index e29772c27e2fca5f36e381638917de856a715533..899b1a487e1699d4704b8a8baebefecadb9a28f1 100644
+index e29772c27e2fca5f36e381638917de856a715533..757df83dfa8ee25ee45a067a2f222430b1d54409 100644
 --- a/worker/document-fake-transport/index.ts
 +++ b/worker/document-fake-transport/index.ts
 @@ -2,6 +2,8 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
@@ -608,7 +812,7 @@ index e29772c27e2fca5f36e381638917de856a715533..899b1a487e1699d4704b8a8baebefeca
  });
  const kimiChat = chat.extend({ max_tokens: z.literal(4096) });
 +const clauseChat = kimiChat.extend({ reasoning: z.strictObject({ effort: z.literal("low") }) });
-+const clauseQualificationSha256 = "fa39aa7f133c7facc806c557f6957fc0004a0c0fe4f851a973a3f6eff0eed33b";
++const clauseQualificationSha256 = "4578a4fc66c3a722a5a55009fad5d5cd9b3867efeca52781f98d46364c69b933";
  const standardChat = chat.extend({ max_completion_tokens: z.literal(4096), temperature: z.literal(0) });
  const document = z.strictObject({ kind: z.enum(["resume", "jd"]),
    segments: z.array(z.strictObject({ segmentId: z.string(), text: z.string().min(1) })).min(1).max(64) });

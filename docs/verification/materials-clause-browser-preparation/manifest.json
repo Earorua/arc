@@ -2,18 +2,34 @@
   "status": "isolated-offline-preparation",
   "appliedToApplication": false,
   "baseCommit": "783357b409bac3e38cac227fc8ad6680605fa52e",
-  "basePlusPatchGitTree": "70498ee47b4ef91e960d6222f2eb2dcd3669daaa",
+  "basePlusPatchGitTree": "be039e30056cfb8df9ca7da155061b4fdfa679ce",
   "b2CandidateCommit": "9a9c45a20ea6b71360e2abdf719c962ee2388f9a",
-  "patchSha256": "8cdf8cb749c0639f3b5ecf5da64b4c8b7063096f51bae7b350ac553212792586",
+  "patchSha256": "aaca17e89c51c06e5f0780de76b3d12b999377a8100c318c9835b0aca6efe3be",
   "upgradeTestSha256": "74d78209c5c3db20e7fd39c7d9a1d6cf9df670fbfa6e7bae75e8d837566e7f4d",
   "files": [
+    {
+      "file": "app/components/materials/material-context-review.tsx",
+      "sha256": "be1ebfe47f445927b0d5c0d631549498312503acca930083ba9cdf046913304a"
+    },
+    {
+      "file": "app/components/materials/material-text-panel.tsx",
+      "sha256": "5388a7794c8049d9049be45bdf202ff657efc3ace930ca0223ff921704ae950a"
+    },
+    {
+      "file": "app/contracts/document-capabilities.ts",
+      "sha256": "5b4348c4bfd10e055b4d600e83e3cc3ca12ec0735133a4c4ddcd2cdc97c3021b"
+    },
     {
       "file": "app/server/documents/runtime-policy.ts",
       "sha256": "e22b206865123bb433fd1204140a968975a35168c79c95a52b3ac00077040797"
     },
     {
+      "file": "app/server/documents/runtime.ts",
+      "sha256": "aeeeaea17c0f4ab7f4e4db5a92ff43bc7f89b58ed29ca0d7bfab1d5a1a3c3821"
+    },
+    {
       "file": "build/cloudflare-target.ts",
-      "sha256": "4a8ddd90f6e4e024fbb3507405e662e49c782f5c6c80e7ddb57600fb4b814338"
+      "sha256": "e0cf2c23d02f81c3540c64d95b5a0f640f4b70b16ee577bbee1f32ac18b5e970"
     },
     {
       "file": "scripts/materials-ui-acceptance-enroll.ts",
@@ -24,16 +40,24 @@
       "sha256": "94f5cec33f94d0b7f699bfea051fb72e9495f0df50c184d719b85b4511df0205"
     },
     {
+      "file": "tests/components/materials-ai-flow.test.tsx",
+      "sha256": "cc63bd319972bd8ba6ccbd0c4776a5376c06beef86e5a9588abbcda39ee088d7"
+    },
+    {
+      "file": "tests/components/materials-setup.test.tsx",
+      "sha256": "1db62a55642ddb0b7d4e7b7d755266ca041f45e17dd9bf38809be28f7bf7199c"
+    },
+    {
       "file": "tests/helpers/clause-browser-fixture.ts",
-      "sha256": "84c6eb80262fb7282ce7a60aca7a1d5e18f57df67077b6bec767ee0be3c876b4"
+      "sha256": "f713ca40e0fe183c6deed58cc9754e2ebc3c74da3b29e6fdfc743b88fbc09020"
     },
     {
       "file": "tests/server/document-clause-browser.test.ts",
-      "sha256": "09d24ac2f61898513a6e2e862549915954ab4dc794b2bc9d8dffa0a8a4b057e8"
+      "sha256": "35b10c934fb7f817498916dff6f663819e10a373b62f384be6090ba06a8bad97"
     },
     {
       "file": "worker/document-executor/clause-acceptance.ts",
-      "sha256": "213d4970d1c7d67aa1cf8e94f69f854e25bc5f274e6a8f1e83aa11216b12574f"
+      "sha256": "0c81af18394e90902312da6992037a1ae45f6ee508dcf4e2cdb8f96771d9b409"
     },
     {
       "file": "worker/document-executor/d1-job-store.ts",
@@ -45,7 +69,7 @@
     },
     {
       "file": "worker/document-executor/provider-http.ts",
-      "sha256": "48d246928885bc4f7a98cda3a6146a263d95f6491e8588f8837618f51cdcbcd3"
+      "sha256": "31ed51074f28a90e761a00d607e7eee5ac7666805c45a2f96c104d88e0c7ce79"
     },
     {
       "file": "worker/document-executor/runtime.ts",
@@ -53,7 +77,7 @@
     },
     {
       "file": "worker/document-fake-transport/index.ts",
-      "sha256": "dc06f70b9b433379d5a7eea85c8aee1dab430c7d530b42f912dabf0975c96bb4"
+      "sha256": "f6d095ad8ce715b54213b7604cc6482fc5cd77bc0ef5f5b244b48dd8f87634a7"
     }
   ],
   "browser": {
@@ -62,11 +86,40 @@
     "bytesMin": 4170,
     "bytesMax": 4254,
     "orderedBodyDigestsSha256": "60f978e47dc36ab915f28a17be2d9c6e240a5d3cde62a8ba53ecaa5a69b131f7",
-    "observedAgainstRealBrowser": false
+    "completeBrowserMatrix": false,
+    "localChromiumCases": [
+      "resume-09",
+      "jd-01",
+      "manual-supplement"
+    ],
+    "localReport": "browser/result.json",
+    "probeFiles": [
+      {
+        "file": "browser/server.mjs.source.txt",
+        "sha256": "1472705058d14479a3e5b6b0cf4b0d23b7555cca98f3608985d658749e598997"
+      },
+      {
+        "file": "browser/ui.tsx.source.txt",
+        "sha256": "2c8414d3e284aaab5b9fdc1159d88fac41ca7f3cf5b9c62c1cf5c05098b357ff"
+      },
+      {
+        "file": "browser/responses.mjs.source.txt",
+        "sha256": "badddb119537653366369d9b8521d680da045e301b7de3d1b9deeaac9934e76c"
+      },
+      {
+        "file": "browser/check.mjs.source.txt",
+        "sha256": "56e080aff560c3a95f3d166e683375c53123b23cb77fa731aeee2aa80651d0b2"
+      },
+      {
+        "file": "browser/qa.md",
+        "sha256": "94af76902dbc41f0dd7c517b6d768af02fba10bd8e24987126b07673bca43e20"
+      }
+    ],
+    "localReportSha256": "ec6ac27971e2776243ffc1bc985c7da7d25bd7168d423dafd59a55b46348f9f0"
   },
   "localChecks": {
-    "vitestSuites": 11,
-    "vitestTests": 352,
+    "vitestSuites": 16,
+    "vitestTests": 414,
     "vitestPaths": [
       "tests/server/document-clause-browser.test.ts",
       "tests/build/document-fake-transport.test.ts",
@@ -78,7 +131,12 @@
       "tests/server/document-verbatim-qualification.test.ts",
       "tests/server/document-verbatim-clause-coverage.test.ts",
       "tests/server/document-source-span-provider.test.ts",
-      "tests/server/document-policy.test.ts"
+      "tests/server/document-policy.test.ts",
+      "tests/server/materials-e2e.test.ts",
+      "tests/components/materials-ai-flow.test.tsx",
+      "tests/components/materials-setup.test.tsx",
+      "tests/components/material-context-choices.test.tsx",
+      "tests/components/material-source-term-correction.test.tsx"
     ],
     "typescriptDiagnostics": 0,
     "eslintWarnings": 0,
