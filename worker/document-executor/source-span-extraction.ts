@@ -137,6 +137,7 @@ export function readSourceSpanExtraction(raw: Record<string, unknown>, sources: 
       : groundedTerms ? groundMaterialSkillTerms(source.quote, item.skillLabels) : item.skillLabels;
     const fact = { ...item, source, skillLabels: grounded };
     const scoped = verbatim ? verbatimFact(fact, {
+      resume: sources.kind === "resume",
       allGrounded: grounded.length === item.skillLabels.length,
       resumeAssessment: sources.kind === "resume" && reviewPoints.some(point =>
         point.code === "confirm-self-assessment" && point.source.segmentId === source.segmentId && point.source.quote === source.quote),

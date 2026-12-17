@@ -1,7 +1,8 @@
-import type { DocumentCandidate } from "../../app/contracts/documents";
+import { MAX_MATERIAL_SKILL_LABELS_PER_ITEM, type DocumentCandidate } from "../../app/contracts/documents";
 import { findVerbatimMaterialSkillMention } from "../../app/lib/materials/grounded-skill-terms";
+import { instructionalFragmentStart } from "../../app/lib/materials/personal-assertion-scopes";
 import { maskQuotes } from "../../app/lib/materials/quotation-evidence";
-import { supportsMaterialSelfLevelHint } from "../../app/lib/materials/self-assessment-evidence";
+import { hasPersonalCapabilityQuestion, hasPersonalPracticeNeed, supportsMaterialSelfLevelHint } from "../../app/lib/materials/self-assessment-evidence";
 
 type Fact = Pick<DocumentCandidate, "kind" | "source" | "skillLabels" | "requirementLevel" | "selfLevelHint">;
 
@@ -10,13 +11,31 @@ type Fact = Pick<DocumentCandidate, "kind" | "source" | "skillLabels" | "require
 function taskTopic(quote: string, label: string) {
   const topic = label
     .replace(/^把(?!握|控|关|手)\s*(?=[^，,；;。]{1,50}(?:写入|加入|导入|存入|转换为|整理成)\s*\S)/u, "")
-    .replace(/^(?:维护|设置)了?\s*(?=[A-Za-z][\w.+#-]*\s+\p{sc=Han}{2,12}$)/u, "");
+    .replace(/^(?:维护|设置|编写)了?\s*(?=[A-Za-z][\w.+#-]*\s+\p{sc=Han}{2,12}$)/u, "")
+    .replace(/^[Bb]uilt\s+(?=[A-Z]{2,12}(?:\s+(?!(?:and|or|with|for|using)\b)[a-z]+){1,3}$)/u, "");
   if (topic === label || quote.indexOf(topic) !== quote.lastIndexOf(topic)) return label;
   return findVerbatimMaterialSkillMention(quote, topic) ?? label;
 }
 
+// Each side must be part of the nomination itself. Re-check both against
+// the entire quote so that a short term cannot move to another occurrence.
+function splitToolAndTask(quote: string, labels: string[]) {
+  const topics = new Set<string>();
+  for (const label of labels) {
+    const match = /^(?:使用|用)\s+([A-Z][\w.+#-]*)\s+((?:清洗|自动化|校验|验证|分析|处理|生成)\p{sc=Han}{1,18})$/u.exec(label)
+      ?? /^(?:使用|用)\s+([A-Z][\w.+#-]*)\s+(?:写|编写|实现|开发)[过了]?\s+([a-z-]+(?:\s+[a-z-]+){1,3})$/u.exec(label)
+      ?? /^((?:compared|analy[sz]ed|tested|validated|processed|measured)(?:\s+[\w-]+){1,5})\s+using\s+(?:an?\s+)?([A-Z][\w.+#-]+|[a-z]+-test)$/u.exec(label);
+    const parts = match?.slice(1);
+    if (parts && !additionalScope.test(label) && parts.every(part =>
+      quote.indexOf(part) === quote.lastIndexOf(part) && findVerbatimMaterialSkillMention(quote, part))) {
+      for (const part of parts) topics.add(part);
+    } else topics.add(label);
+  }
+  return topics.size <= MAX_MATERIAL_SKILL_LABELS_PER_ITEM ? [...topics] : labels;
+}
+
 function taskLabels(quote: string, labels: string[]) {
-  const topics = [...new Set(labels.map(label => taskTopic(quote, label)))];
+  const topics = splitToolAndTask(quote, [...new Set(labels.map(label => taskTopic(quote, label)))]);
   // Participation in an event sets the scene. Supervision of the subsequent
   // concrete task does not imply a level for the entire event.
   const setting = /^(?:我|本人)?(?:参与|参加)[^，,；;。]{1,80}(?:演练|培训|工作坊)[，,]\s*/u.exec(quote);
@@ -31,8 +50,20 @@ function taskLabels(quote: string, labels: string[]) {
 // A denial of separate work can qualify an explicit statement of knowledge.
 // Other negative mentions, including learning goals, remain discoverable.
 const denial = /(?:[，,；;]\s*(?:但(?:是)?)?|但(?:是)?)(?:我|本人)?(?:并|尚|还|从|仍)?(?:未(?!来)|没有|不曾)|(?:[,;]\s*(?:but\s+)?|\s+but\s+)(?:I\s+)?(?:(?:have|had|did|was)\s+(?:not|never)|(?:have|had|did|was)n['’]t|never)\s+/iu;
-const workAction = /^(?:曾|独立)?(?:负责|开展|进行|执行|完成|实施|操作|参与|做过|部署|配置|管理|设计|开发|编写|使用)|^(?:yet\s+)?(?:independently\s+)?(?:responsible for|configured?|managed?|conduct(?:ed)?|perform(?:ed)?|completed?|deploy(?:ed)?|r[au]n|design(?:ed)?|implement(?:ed)?|used?|write|written)\b/iu;
+const workAction = /^(?:曾|独立)?(?:负责|开展|进行|执行|完成|实施|实现|操作|参与|做过|部署|配置|管理|设计|开发|编写|使用)|^(?:yet\s+)?(?:independently\s+)?(?:responsible for|configured?|managed?|conduct(?:ed)?|perform(?:ed)?|completed?|deploy(?:ed)?|r[au]n|design(?:ed)?|implement(?:ed)?|used?|write|written)\b/iu;
 const additionalScope = /[，,；;？?]|(?:但|并|而且|同时|希望|打算|计划|准备|想要|想学|负责过|也曾|转而|尚未|没有|从未|不曾)|\b(?:and|or|but|while|then|want|would|hope|plan|never|not)\b/iu;
+
+// Prefer a stated practice target only when the two nominations exactly
+// account for the denied action and the distinct goal. Keep the entire fact.
+function practiceTarget(quote: string, labels: string[]) {
+  if (labels.length !== 2 || !hasPersonalPracticeNeed(quote, maskQuotes(quote))) return labels;
+  const pair = /^I (?:have|had) not (?:yet )?([^,;.!?]+) and (?:(?:do|still|now) )?(?:want|need|would like) (?:more )?practice (?:with|in) ([^,;.!?]+)[.!]?$/iu.exec(quote);
+  if (!pair) return labels;
+  const action = pair[1]!, goal = pair[2]!;
+  if (!labels.includes(action) || !labels.includes(goal) || additionalScope.test(action) || additionalScope.test(goal)
+    || action.toLowerCase().includes(goal.toLowerCase()) || goal.toLowerCase().includes(action.toLowerCase())) return labels;
+  return [goal];
+}
 
 function splitKnowledge(quote: string, labels: string[]) {
   const masked = maskQuotes(quote);
@@ -89,10 +120,30 @@ export function reconcileVerbatimClaims(items: Fact[]): Fact[] | null {
   return facts;
 }
 
-export function verbatimFact(item: Fact, checks: { allGrounded: boolean; resumeAssessment: boolean }): Fact {
+// Narrow fallback for an omitted suggestion. Require a personal exercise
+// that already warrants review independently of any suggested level.
+function guidedExercise(quote: string, labels: string[]) {
+  if (!labels.length || maskQuotes(quote) !== quote || additionalScope.test(quote)
+    || /\b(?:without|independently|later|planned|instead|before|after|only|colleagues?|teammates?|mentors?|others?|someone|they|we)\b/iu.test(quote)) return false;
+  const direct = /^I ((?:wrote|built|implemented|tested|configured|debugged|deployed|created|validated) .+) (?:using|following) (?:a |an |the )?(?:(?:supplied|provided) )?(?:examples?|tutorials?|runbooks?)[.!]?$/iu.exec(quote);
+  const fragment = quote.replace(/^I /iu, "");
+  const start = instructionalFragmentStart(fragment);
+  const task = direct?.[1] ?? (start === null ? undefined : fragment.slice(start).split(/\s+to\s+/iu, 2)[1]);
+  // The skill belongs to what was practised, not the instructional material.
+  return !!task && labels.every(label => findVerbatimMaterialSkillMention(task, label))
+    && hasPersonalCapabilityQuestion(quote, quote, true, true)
+    && supportsMaterialSelfLevelHint({ kind: "experience", text: quote, labels, level: "guided", sourceMentions: "verbatim" });
+}
+
+export function verbatimFact(item: Fact, checks: { allGrounded: boolean; resumeAssessment: boolean; resume: boolean }): Fact {
   const quote = item.source.quote;
+  if (item.kind === "requirement") return { ...item, skillLabels: splitToolAndTask(quote, item.skillLabels) };
+  if (item.kind === "constraint" && checks.allGrounded) return { ...item, skillLabels: practiceTarget(quote, item.skillLabels) };
   if (item.kind === "experience") {
     const skillLabels = taskLabels(quote, item.skillLabels);
+    if (checks.resume && checks.allGrounded && item.selfLevelHint === null && guidedExercise(quote, item.skillLabels)) {
+      return { ...item, skillLabels, selfLevelHint: "guided" };
+    }
     const separator = item.selfLevelHint && denial.exec(maskQuotes(quote));
     if (separator) {
       const work = quote.slice(0, separator.index), excluded = quote.slice(separator.index);
@@ -110,6 +161,7 @@ export function verbatimFact(item: Fact, checks: { allGrounded: boolean; resumeA
   // Only fill a missing conceptual suggestion for an explicit model review
   // request on this exact mixed claim. The full statement still has to pass
   // the ordinary hint, review-point and document-wide quotation checks.
-  const propose = item.selfLevelHint === null && checks.resumeAssessment && split.negative.length > 0;
+  // A separately denied duty need not itself be nominated as a skill.
+  const propose = item.selfLevelHint === null && checks.resumeAssessment && split.excluded.length > 0;
   return { ...item, skillLabels: split.positive, selfLevelHint: propose ? "conceptual" : item.selfLevelHint };
 }
