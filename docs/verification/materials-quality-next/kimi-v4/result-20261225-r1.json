@@ -1,0 +1,760 @@
+{
+  "schema": "arc-materials-b2-clause-run-review-v1",
+  "packetId": "kimi-v4-clauses-modal-quality-20261225-r1",
+  "candidateCommit": "9a9c45a20ea6b71360e2abdf719c962ee2388f9a",
+  "operatorCommit": "bc657f8b1a5fd2a3b2a437b64729a2a644a0f4c9",
+  "promptRevision": "clause-coverage-v1",
+  "requestPlanSha256": "5952a7527738549526c4e0d38a8213d240db499204ee920fde7289d8ff511ad7",
+  "source": "authorized-live",
+  "syntheticOnly": true,
+  "route": {
+    "model": "moonshotai/kimi-k3.1-pro",
+    "tag": "modal/mxfp4",
+    "provider": "Modal",
+    "generationModel": "moonshotai/kimi-k3.1-pro-20261023",
+    "endpointMatches": true
+  },
+  "timesUtc": {
+    "approvalStart": "2026-12-25T12:24:19.000Z",
+    "approvalCutoff": "2026-12-25T14:23:40.000Z",
+    "primaryStarted": "2026-12-25T12:33:45.981Z",
+    "primaryCompleted": "2026-12-25T12:41:57.477Z",
+    "supplementCompleted": "2026-12-25T12:43:55.758Z"
+  },
+  "accounting": {
+    "groups": [
+      {
+        "settled": 24,
+        "wireUsd": 0.1649644,
+        "ledgerMicroUsd": 164967,
+        "metadataReads": 48,
+        "input": 22247,
+        "output": 12888,
+        "decoding": {
+          "parsed": 22,
+          "invalid-shape": 2
+        },
+        "finish": [
+          "stop"
+        ]
+      },
+      {
+        "settled": 6,
+        "wireUsd": 0.0246484,
+        "ledgerMicroUsd": 24649,
+        "metadataReads": 12,
+        "input": 4985,
+        "output": 1848,
+        "decoding": {
+          "parsed": 6
+        },
+        "finish": [
+          "stop"
+        ]
+      }
+    ],
+    "combined": {
+      "settled": 30,
+      "wireUsd": 0.1896128,
+      "ledgerMicroUsd": 189616,
+      "metadataReads": 60,
+      "input": 27232,
+      "output": 14736,
+      "decoding": {
+        "parsed": 28,
+        "invalid-shape": 2
+      },
+      "finish": [
+        "stop"
+      ]
+    },
+    "uniquePairedReceipts": 30,
+    "firstDocument": "resume-01",
+    "firstFeeUsd": 0.0077328,
+    "mostExpensiveUsd": 0.013034,
+    "heldMicroUsd": [
+      0,
+      0
+    ],
+    "stoppedReason": null,
+    "lookupSequences": {
+      "404-200": 30
+    },
+    "approvedUsd": [
+      2,
+      0.45
+    ],
+    "perRequestCapUsd": 0.075,
+    "independentNetworkRequery": false
+  },
+  "legacyChecks": {
+    "mainPassed": 0,
+    "sixPassed": 3
+  },
+  "scoring": {
+    "status": "failed",
+    "scoringInput": "captured-output",
+    "runMode": "authorized-live",
+    "actualModelQualityEvaluated": true,
+    "gateApproved": false,
+    "releaseApproved": false,
+    "accounting": "complete",
+    "receiptCount": 30,
+    "adapterIssueCount": 4,
+    "source": {
+      "status": "failed",
+      "documents": [
+        15,
+        30
+      ],
+      "legacy": [
+        60,
+        84
+      ],
+      "additional": [
+        2,
+        2
+      ],
+      "critical": [
+        60,
+        84
+      ],
+      "citations": [
+        111,
+        111
+      ],
+      "classification": {
+        "primaryJd": [
+          28,
+          31
+        ],
+        "secondaryJd": [
+          1,
+          1
+        ],
+        "unresolvedAnchors": [
+          2,
+          2
+        ]
+      },
+      "errors": {
+        "fact-kind": 1,
+        "missing-document": 2,
+        "missing-field": 7,
+        "missing-review": 3,
+        "missing-term-group": 19,
+        "self-level-hint": 1,
+        "unknown-term": 12
+      }
+    },
+    "course": {
+      "view": "simulated-explicit-choice",
+      "status": "failed",
+      "observations": [
+        93,
+        106
+      ],
+      "received": 106,
+      "expectedFromInput": 94,
+      "errors": {
+        "course-basis": 1,
+        "course-topic": 1,
+        "task-coverage": 1,
+        "unexpected-course-literal": 12,
+        "unknown-course-policy": 12
+      }
+    },
+    "perDoc": [
+      {
+        "id": "resume-01",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          4,
+          4
+        ],
+        "sourceErrors": {},
+        "course": [
+          5,
+          5
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-02",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          5,
+          5
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-03",
+        "projection": "invalid",
+        "status": "failed",
+        "fields": [
+          0,
+          3
+        ],
+        "sourceErrors": {
+          "missing-document": 1,
+          "missing-field": 3,
+          "missing-review": 2
+        },
+        "course": [
+          0,
+          0
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-04",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          2,
+          3
+        ],
+        "sourceErrors": {
+          "self-level-hint": 1
+        },
+        "course": [
+          4,
+          4
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-05",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          4,
+          4
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-06",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          2,
+          3
+        ],
+        "sourceErrors": {
+          "missing-term-group": 1,
+          "unknown-term": 1
+        },
+        "course": [
+          2,
+          3
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "resume-07",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          5,
+          5
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-08",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          3,
+          3
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-09",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          4,
+          5
+        ],
+        "courseErrors": {
+          "course-basis": 1,
+          "course-topic": 1,
+          "task-coverage": 1
+        }
+      },
+      {
+        "id": "jd-01",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          6,
+          6
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-02",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          4,
+          4
+        ],
+        "sourceErrors": {},
+        "course": [
+          6,
+          6
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-03",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          3,
+          4
+        ],
+        "sourceErrors": {
+          "missing-term-group": 1
+        },
+        "course": [
+          4,
+          4
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-04",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          2,
+          3
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 1
+        },
+        "course": [
+          3,
+          4
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "jd-05",
+        "projection": "invalid",
+        "status": "failed",
+        "fields": [
+          0,
+          4
+        ],
+        "sourceErrors": {
+          "missing-document": 1,
+          "missing-field": 4
+        },
+        "course": [
+          0,
+          0
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-06",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          3,
+          4
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 1
+        },
+        "course": [
+          5,
+          6
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "jd-07",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          6,
+          6
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-08",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          2,
+          4
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 2
+        },
+        "course": [
+          4,
+          6
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 2
+        }
+      },
+      {
+        "id": "jd-09",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          2,
+          3
+        ],
+        "sourceErrors": {
+          "missing-term-group": 1,
+          "unknown-term": 1
+        },
+        "course": [
+          4,
+          5
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "resume-10",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          1,
+          2
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 1
+        },
+        "course": [
+          1,
+          2
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "resume-11",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          1,
+          3
+        ],
+        "sourceErrors": {
+          "fact-kind": 1,
+          "missing-review": 1,
+          "missing-term-group": 1
+        },
+        "course": [
+          3,
+          3
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "resume-12",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          0,
+          3
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 2
+        },
+        "course": [
+          2,
+          4
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 2
+        }
+      },
+      {
+        "id": "jd-10",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          1,
+          2
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 1
+        },
+        "course": [
+          1,
+          2
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "jd-11",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          3,
+          3
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "jd-12",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          3,
+          3
+        ],
+        "sourceErrors": {},
+        "course": [
+          3,
+          3
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "supplement-01",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          1,
+          2
+        ],
+        "sourceErrors": {
+          "missing-term-group": 1,
+          "unknown-term": 1
+        },
+        "course": [
+          2,
+          3
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "supplement-02",
+        "projection": "valid",
+        "status": "failed",
+        "fields": [
+          1,
+          2
+        ],
+        "sourceErrors": {
+          "missing-term-group": 2,
+          "unknown-term": 1
+        },
+        "course": [
+          2,
+          3
+        ],
+        "courseErrors": {
+          "unexpected-course-literal": 1
+        }
+      },
+      {
+        "id": "supplement-03",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          2,
+          2
+        ],
+        "sourceErrors": {},
+        "course": [
+          2,
+          2
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "supplement-04",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          2,
+          2
+        ],
+        "sourceErrors": {},
+        "course": [
+          2,
+          2
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "supplement-05",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          0,
+          0
+        ],
+        "sourceErrors": {},
+        "course": [
+          0,
+          0
+        ],
+        "courseErrors": {}
+      },
+      {
+        "id": "supplement-06",
+        "projection": "valid",
+        "status": "passed",
+        "fields": [
+          2,
+          2
+        ],
+        "sourceErrors": {},
+        "course": [
+          2,
+          2
+        ],
+        "courseErrors": {}
+      }
+    ]
+  },
+  "groups": [
+    {
+      "group": "resume",
+      "documents": [
+        6,
+        12
+      ],
+      "fields": [
+        25,
+        36
+      ],
+      "course": [
+        38,
+        43
+      ]
+    },
+    {
+      "group": "jd",
+      "documents": [
+        5,
+        12
+      ],
+      "fields": [
+        29,
+        40
+      ],
+      "course": [
+        45,
+        51
+      ]
+    },
+    {
+      "group": "supplement",
+      "documents": [
+        4,
+        6
+      ],
+      "fields": [
+        8,
+        10
+      ],
+      "course": [
+        10,
+        12
+      ]
+    }
+  ],
+  "failedDecodes": [
+    {
+      "documentId": "resume-03",
+      "reason": "invalid-shape",
+      "finish": "stop"
+    },
+    {
+      "documentId": "jd-05",
+      "reason": "invalid-shape",
+      "finish": "stop"
+    }
+  ],
+  "nativeReuse": {
+    "newExecution": false,
+    "nativeCasesPassed": 14,
+    "assertionGroups": 66,
+    "uiCasesPassed": 6
+  },
+  "digests": {
+    "primary": "f6601fa41432b574a1b6e308a82e78c309079eb7c6f1849f66f0d26c5de2c080",
+    "journal": "7486b45ed9e5abb83e68c4bccddd6aa11936003f10932f64963ec467f2c9e237",
+    "six": "e398cc79d3c0b627664cad4994a233e431757183243614f2eaafb1a31674237b",
+    "grade": "69bbf9b0823109a0bce5d61419707f6d2b30260be092d2724ca7aeb82200aab8"
+  }
+}

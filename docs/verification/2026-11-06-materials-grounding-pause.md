@@ -1,6 +1,16 @@
 # 多类型资料离线修复暂停点
 
-## 2026-12-25 当前恢复入口 · B2 只读预审已完成，等待单独授权
+## 2026-12-25 当前恢复入口 · B2 全部 30 份已结清，质量未通过
+
+先读 `SOURCE_INDEX.md`，核对资料分支和 Git 状态。[本轮实测](materials-quality-next/kimi-v4/result-20261225-r1.md) · [逐份结果和核账摘要](materials-quality-next/kimi-v4/result-20261225-r1.json) · [冻结请求](materials-quality-next/kimi-v4/clause-request-bindings.json)
+
+`kimi-v4-clauses-modal-quality-20261225-r1` 使用候选 `9a9c45a` 的 `clause-coverage-v1`，按持有人授权将专用 key 的累计上限调至 3.85 美元。两组均已使用一次性启动名额。合成资料 24＋6 份，各一次推理，30 笔配对回执互异，合计 0.1896128 美元，未决为零。**该授权已用完。不要运行已签发的启动脚本、补发请求或调整额度。**
+
+实测原文 15/30，关键字段 60/84，增补字段 2/2，引用 111/111。课程模拟采纳 93/106，含 12 个额外提名和 1 项课程关系差异。`resume-09` 此前的两个漏词已提取。两份解码失败分别为 `resume-03` 重复事实和 `jd-05` 空引文。原生规划、英文界面复用原有证据，未进行云端验收、迁移或发布。
+
+后续优先复用这 30 份已结算回执离线修复与复测。先核对失败字段的提名范围、重复事实、空白引文、自评与课程关系。不得放宽来源定位或将参考数据写入产品。保留本次真实成绩，离线回放单列。未授权新推理、真人资料处理、部署或远程迁移。浏览器补丁仍隔离。
+
+## 2026-12-25 历史预审 · 以下为授权前状态，已由本轮实测取代
 
 先读 `SOURCE_INDEX.md`，核对资料分支和工作树。[预审结果和范围](materials-quality-next/kimi-v4/read-only-preflight-20261225.md)对应 `kimi-v4-clauses-modal-quality-20261225-r1`。候选仍为 `9a9c45a`，版本为 `clause-coverage-v1`。OpenRouter 和 Modal 的 Kimi K3.1 Pro 标准路由、价格、严格 ZDR 指派、账户 Credits 及专用 key 已核对。
 
