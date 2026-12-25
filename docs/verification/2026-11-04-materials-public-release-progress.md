@@ -1,5 +1,7 @@
 # 多类型资料参与学习计划的发布进度
 
+**2026 年 12 月 25 日只读预审。** [Kimi 路由、价格、账户策略与待授权范围](materials-quality-next/kimi-v4/read-only-preflight-20261225.md)已更新。K3.1 Pro 经 Modal 的标准路由符合冻结条件，控制台 Credits 足够，专用 key 精确额度待核。未调额、未签发授权、未推理、未部署或远程迁移。B2 尚未通过。
+
 **2026 年 12 月 25 日。** [B2 采集与评分离线核查](materials-quality-next/kimi-v4/operator-check-20261225.md)完成。构造的正向响应通过两组回执核对和独立评分，截断反例仍判失败。新版提示实际回执为 0/30，B2 和公开发布仍未完成。未调用真实模型、部署或执行远程迁移。
 
 **2026 年 12 月 17 日离线补充。** [浏览器验收的新版配置、登记和模拟服务](materials-clause-browser-preparation/README.md)已在隔离副本中验证，修订版隔离模拟与外发同意记录。[本地 Chromium](materials-clause-browser-preparation/browser/README.md)用两份旧回执和补充笔记保存了计划并回读历史。仍为待审补丁。未修改冻结候选，未启用云端环境或发起新模型请求。
