@@ -68,3 +68,8 @@ next-env.d.ts
 *.p12
 *.pfx
 .npmrc
+
+# Private materials operation packets
+/docs/verification/materials-quality-next/kimi-v4/proposal-*.json
+/docs/verification/materials-quality-next/kimi-v4/source-manifest-*.json
+/docs/verification/materials-quality-next/kimi-v4/operator-check-*.json

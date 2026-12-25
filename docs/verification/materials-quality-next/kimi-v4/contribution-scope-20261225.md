@@ -2,7 +2,7 @@
 
 **当前仅供审阅。没有新授权，没有启动时间或真实响应。** 本轮使用 `contribution-scope-v1` 在本机生成了 30 份请求摘要，模拟采集与评分通过。原来的 12 月 25 日实测和[原响应回放](offline-20261225.md)保留各自的结果。B2 仍未通过。
 
-[未签发方案](proposal-20261225-contributions.json) · [源码清单](source-manifest-20261225-contributions.json) · [请求清单](contribution-request-bindings.json) · [应用变更核验](contribution-scope-review.json)
+[请求清单](contribution-request-bindings.json) · [应用变更核验](contribution-scope-review.json)
 
 ## 为什么需要修订
 
@@ -17,8 +17,11 @@
 - 使用 30 份人工构造的完整响应做软件对照，模拟回执 30 对、查询 32 次、未决费用 0。独立参考评分中原文 30/30、字段 86/86、引用 121/121、课程观察 146/146。旧标签兼容性初筛仍为 0/24 和 3/6，原样报告。此处没有测量模型的提取能力。新版实际接收响应 0/30。
 - 当前源码重新回放旧版 30 份已结算响应，除应用摘要随新版本变化，其余结果与[上一次脱敏复测](replay-20261225-clauses.json)逐项一致，仍为原文 28/30、课程观察 116/116。新版本不能使用旧回执证明召回。
 - 新提示相关 Vitest 8 套件 363 项通过。调整接入后复测 2 套件 46 项通过，与前者重合。Node 19 项通过，涵盖请求冻结 3 项、评分及参考和回执完整性 13 项、授权隔离与模拟采集 3 项。全项目 TypeScript 和变更代码 ESLint 通过。未重复全仓测试。
-- [本机验证程序](verify-clause-proposal.mjs)重新核对所有摘要和请求，普通正式授权解析器拒绝此草稿。结果为 `offline-draft-verified`、`signed=false`、`inferenceRequests=0`、`gateApproved=false`。复核命令不需要密钥。
 
-```powershell
-node --import tsx docs/verification/materials-quality-next/kimi-v4/verify-clause-proposal.mjs --contribution
+## 公开复现
+
+在仓库根目录运行以下测试，按顺序逐份比较 30 份合成请求，验证旧版授权不能转用于新版。历史核验涉及的签发草稿和账户材料不参与公开测试。
+
+```sh
+node --import tsx --test docs/verification/materials-quality-next/kimi-v4/freeze-clause-requests.test.mjs
 ```

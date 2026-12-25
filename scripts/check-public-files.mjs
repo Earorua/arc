@@ -24,6 +24,7 @@ const inertLines = new Map([
 ]);
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const privateFile = /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|id_(?:rsa|ed25519)|[^/]*\.(?:pem|p12|pfx|key|log|log\.txt|har|sqlite3?|db|jsonl)|(?:work|outputs|\.wrangler|\.codex|\.arc-materials)\/.*)$/i;
+const operatorPacket = /^docs\/verification\/materials-quality-next\/kimi-v4\/(?:proposal|operator-check|source-manifest)-[^/]+\.json$/i;
 const archiveFile = /\.(?:bundle|zip|7z|rar|tar|tgz|gz|xz|bz2|zst)$/i;
 const tests = [
   ["credential", /\b(?:sk-(?:or-v\d+-|proj-|ant-)?[a-zA-Z0-9_-]{32,}|github_pat_[\w]{42,}|gh[pousr]_[\w]{30,}|AIza[\w-]{32,}|(?:AKIA|ASIA)[A-Z\d]{16}|xox[baprs]-[\w-]{24,})|-----BEGIN (?:RSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----/],
@@ -44,6 +45,7 @@ function report(file, line, kind) {
 }
 
 function inspect(file, bytes) {
+  if (operatorPacket.test(file)) report(file, 1, "operator-packet");
   if (privateFile.test(file) && file !== ".env.example" && reports.get(file) !== digest(bytes)) report(file, 1, "private-file");
   const prefix = bytes.subarray(0, 24).toString("latin1");
   if (archives.has(file) || archiveFile.test(file) || /^(?:PK\x03\x04|PK\x05\x06|# v\d+ git bundle|\x1f\x8b)/.test(prefix)) {

@@ -32,3 +32,7 @@ node scripts/test-materials-archives.mjs
 Pass one or more group names (`b1`, `course`, `binding`, `quality`) to replay a subset. The [runner](../../scripts/test-materials-archives.mjs) extracts the specified revisions into temporary directories under `work/`. It runs the checked-in tests with synthetic inputs, then removes those directories. It does not run migration, deployment or provider commands. Preserve the exact revisions and their integrity checks when updating the repository.
 
 The course review keeps a subset of the supporting manifest, its handoff and both technical reviews. Three small JSON diagnostics retain the filenames referenced by the course manifest. The publication check verifies their exact bytes and scans their contents. Private operation records are excluded. Byte comparisons against historical application code and the sanitized test reports are separate checks.
+
+### Public and restricted inputs
+
+Use the [request reconstruction tests](materials-quality-next/kimi-v4/freeze-clause-requests.test.mjs) to compare revisions and the [scoring tests](materials-quality-next/kimi-v4/scoring.test.mjs) for synthetic responses. The [original proposal verifier](materials-quality-next/kimi-v4/verify-clause-proposal.mjs) requires a matching historical checkout and its private operator packet. The [provider replay](materials-quality-next/kimi-v4/replay-clauses.mjs) requires private receipts. Both intentionally fail without their original inputs. Keep their integrity requirements in place. Never use a historical packet to start a new run.

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,7 @@ function staged(t) {
   git("init", "-q");
   return {
     add(name, body) {
+      mkdirSync(dirname(join(cwd, name)), { recursive: true });
       writeFileSync(join(cwd, name), body);
       git("add", "--force", "--", name);
     },
@@ -85,4 +86,15 @@ test("blocks historical approval quotes, scratch paths and new log captures", t 
   assert.equal(result.code, 1);
   for (const category of ["quoted-instruction", "personal-path", "private-file"]) assert.ok(result.output.includes(category));
   assert.ok(!result.output.includes("private-sentinel"));
+});
+
+test("private operator drafts remain blocked after force-adding them", t => {
+  const repo = staged(t);
+  const base = "docs/verification/materials-quality-next/kimi-v4/";
+  for (const item of ["proposal", "source-manifest", "operator-check"]) repo.add(base + item + "-sample.json", "{}");
+  repo.add(base + "request-bindings.json", "{}");
+  const result = repo.run();
+  assert.equal(result.code, 1);
+  assert.equal(result.output.match(/operator-packet/g)?.length, 3);
+  assert.ok(!result.output.includes("request-bindings.json"));
 });

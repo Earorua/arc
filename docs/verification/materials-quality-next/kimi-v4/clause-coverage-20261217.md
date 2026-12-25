@@ -16,7 +16,7 @@
 
 ## 固定的验收范围
 
-候选提交 `9a9c45a20ea6b71360e2abdf719c962ee2388f9a` 对应[源码清单](source-manifest-20261217-clauses.json)和[未授权草案](proposal-20261217-clauses.json)。草案没有持有人签名、账户证明、密钥指纹、运行编号或有效期。正式授权读取器拒绝该草案。
+历史候选提交为 `9a9c45a20ea6b71360e2abdf719c962ee2388f9a`。当时的审批草稿和账户资料不用于公开复现。
 
 - [新清单](clause-request-bindings.json)和[旧清单](request-bindings.json)分别保留。逐份替换回原系统消息后，30 个请求字节摘要都与旧版一致。资料顺序、分段、用户消息、模型与路由、严格 ZDR、推理强度、输出和费用上限均未变。固定部分为 3,846 字节，按原输入约束计算的最小余量为 147 字节。
 - [采集入口](../../../../scripts/materials-current-quality-operator.ts)按批准的请求摘要选择版本。两份配置的 `qualification.promptRevision` 与主组的 `authorization.promptRevision` 都要明确选择 `clause-coverage-v1`。补充组授权绑定新版配置摘要。所有审批与配对检查保持生效。产品默认路径没有获得模型资格。
@@ -26,10 +26,10 @@
 
 17 个相关 Vitest 套件共 543 项通过。6 个 Node 测试文件共 26 项通过，包含新旧请求冻结、来源核验、回执、评分及两组模拟执行。首次回读测试暴露旧模拟授权缺少清单摘要。为该用例补上真实的旧清单摘要后复测通过，未放宽运行时校验。全项目 TypeScript 和修改文件的 ESLint 通过。没有重复执行全仓回归。
 
-在候选工作区运行以下命令可验证 1,046 个源码与配置文件、14 个运行附件、评分参考和 30 个请求。命令只读本地文件，无需密钥，不创建启动记录。
+公开副本可用以下命令重建两版各 30 份合成请求，检查正文、顺序、费用上限、隐私策略和授权隔离。命令只使用本地文件，无需密钥。
 
-```powershell
-node --import tsx docs/verification/materials-quality-next/kimi-v4/verify-clause-proposal.mjs
+```sh
+node --import tsx --test docs/verification/materials-quality-next/kimi-v4/freeze-clause-requests.test.mjs
 ```
 
 ## 后续
