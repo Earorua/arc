@@ -13,6 +13,25 @@ const body = { format: "source-spans-v3", items: [{ kind: "experience", source: 
 const reply = (documentId, finish, content) => ({ documentId, envelope: { choices: [{ finish_reason: finish,
   message: { role: "assistant", content: JSON.stringify(content) } }] } });
 
+test("only the specified clause revision can discard a notice on a real layout gap in offline controls", async () => {
+  const { loadV4ReviewedReferences } = await import("./references.mjs");
+  const refs = await loadV4ReviewedReferences();
+  const raw = corpus.documents.find(row => row.id === "jd-05");
+  const first = raw.segments[0];
+  const fact = { kind: "requirement", source: { segmentId: first.id, quote: first.text },
+    requirementLevel: "must", skillTerms: [], selfLevelHint: null };
+  const replies = [reply(raw.id, "stop", { format: "source-spans-v3", items: [fact],
+    reviewPoints: [{ code: "missing-information", source: { segmentId: "qualification-gap-2", quote: "" } }] })];
+  for (const revision of [undefined, "clause-coverage-v1"]) {
+    const result = await adapter.evaluateV4QualityControls(replies, refs, revision);
+    assert.equal(result.componentObservations[0].rawAssistant.extractionRead, revision ? "parsed" : "invalid-shape");
+    assert.equal(result.actualModelQualityEvaluated, false);
+    assert.equal(result.captureAccounting.receiptVerifiedDocuments, 0);
+    assert.equal(result.gateApproved, false);
+  }
+  await assert.rejects(adapter.evaluateV4QualityControls(replies, refs, "other"));
+});
+
 test("V4 scores an authored wire response via the confirmation snapshot and preserves a truncated response", async () => {
   assert.equal(typeof adapter.evaluateV4QualityControls, "function");
   const { loadV4ReviewedReferences } = await import("./references.mjs");

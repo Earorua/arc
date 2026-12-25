@@ -57,7 +57,22 @@ test("binds the historical gold and actual course to the corrected December nati
   const clauses = JSON.parse(await readFile(new URL("./clause-coverage-review.json", import.meta.url)));
   assert.equal(clauses.baseline, phrases.commit);
   assert.deepEqual(clauses.previousProduct, phrases.product);
-  assert.deepEqual(refs.digests.candidateProduct, clauses.product);
+  assert.deepEqual(refs.digests.clauseProduct, clauses.product);
+  const decoder = JSON.parse(await readFile(new URL("./clause-decoding-review.json", import.meta.url)));
+  assert.equal(decoder.baseline, clauses.commit);
+  assert.deepEqual(decoder.previousProduct, clauses.product);
+  assert.deepEqual(refs.digests.candidateProduct, decoder.product);
+  assert.equal(decoder.product.files, clauses.product.files + 1);
+  assert.equal(decoder.verification.requestBindingsSha256, clauses.verification.clauseRequestsSha256);
+  assert.equal(decoder.verification.priorRequestBindingsSha256, clauses.verification.originalRequestsSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/clause-decoding-review.json"))?.sha256, refs.digests.clauseDecoderReview);
+  assert.equal(refs.integrityFiles.find(file => file.path === decoder.verification.testPath)?.sha256, decoder.verification.testSha256);
+  assert.deepEqual(decoder.changes.map(change => change.beforeSha256),
+    [null, clauses.changes[1].afterSha256, phrases.changes[1].afterSha256]);
+  for (const change of decoder.changes) {
+    assert.notEqual(change.beforeSha256, change.afterSha256);
+    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+  }
   assert.notEqual(clauses.product.sha256, phrases.product.sha256);
   assert.equal(clauses.product.files, phrases.product.files);
   assert.equal(clauses.verification.originalRequestsSha256, phrases.verification.requestBindingsSha256);
@@ -69,7 +84,8 @@ test("binds the historical gold and actual course to the corrected December nati
     assert.equal(change.path, prior.path);
     assert.equal(change.beforeSha256, prior.afterSha256);
     assert.notEqual(change.afterSha256, change.beforeSha256);
-    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+    const next = decoder.changes.find(file => file.path === change.path);
+    assert.equal(next?.beforeSha256 ?? refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
   }
   assert.notEqual(phrases.product.sha256, current.replay.source.sha256);
   assert.equal(phrases.product.files, current.replay.source.files);
@@ -82,7 +98,7 @@ test("binds the historical gold and actual course to the corrected December nati
   for (const [index, change] of phrases.changes.entries()) {
     assert.equal(change.beforeSha256, nominations.changes[index].afterSha256);
     assert.notEqual(change.afterSha256, change.beforeSha256);
-    const subsequent = clauses.changes.find(next => next.path === change.path);
+    const subsequent = [...clauses.changes, ...decoder.changes].find(next => next.path === change.path);
     const observed = subsequent?.beforeSha256 ?? refs.integrityFiles.find(file => file.path === change.path)?.sha256;
     assert.equal(observed, change.afterSha256);
   }
@@ -132,6 +148,8 @@ test("rechecks actual files and inventories after loading, independently of late
   }
   const copy = await api.loadV4ReviewedReferences(dir);
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
+    "worker/document-executor/clause-topics.ts", "tests/server/document-verbatim-clause-decoding.test.ts",
+    "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json",
     "worker/document-executor/verbatim-nominations.ts", "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
     "tests/server/document-verbatim-task-phrases.test.ts", "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json",
     "tests/server/document-verbatim-clause-coverage.test.ts", "tests/server/document-verbatim-qualification.test.ts",

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "materials-v4-clause-decoding-review-v1",
+  "baseline": "581f865e7be79236dac1cca1c47e81091d2f4671",
+  "commit": "feb2429b7b4f512a0d0ff187f04557fa41603b12",
+  "changes": [
+    {
+      "path": "worker/document-executor/clause-topics.ts",
+      "beforeSha256": null,
+      "afterSha256": "185d90ba865abbb60ab44311dcc6536c43b26894f15af02f6784f80167425b7c"
+    },
+    {
+      "path": "worker/document-executor/source-span-extraction.ts",
+      "beforeSha256": "3c38b9c47a059d7fe98ca83495132701b7e9095470d4368500dcd29e3cd92e38",
+      "afterSha256": "7b34170db3d8d812f1f57fc9443e9e623499fb6ea7e28170ccca617e7015f916"
+    },
+    {
+      "path": "worker/document-executor/verbatim-nominations.ts",
+      "beforeSha256": "e831848393138653c712c54f7d12ef0e080cdfbaced2622b876c06b99b73bdc8",
+      "afterSha256": "cca0640eddf475acdc1edfc6b8b05bb50ae761aec70a107a694ccc2dd13626fe"
+    }
+  ],
+  "previousProduct": {
+    "files": 444,
+    "sha256": "e58d89abd5310e2302b8e9005479437fb1d60c17f620555661e5f75a8f4dd787"
+  },
+  "product": {
+    "files": 445,
+    "sha256": "a0ac06951cb8ede309b39dc0abd149fee8f397367129fb5a22e40d838f894bb9"
+  },
+  "scope": "Decode revised clause responses only. No prompt, source reference, scorer, planning, production admission or course mapping changes.",
+  "verification": {
+    "testPath": "tests/server/document-verbatim-clause-decoding.test.ts",
+    "testSha256": "0b4b8e40ee449198b3b777b4396aad74ae68186aed2156ad388a005f9d1f3de8",
+    "nativeSources": 147,
+    "workspaceSources": 145,
+    "nativeSourceOverlap": 0,
+    "courseDependencies": 85,
+    "courseDependencyOverlap": 0,
+    "requestBindingsSha256": "5952a7527738549526c4e0d38a8213d240db499204ee920fde7289d8ff511ad7",
+    "priorRequestBindingsSha256": "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981"
+  },
+  "realModelCallsForFix": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}

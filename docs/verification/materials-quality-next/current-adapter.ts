@@ -133,9 +133,10 @@ async function v4ReviewContext(references: V4References, revision?: V4RunExpecta
 }
 
 /** Only constructed replies enter this offline path. It issues no receipts or authorizations. */
-export async function evaluateV4QualityControls(replies: { documentId: string; envelope: Record<string, unknown> }[], references: V4References) {
+export async function evaluateV4QualityControls(replies: { documentId: string; envelope: Record<string, unknown> }[], references: V4References,
+  revision?: V4RunExpectation["promptRevision"]) {
   if (!Array.isArray(replies) || replies.length > 30) throw new Error("current-quality: invalid document count");
-  const { policy, review, decode } = await v4ReviewContext(references);
+  const { policy, review, decode } = await v4ReviewContext(references, revision);
   const controls = replies.map(({ documentId, envelope }): CapturedDocument => {
     const raw = references.corpora.find((doc: { id: string }) => doc.id === documentId);
     if (!raw) throw new Error("current-quality: unknown document");

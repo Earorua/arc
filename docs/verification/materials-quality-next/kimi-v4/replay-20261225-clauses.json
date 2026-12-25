@@ -1,0 +1,652 @@
+{
+  "mode": "offline-replay-of-sealed-clause-responses",
+  "packet": "kimi-v4-clauses-modal-quality-20261225-r1",
+  "reportHash": "69bbf9b0823109a0bce5d61419707f6d2b30260be092d2724ca7aeb82200aab8",
+  "revision": "clause-coverage-v1",
+  "product": {
+    "files": 445,
+    "sha256": "a0ac06951cb8ede309b39dc0abd149fee8f397367129fb5a22e40d838f894bb9"
+  },
+  "original": {
+    "parsed": 28,
+    "source": [
+      15,
+      30
+    ],
+    "critical": [
+      60,
+      84
+    ],
+    "additional": [
+      2,
+      2
+    ],
+    "references": [
+      111,
+      111
+    ],
+    "classification": {
+      "primaryJd": [
+        28,
+        31
+      ],
+      "secondaryJd": [
+        1,
+        1
+      ],
+      "unresolvedAnchors": [
+        2,
+        2
+      ]
+    },
+    "course": [
+      93,
+      106
+    ],
+    "adapterIssues": 4,
+    "sourceStatus": "failed",
+    "courseStatus": "failed"
+  },
+  "replay": {
+    "parsed": 30,
+    "source": [
+      28,
+      30
+    ],
+    "critical": [
+      82,
+      84
+    ],
+    "additional": [
+      2,
+      2
+    ],
+    "references": [
+      121,
+      121
+    ],
+    "classification": {
+      "primaryJd": [
+        31,
+        31
+      ],
+      "secondaryJd": [
+        1,
+        1
+      ],
+      "unresolvedAnchors": [
+        2,
+        2
+      ]
+    },
+    "course": [
+      116,
+      116
+    ],
+    "adapterIssues": 0,
+    "sourceStatus": "failed",
+    "courseStatus": "passed"
+  },
+  "provenance": {
+    "facts": 85,
+    "reviewPoints": 36,
+    "labelsWithinNominations": 105,
+    "retainedFacts": 78,
+    "changedKinds": 1,
+    "changedHints": 1,
+    "changedPriorities": 0
+  },
+  "documents": [
+    {
+      "documentId": "resume-01",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 4,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        5,
+        5
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-02",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        5,
+        5
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-03",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 0,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        0,
+        0
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-04",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        4,
+        4
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-05",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        4,
+        4
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-06",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        2,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-07",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        5,
+        5
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-08",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        3,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-09",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        4,
+        5
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-01",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        6,
+        6
+      ],
+      "replayCourse": [
+        6,
+        6
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-02",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 4,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        6,
+        6
+      ],
+      "replayCourse": [
+        6,
+        6
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-03",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        4,
+        4
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-04",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        3,
+        4
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-05",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 0,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        0,
+        0
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-06",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        5,
+        6
+      ],
+      "replayCourse": [
+        6,
+        6
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-07",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        6,
+        6
+      ],
+      "replayCourse": [
+        6,
+        6
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-08",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 4,
+      "fields": 4,
+      "originalCourse": [
+        4,
+        6
+      ],
+      "replayCourse": [
+        6,
+        6
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-09",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        4,
+        5
+      ],
+      "replayCourse": [
+        5,
+        5
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-10",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 1,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        1,
+        2
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-11",
+      "originalStatus": "failed",
+      "replayStatus": "failed",
+      "originalFieldsPassed": 1,
+      "fieldsPassed": 2,
+      "fields": 3,
+      "originalCourse": [
+        3,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [
+        "missing-term-group"
+      ],
+      "courseIssues": []
+    },
+    {
+      "documentId": "resume-12",
+      "originalStatus": "failed",
+      "replayStatus": "failed",
+      "originalFieldsPassed": 0,
+      "fieldsPassed": 2,
+      "fields": 3,
+      "originalCourse": [
+        2,
+        4
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [
+        "missing-term-group"
+      ],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-10",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 1,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        1,
+        2
+      ],
+      "replayCourse": [
+        2,
+        2
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-11",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        3,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "jd-12",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 3,
+      "fieldsPassed": 3,
+      "fields": 3,
+      "originalCourse": [
+        3,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-01",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 1,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        2,
+        3
+      ],
+      "replayCourse": [
+        3,
+        3
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-02",
+      "originalStatus": "failed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 1,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        2,
+        3
+      ],
+      "replayCourse": [
+        4,
+        4
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-03",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        2,
+        2
+      ],
+      "replayCourse": [
+        2,
+        2
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-04",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        2,
+        2
+      ],
+      "replayCourse": [
+        2,
+        2
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-05",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 0,
+      "fieldsPassed": 0,
+      "fields": 0,
+      "originalCourse": [
+        0,
+        0
+      ],
+      "replayCourse": [
+        0,
+        0
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    },
+    {
+      "documentId": "supplement-06",
+      "originalStatus": "passed",
+      "replayStatus": "passed",
+      "originalFieldsPassed": 2,
+      "fieldsPassed": 2,
+      "fields": 2,
+      "originalCourse": [
+        2,
+        2
+      ],
+      "replayCourse": [
+        2,
+        2
+      ],
+      "sourceIssues": [],
+      "courseIssues": []
+    }
+  ],
+  "courseView": "simulated-explicit-choice",
+  "modelCalls": 0,
+  "spendMicroUsd": 0,
+  "actualModelQualityEvaluated": false,
+  "qualificationApproved": false,
+  "gateApproved": false,
+  "releaseApproved": false
+}
