@@ -1,14 +1,16 @@
 # 多类型资料离线修复暂停点
 
-## 2026-12-25 当前恢复入口 · 个人贡献提示预审待精确额度
+## 2026-12-25 当前恢复入口 · 个人贡献提示预审完成，等待单独批准
 
 先读 `SOURCE_INDEX.md` 和[新版预审记录](materials-quality-next/kimi-v4/read-only-preflight-20261225-contributions.md)，核对资料分支及工作树。新版 `kimi-v4-contributions-modal-quality-20261225-r1` 仅为预审编号，候选 `b36e21b`，版本 `contribution-scope-v1`。21:22 至 21:29 已只读核对路由、报价、隐私、控制台和账本。历史实测 30 笔已结清，旧授权已用完。**新版本没有授权、启动名额或实测回执。**
 
-先查本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/contributions/` 是否已有结算后生成的 `key-inspection-*.json`。有记录则核对归属、指纹、精确金额与有效预算，无需再次输入。否则使用该目录的 `inspect-account.ps1`，由持有人在自己的 PowerShell 隐藏输入。不要使用上级目录 20:20 的旧读数代替新回读。以新读数完成同目录的持有人审阅单，另行确认上限、预算及本批隐私条款。不得执行历史启动包、重复发送、调额、迁移或发布。
+22:13:47 已核对结算后的只读记录，归属和金额一致。专用 key 保守可用 2.268209 美元，低于 2.45 美元预算。持有人审阅单在本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/contributions/owner-review-kimi-v4-contributions-modal-quality-20261225-r1.md`。仅申请将累计上限从 3.85 调至 4.04 美元。**等待明确批准本轮调额、重新计费的 24 + 6 份合成资料和隐私条款。** 不重复只读输入，不把上一轮的同意或本轮的输入状态当作批准。
+
+若获批准，从批准时起计算两小时，先核对用户实际同意范围与时限，然后按预审记录刷新控制台、路由和账户证据，重新核对完整 key 策略、有效预算、源码与启动名额。旧授权和旧启动包不可复用。此次预审未调额、未推理、未执行远程迁移或部署。
 
 隔离副本已按新提示修复[浏览器验收补丁](materials-contribution-browser-preparation/README.md)。14 套件 224 项和本地 D1 检查通过，页面模拟和拦截两条路径的 24 份请求一致。当前应用未合入补丁。旧版补丁与本版使用相同迁移序号，不能叠加。该检查不改变 B2 的回读及授权要求，不替代真实验收。
 
-[本地浏览器复核](materials-contribution-browser-preparation/browser/README.md)已完成。三份旧版合成响应各回放一次。原文补词刷新后保留，切换主 JD 后旧要求退出预览，第一版历史说明读库后相同。历史中有重复的通用规则说明。只保存了第一版计划，未执行正式重排。服务已关闭，未增加费用。继续时优先核对上面的精确额度记录，无需重复本次回放。
+[本地浏览器复核](materials-contribution-browser-preparation/browser/README.md)已完成。三份旧版合成响应各回放一次。原文补词刷新后保留，切换主 JD 后旧要求退出预览，第一版历史说明读库后相同。历史中有重复的通用规则说明。只保存了第一版计划，未执行正式重排。服务已关闭，未增加费用。无需重复本次回放。
 
 ## 2026-12-25 新版贡献范围提示已离线验证
 
