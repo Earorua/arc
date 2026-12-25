@@ -61,7 +61,21 @@ test("binds the historical gold and actual course to the corrected December nati
   const decoder = JSON.parse(await readFile(new URL("./clause-decoding-review.json", import.meta.url)));
   assert.equal(decoder.baseline, clauses.commit);
   assert.deepEqual(decoder.previousProduct, clauses.product);
-  assert.deepEqual(refs.digests.candidateProduct, decoder.product);
+  assert.deepEqual(refs.digests.clauseDecoderProduct, decoder.product);
+  const scope = JSON.parse(await readFile(new URL("./contribution-scope-review.json", import.meta.url)));
+  assert.equal(scope.baseline, decoder.commit);
+  assert.deepEqual(scope.previousProduct, decoder.product);
+  assert.deepEqual(refs.digests.candidateProduct, scope.product);
+  assert.equal(scope.product.files, decoder.product.files);
+  assert.equal(scope.verification.priorRequestBindingsSha256, decoder.verification.requestBindingsSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/contribution-scope-review.json"))?.sha256, refs.digests.contributionReview);
+  assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/contribution-request-bindings.json"))?.sha256, scope.verification.requestBindingsSha256);
+  assert.equal(refs.integrityFiles.find(file => file.path === scope.verification.testPath)?.sha256, scope.verification.testSha256);
+  assert.deepEqual(scope.changes.map(change => change.beforeSha256), [clauses.changes[0].afterSha256, decoder.changes[1].afterSha256]);
+  for (const change of scope.changes) {
+    assert.notEqual(change.beforeSha256, change.afterSha256);
+    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+  }
   assert.equal(decoder.product.files, clauses.product.files + 1);
   assert.equal(decoder.verification.requestBindingsSha256, clauses.verification.clauseRequestsSha256);
   assert.equal(decoder.verification.priorRequestBindingsSha256, clauses.verification.originalRequestsSha256);
@@ -71,7 +85,8 @@ test("binds the historical gold and actual course to the corrected December nati
     [null, clauses.changes[1].afterSha256, phrases.changes[1].afterSha256]);
   for (const change of decoder.changes) {
     assert.notEqual(change.beforeSha256, change.afterSha256);
-    assert.equal(refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
+    const next = scope.changes.find(file => file.path === change.path);
+    assert.equal(next?.beforeSha256 ?? refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
   }
   assert.notEqual(clauses.product.sha256, phrases.product.sha256);
   assert.equal(clauses.product.files, phrases.product.files);
@@ -84,7 +99,7 @@ test("binds the historical gold and actual course to the corrected December nati
     assert.equal(change.path, prior.path);
     assert.equal(change.beforeSha256, prior.afterSha256);
     assert.notEqual(change.afterSha256, change.beforeSha256);
-    const next = decoder.changes.find(file => file.path === change.path);
+    const next = [...decoder.changes, ...scope.changes].find(file => file.path === change.path);
     assert.equal(next?.beforeSha256 ?? refs.integrityFiles.find(file => file.path === change.path)?.sha256, change.afterSha256);
   }
   assert.notEqual(phrases.product.sha256, current.replay.source.sha256);
@@ -150,6 +165,9 @@ test("rechecks actual files and inventories after loading, independently of late
   for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
     "worker/document-executor/clause-topics.ts", "tests/server/document-verbatim-clause-decoding.test.ts",
     "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json",
+    "docs/verification/materials-quality-next/kimi-v4/contribution-scope-review.json",
+    "docs/verification/materials-quality-next/kimi-v4/contribution-request-bindings.json",
+    "tests/server/document-verbatim-contribution-scope.test.ts",
     "worker/document-executor/verbatim-nominations.ts", "docs/verification/materials-quality-next/kimi-v4/nomination-review.json",
     "tests/server/document-verbatim-task-phrases.test.ts", "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json",
     "tests/server/document-verbatim-clause-coverage.test.ts", "tests/server/document-verbatim-qualification.test.ts",

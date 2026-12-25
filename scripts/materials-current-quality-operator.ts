@@ -12,7 +12,7 @@ import { z } from "zod";
 import { materialDigestSchema as digest, materialIdSchema as id, materialTimestampSchema as timestamp } from "../app/contracts/documents";
 import historicalDraft from "../docs/verification/materials-quality-next/request-draft/manifest.json" with { type: "json" };
 import modalDraft from "../docs/verification/materials-quality-next/modal-request-bindings.json" with { type: "json" };
-import { clauseRequests, originalRequests, readVerbatimRequests, revisionForRequestDigest } from "./materials-verbatim-bindings";
+import { clauseRequests, contributionRequests, originalRequests, readVerbatimRequests, revisionForRequestDigest, verbatimRequestFile } from "./materials-verbatim-bindings";
 import { assertNoLinks, readRegularFile, safeRelative } from "./lib/restricted-candidate-files.mjs";
 import { readQualificationConfiguration, runDocumentQualification, type MaterialCollectionBeforeSend } from "./materials-qualification-runner";
 import { createQualificationJournal } from "./materials-qualification-journal";
@@ -75,7 +75,8 @@ const modalApprovalSchema = historicalApprovalSchema.extend({
   firstReceiptDocumentId: z.literal("resume-01"), implicitCacheAccepted: z.literal(true), screeningAndLegalPreservationAccepted: z.literal(true),
 });
 const verbatimApprovalSchema = modalApprovalSchema.extend({ version: z.literal(verbatimVersion),
-  requestDraftSha256: z.enum([originalRequests.sha256, clauseRequests.sha256]), approvedKeyLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
+  requestDraftSha256: z.enum([originalRequests.sha256, clauseRequests.sha256, contributionRequests.sha256]),
+  approvedKeyLimitMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 const approvalSchema = z.discriminatedUnion("version", [historicalApprovalSchema, modalApprovalSchema, verbatimApprovalSchema]);
 type Approval = z.infer<typeof approvalSchema>;
 function requestDraft(approval: Approval) {
@@ -510,7 +511,7 @@ async function loadPacket(packetId: string, packetSha256: string) {
     for (const attachment of [approval.ownerApproval, approval.accountReadback, approval.qualification.issuance, approval.supplement.issuance, credits.evidence])
       await pinned(directory, attachment);
     const requestFile = approval.version === verbatimVersion
-      ? (approval.requestDraftSha256 === clauseRequests.sha256 ? clauseRequests : originalRequests)
+      ? verbatimRequestFile(revisionForRequestDigest(approval.requestDraftSha256))
       : { path: approval.version === "materials-current-quality-modal-v1" ? modalDraftPath : historicalDraftPath, sha256: approval.requestDraftSha256 };
     await pinned(checkout, requestFile);
     for (const attachment of [approval.sourceManifest, ...approval.attachments]) { requireMatch(attachment.path.startsWith("docs/")); await pinned(checkout, attachment); }

@@ -26,6 +26,7 @@ const nominationFile = { path: "docs/verification/materials-quality-next/kimi-v4
 const taskPhraseFile = { path: "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json", sha256: "1242c2033c2fea36b7c3a5b260289ced4a45332fcb22882b2a7a80f898e518a7" };
 const clauseFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-coverage-review.json", sha256: "f6ecd94f0f513f351b9d18cefc19a513fb26990bb0980be25cc16d11a59caa38" };
 const decoderFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json", sha256: "944ff23acd31943b80a5eeaf5083d32345707fa0deb4bb68bfe0230d75a86c19" };
+const contributionFile = { path: "docs/verification/materials-quality-next/kimi-v4/contribution-scope-review.json", sha256: "0da462c7e22869d31f653e1cde081e32e07586972a6ba563deb325c8fd6dc33c" };
 const verified = new WeakMap();
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = args => execFileSync("git", ["--no-lazy-fetch", "--no-replace-objects", ...args], { cwd: defaultRoot, windowsHide: true,
@@ -208,9 +209,9 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   committed(reviewedCommit, historical.regressionTests);
   add(agreement.verifier);
 
-  const [priorZip, priorCheck, zip, check, admission, retry, nominations, phrases, clauses, decoder] = await Promise.all([
+  const [priorZip, priorCheck, zip, check, admission, retry, nominations, phrases, clauses, decoder, contribution] = await Promise.all([
     read(receipt.archive), json(historical.recheckedResult), read(current.archive), json(agreement.recheckedResult),
-    json(admissionFile), json(retryFile), json(nominationFile), json(taskPhraseFile), json(clauseFile), json(decoderFile),
+    json(admissionFile), json(retryFile), json(nominationFile), json(taskPhraseFile), json(clauseFile), json(decoderFile), json(contributionFile),
   ]);
   const previous = nativeObservations(receipt, priorZip, priorCheck);
   const manifest = nativeObservations(current, zip, check);
@@ -227,9 +228,16 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
     "worker/document-executor/verbatim-nominations.ts"], current.applicationCommit, current.replay.source);
   const prompted = verifyIsolatedChange(decoded, manifest, clauses, ["worker/document-executor/provider-http.ts",
     "worker/document-executor/source-span-extraction.ts"], phrases.commit, phrases.product);
-  verifyIsolatedChange(prompted, manifest, decoder, ["worker/document-executor/clause-topics.ts",
+  const bounded = verifyIsolatedChange(prompted, manifest, decoder, ["worker/document-executor/clause-topics.ts",
     "worker/document-executor/source-span-extraction.ts", "worker/document-executor/verbatim-nominations.ts"],
-    clauses.commit, clauses.product).forEach(add);
+    clauses.commit, clauses.product);
+  verifyIsolatedChange(bounded, manifest, contribution, ["worker/document-executor/provider-http.ts",
+    "worker/document-executor/source-span-extraction.ts"], decoder.commit, decoder.product).forEach(add);
+  assert.equal(contribution.verification.priorRequestBindingsSha256, decoder.verification.requestBindingsSha256);
+  assert.equal(contribution.verification.nativeSources, manifest.sourceClosure.length);
+  committed(contribution.commit, add({ path: contribution.verification.testPath, sha256: contribution.verification.testSha256 }));
+  add({ path: "docs/verification/materials-quality-next/kimi-v4/contribution-request-bindings.json",
+    sha256: contribution.verification.requestBindingsSha256 });
   assert.equal(decoder.verification.requestBindingsSha256, clauses.verification.clauseRequestsSha256);
   assert.equal(decoder.verification.priorRequestBindingsSha256, clauses.verification.originalRequestsSha256);
   assert.equal(decoder.verification.nativeSources, manifest.sourceClosure.length);
@@ -251,8 +259,9 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   const review = await json(receipt.course.review);
   const snapshot = await json(receipt.course.snapshot);
   assert.equal(decoder.verification.courseDependencies, snapshot.dependencies.length);
+  assert.equal(contribution.verification.courseDependencies, snapshot.dependencies.length);
   for (const change of [admission.change, retry.change, ...nominations.changes, ...phrases.changes,
-    ...clauses.changes, ...decoder.changes, ...mappingFiles.map(path => ({ path }))]) {
+    ...clauses.changes, ...decoder.changes, ...contribution.changes, ...mappingFiles.map(path => ({ path }))]) {
     assert.ok(!snapshot.dependencies.some(file => file.path === change.path), "Change overlaps course dependencies");
   }
   assert.equal(review.bindingId, binding.id);
@@ -310,7 +319,8 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
       nominationProduct: nominations.product, mappingProduct: current.replay.source, nominationReview: nominationFile.sha256,
       taskPhraseProduct: phrases.product, taskPhraseReview: taskPhraseFile.sha256,
       clauseProduct: clauses.product, clauseReview: clauseFile.sha256,
-      candidateProduct: decoder.product, clauseDecoderReview: decoderFile.sha256,
+      clauseDecoderProduct: decoder.product, clauseDecoderReview: decoderFile.sha256,
+      candidateProduct: contribution.product, contributionReview: contributionFile.sha256,
       providerAdmission: admissionFile.sha256, receiptRetry: retryFile.sha256 }, integrityFiles };
   deepFreeze(references);
   verified.set(references, root);

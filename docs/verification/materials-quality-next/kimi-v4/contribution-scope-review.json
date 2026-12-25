@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "materials-v4-contribution-scope-review-v1",
+  "baseline": "feb2429b7b4f512a0d0ff187f04557fa41603b12",
+  "commit": "b59836455b98e393f89e73533a944afa77f3134e",
+  "changes": [
+    {
+      "path": "worker/document-executor/provider-http.ts",
+      "beforeSha256": "4d1afc30354816d9b55e86c8e727119a073e6201f6c25b049fd1531c971bc42a",
+      "afterSha256": "3457027dc4d7dde6cda8e431c87f96fac56d03b9aa2222afb4fc53672c972378"
+    },
+    {
+      "path": "worker/document-executor/source-span-extraction.ts",
+      "beforeSha256": "7b34170db3d8d812f1f57fc9443e9e623499fb6ea7e28170ccca617e7015f916",
+      "afterSha256": "052273f4774f41b77665503764e34c75a33054276d2743e5abfb6f64e73c455c"
+    }
+  ],
+  "previousProduct": {
+    "files": 445,
+    "sha256": "a0ac06951cb8ede309b39dc0abd149fee8f397367129fb5a22e40d838f894bb9"
+  },
+  "product": {
+    "files": 445,
+    "sha256": "09d0b7e4e09d76b2f9c6da8f8c516a0bb30c4a7d5af98f9d78035ec319a3c985"
+  },
+  "scope": "Contribution-scope prompt for the offline V4 qualifier only. Same decoder, user messages, score thresholds, native planning and production admission.",
+  "verification": {
+    "testPath": "tests/server/document-verbatim-contribution-scope.test.ts",
+    "testSha256": "5289d5eeb0dbf01367006d3ac4300ce2bcce06c257d467003dd9dbf0bfdf4897",
+    "nativeSources": 147,
+    "workspaceSources": 145,
+    "nativeSourceOverlap": 0,
+    "courseDependencies": 85,
+    "courseDependencyOverlap": 0,
+    "requestBindingsSha256": "dbb3cc70b68908a4ec5df835c33b193eff201d7d53abffd491edbb0259697ba4",
+    "priorRequestBindingsSha256": "5952a7527738549526c4e0d38a8213d240db499204ee920fde7289d8ff511ad7"
+  },
+  "realModelCallsForFix": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}

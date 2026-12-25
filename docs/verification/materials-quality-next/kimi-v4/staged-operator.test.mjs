@@ -11,7 +11,7 @@ import { loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "../../../../sc
 import { fixtureGenerationResponse } from "../../../../tests/helpers/document-generation-response.ts";
 
 const sha = value => createHash("sha256").update(value).digest("hex");
-const [originalBytes, clauseBytes] = await Promise.all(["request-bindings.json", "clause-request-bindings.json"]
+const [originalBytes, clauseBytes, contributionBytes] = await Promise.all(["request-bindings.json", "clause-request-bindings.json", "contribution-request-bindings.json"]
   .map(name => readFile(new URL(name, import.meta.url))));
 const account = { creatorUserId: "fixture-owner", organizationId: null, workspaceId: "fixture-workspace" };
 const at = "2026-12-04T09:05:00.000Z", now = () => new Date(at);
@@ -125,6 +125,8 @@ function transportFixture(scenario, manifest, replies) {
 }
 
 const scenarios = {
+  contributions: "the contribution revision binds both ledgers and scores 30 controls without live credit",
+  stale: "the contribution revision refuses approval for the earlier clause request set before any transport",
   positive: "V4 positive control recovers read-only lookups and grades both settled groups without model credit",
   interrupted: "records a strict catalogue failure before jd-02 without retrying any paid handoff",
   source: "distinguishes private source failures without retaining the exception",
@@ -144,19 +146,21 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
     await rm(target, { recursive: true, force: true });
   });
   const supplementDirectory = path.join(directory, "six-ledger"); await mkdir(supplementDirectory);
-  const bytes = ["clauses", "mixed", "positive"].includes(scenario) ? clauseBytes : originalBytes;
+  const contribution = scenario === "contributions" || scenario === "stale";
+  const positive = scenario === "positive" || scenario === "contributions";
+  const bytes = contribution ? contributionBytes : ["clauses", "mixed", "positive"].includes(scenario) ? clauseBytes : originalBytes;
   const manifest = JSON.parse(bytes);
   const inputs = packet(registerSupplementLedger(supplementDirectory), bytes);
-  const replies = scenario === "positive" ? await sourceReplies() : undefined;
-  const { observed, transport } = transportFixture(scenario, manifest, replies);
+  const replies = positive ? await sourceReplies() : undefined;
+  const { observed, transport } = transportFixture(positive ? "positive" : scenario, manifest, replies);
   let checks = 0;
   // Let the successful control's persisted timestamps advance across the two delayed lookups.
   const start = performance.now();
-  const clock = scenario === "positive" ? () => new Date(Date.parse(at) + performance.now() - start) : now;
+  const clock = positive ? () => new Date(Date.parse(at) + performance.now() - start) : now;
   const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now: clock, transport, verifySource: async () => {
     if (scenario === "source" && ++checks === 3) throw new Error("private source detail");
   } });
-  if (scenario === "positive") {
+  if (positive) {
     const network = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected external fetch"); });
     const result = await run();
     assert.equal(network.mock.callCount(), 0);
@@ -178,7 +182,7 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
     assert.equal(primary.passed, false);
     assert.equal(six.quality.passed, false);
     assert.equal(six.reason, "quality-threshold-failed");
-    assert.equal(grade.runExpectation.promptRevision, "clause-coverage-v1");
+    assert.equal(grade.runExpectation.promptRevision, contribution ? "contribution-scope-v1" : "clause-coverage-v1");
     assert.equal(grade.runExpectation.mode, "offline-test");
     assert.equal(grade.captureAccounting.receiptVerifiedDocuments, 30);
     assert.deepEqual(grade.captureAccounting.missingDocumentIds, []);
@@ -219,8 +223,8 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
       coursePassed: grade.course.observations.length, gateApproved: grade.gateApproved }));
     return;
   }
-  if (scenario === "mixed") {
-    inputs.approvalRaw = JSON.stringify({ ...JSON.parse(inputs.approvalRaw), requestDraftSha256: sha(originalBytes) });
+  if (scenario === "mixed" || scenario === "stale") {
+    inputs.approvalRaw = JSON.stringify({ ...JSON.parse(inputs.approvalRaw), requestDraftSha256: sha(contribution ? clauseBytes : originalBytes) });
     inputs.approvalSha256 = sha(inputs.approvalRaw);
     await assert.rejects(run(), /current-quality-operator-refused/u);
     assert.equal(observed.funding + observed.regularCatalogues + observed.zdrCatalogues + observed.bodies.length, 0);

@@ -8,7 +8,7 @@ import { KIMI_VERBATIM_TERMS_POLICY_ID } from "../../../../app/server/documents/
 import type { DocumentExtractionRead, DocumentReceiptAudit } from "../../../../app/server/documents/provider-receipt";
 import type { QualificationChatCapture } from "../../../../scripts/materials-qualification-capture";
 import type { QualificationCheckpoint, QualificationResult } from "../../../../scripts/materials-qualification-runner";
-import { CLAUSE_COVERAGE_REVISION, incompleteSourceSpanOutput, readSourceSpanExtraction, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction";
+import { VERBATIM_REVISIONS, incompleteSourceSpanOutput, readSourceSpanExtraction, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction";
 import { readVerbatimRequests, type VerbatimManifest as Manifest } from "../../../../scripts/materials-verbatim-bindings";
 import type { CaptureBatch, CapturedDocument } from "../current-captures";
 
@@ -18,7 +18,7 @@ function check(condition: unknown, message: string): asserts condition {
 }
 const grant = z.strictObject({ runId: materialIdSchema, authorizationId: materialIdSchema, issuanceSha256: materialDigestSchema });
 const pair = z.strictObject({ mode: z.enum(["offline-test", "authorized-live"]), candidateCommit: z.string().regex(/^[a-f0-9]{40}$/u),
-  promptRevision: z.literal(CLAUSE_COVERAGE_REVISION).optional(), qualification: grant, supplement: grant });
+  promptRevision: z.enum(VERBATIM_REVISIONS).optional(), qualification: grant, supplement: grant });
 export type V4RunExpectation = z.infer<typeof pair>;
 export function checkedRunExpectation(input: V4RunExpectation) {
   const parsed = pair.safeParse(input);

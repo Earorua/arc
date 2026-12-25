@@ -7,14 +7,12 @@ import { canonicalJson } from "../../../../app/lib/planning/fingerprint.ts";
 import { documentAcceptanceConfigurationDigest } from "../../../../worker/document-executor/acceptance-policy.ts";
 import { buildDocumentAnalysisBody, calculateDocumentReservation, documentProviderQualificationSchema,
   isDocumentProviderQualified } from "../../../../worker/document-executor/provider-http.ts";
-import { CLAUSE_COVERAGE_REVISION as revision, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction.ts";
+import { CLAUSE_COVERAGE_REVISION, CONTRIBUTION_SCOPE_REVISION, sourceSpanPolicy } from "../../../../worker/document-executor/source-span-extraction.ts";
 import { documentRequestSource } from "./request-source.mjs";
 
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
-const target = new URL("./clause-request-bindings.json", import.meta.url);
 const baseline = { path: "docs/verification/materials-quality-next/kimi-v4/request-bindings.json",
   sha256: "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981" };
-const applicationCommit = "581f865e7be79236dac1cca1c47e81091d2f4671";
 async function pinned(file) {
   const bytes = await readFile(new URL("../../../../" + file.path, import.meta.url));
   assert.equal(sha(bytes), file.sha256, file.path);
@@ -39,13 +37,28 @@ export function checkRevision(raw, row, originalPrompt, revisedPrompt) {
     requestBodySha256: sha(raw), requestBodyBytes, fixedBytes };
 }
 
-export async function freezeClauseRequests() {
+export const freezeClauseRequests = () => freezeRevision(CLAUSE_COVERAGE_REVISION, "581f865e7be79236dac1cca1c47e81091d2f4671");
+export const freezeContributionRequests = () => freezeRevision(CONTRIBUTION_SCOPE_REVISION, "b59836455b98e393f89e73533a944afa77f3134e");
+
+async function freezeRevision(revision, applicationCommit) {
   const original = await pinned(baseline);
   const policy = sourceSpanPolicy(original.policy.policyId, revision);
   const historical = sourceSpanPolicy(original.policy.policyId);
   assert.equal(sha(historical.prompt), original.policy.systemPromptSha256);
   assert.deepEqual({ ...policy, prompt: historical.prompt }, historical);
-  assert.ok(policy.prompt.startsWith(historical.prompt + "\n") && policy.prompt.length > historical.prompt.length + 1);
+  if (revision === CLAUSE_COVERAGE_REVISION) {
+    assert.ok(policy.prompt.startsWith(historical.prompt + "\n") && policy.prompt.length > historical.prompt.length + 1);
+  } else {
+    assert.equal(revision, CONTRIBUTION_SCOPE_REVISION);
+    const prior = sourceSpanPolicy(original.policy.policyId, CLAUSE_COVERAGE_REVISION);
+    assert.notEqual(sha(policy.prompt), sha(prior.prompt));
+    // Only the nomination paragraph changes relative to the original prompt.
+    const lines = policy.prompt.split("\n"), before = historical.prompt.split("\n");
+    assert.equal(lines.length, before.length);
+    assert.notEqual(lines[3], before[3]);
+    lines[3] = before[3];
+    assert.deepEqual(lines, before);
+  }
   const configurations = {}, records = [];
   const inputs = await Promise.all(original.sources.corpora.map(pinned));
   for (const [i, { group, count }] of original.sources.corpora.entries()) {
@@ -86,8 +99,11 @@ export async function freezeClauseRequests() {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const args = process.argv.slice(2);
+  const contribution = args[0] === "--contribution";
+  if (contribution) args.shift();
+  const target = new URL(contribution ? "./contribution-request-bindings.json" : "./clause-request-bindings.json", import.meta.url);
   assert.ok(!args.length || (args.length === 1 && args[0] === "--write-new"));
-  const value = await freezeClauseRequests();
+  const value = await (contribution ? freezeContributionRequests() : freezeClauseRequests());
   const bytes = JSON.stringify(value, null, 2) + "\n";
   if (args.length) await writeFile(target, bytes, { flag: "wx" });
   assert.equal(sha(await readFile(target)), sha(bytes));
