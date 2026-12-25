@@ -1,6 +1,12 @@
 # 多类型资料离线修复暂停点
 
-## 2026-12-25 当前恢复入口 · 新版贡献范围提示已离线验证
+## 2026-12-25 当前恢复入口 · 个人贡献提示预审待精确额度
+
+先读 `SOURCE_INDEX.md` 和[新版预审记录](materials-quality-next/kimi-v4/read-only-preflight-20261225-contributions.md)，核对资料分支及工作树。新版 `kimi-v4-contributions-modal-quality-20261225-r1` 仅为预审编号，候选 `b36e21b`，版本 `contribution-scope-v1`。21:22 至 21:29 已只读核对路由、报价、隐私、控制台和账本。历史实测 30 笔已结清，旧授权已用完。**新版本没有授权、启动名额或实测回执。**
+
+先查本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/contributions/` 是否已有结算后生成的 `key-inspection-*.json`。有记录则核对归属、指纹、精确金额与有效预算，无需再次输入。否则使用该目录的 `inspect-account.ps1`，由持有人在自己的 PowerShell 隐藏输入。不要使用上级目录 20:20 的旧读数代替新回读。以新读数完成同目录的持有人审阅单，另行确认上限、预算及本批隐私条款。不得执行历史启动包、重复发送、调额、迁移或发布。
+
+## 2026-12-25 新版贡献范围提示已离线验证
 
 最新候选为 `b36e21b`。[未签发方案和验证结果](materials-quality-next/kimi-v4/contribution-scope-20261225.md)已核对 1,049 个源文件、14 个运行附件和 30 个请求摘要。正式授权解析拒绝该草稿。下一步只读核对 Kimi 路由、价格、隐私和账户证据后再准备持有人确认单。不要重复已覆盖的离线测试。
 
