@@ -1,6 +1,5 @@
 # Arc v8 account/history reconciliation
 
-The user authorized full migration and selected the new Research-generated Data Product Manager plan as the default after migration. The old full snapshot is already rebuilt and upgraded in an isolated owned Cloudflare database (r146). This work preserves both histories and keeps the existing Research identity stable.
 
 ## Chosen design
 

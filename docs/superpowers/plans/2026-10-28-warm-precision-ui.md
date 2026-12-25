@@ -1,6 +1,5 @@
 # Warm Precision UI implementation plan
 
-> **For agentic workers:** Use superpowers:subagent-driven-development for bounded implementation and independent specification / quality review. The user approved the 2026-10-28 UI proposal and asked to implement it. Continue without another design approval.
 
 **Goal:** Make the released Arc learning workspace readable, coherent and useful on desktop/mobile while preserving all research, planning, account and evidence contracts.
 

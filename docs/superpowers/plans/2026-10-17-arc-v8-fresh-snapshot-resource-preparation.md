@@ -10,7 +10,7 @@
 
 ## Fixed context and scope
 
-W is `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
+W is `.`.
 
 O is `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261017-snapshot` under W. Write implementation, tests and reports only in O. This is an existing isolated worktree; do not create another checkout.
 
@@ -31,7 +31,7 @@ Accepted inputs (verify exact bytes before preparation):
 | `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261013-guarded/create-fresh-resource-r1.mjs` | `575efc953cd1334238d5dca0fb5862b484e8975de3c94a848c3c5cd5cb7b657a` |
 | D`/derivation.json` | `b7e1064af5f89352d57bf8640ca70bbcc748413d49b2737d27fc5391fb494fb4` |
 
-The fixed account is `54eaadb89014252836694203c1e22546`. Existing Site is `arc-v8-smoke-site-20260921`, version `1b4b751d-36fb-4e92-9997-885fbbc810d5`, artifact `443e7fd5d9a54e42f5a321f24d8b5c9a3bc12f47aa222702e665bd2f030c6993`. Executor is `arc-v8-smoke-executor-20260921`, version `5717d119-0ee9-4c96-9725-1dec323d7733`, artifact `b8a8faea136b335f58042f2bf7106ecbb13db30add7a78c16e200d6e192e4cfb`. Use B's second drain for the actual current config references, Workflow IDs/versions and roster; do not use D's earlier `baseState` as the current predecessor.
+The fixed account is `REPLACE_WITH_RESOURCE_ID`. Existing Site is `arc-v8-smoke-site-20260921`, version `REPLACE_WITH_RESOURCE_ID`, artifact `443e7fd5d9a54e42f5a321f24d8b5c9a3bc12f47aa222702e665bd2f030c6993`. Executor is `arc-v8-smoke-executor-20260921`, version `REPLACE_WITH_RESOURCE_ID`, artifact `b8a8faea136b335f58042f2bf7106ecbb13db30add7a78c16e200d6e192e4cfb`. Use B's second drain for the actual current config references, Workflow IDs/versions and roster; do not use D's earlier `baseState` as the current predecessor.
 
 Proposed names, not yet checked or created:
 

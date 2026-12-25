@@ -1,6 +1,5 @@
 # Arc v8 Response Preflight Diagnostics Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox syntax for tracking. User already chose this workflow; do not re-ask.
 
 **Goal:** Collect bounded annotation failure classes and independent candidate schema diagnostics in local validation without changing authoritative acceptance, billing or quality.
 
@@ -10,7 +9,6 @@
 
 ---
 
-Approved design: `docs/superpowers/specs/2026-09-12-arc-v8-response-preflight-diagnostics-design.md` (user approved 2026-09-12). Work only in the existing authoritative v8 worktree, branch codex/v8-openrouter-research-beta, HEAD7090153b4acad7b12df6a7ee4d675b46c41871dc. Preserve dirty progress; no Git writes/commit despite generic skill defaults. No real keys/env/raw bodies, network Provider/probes, production data/config, Sites save/deploy. Attempt13 consumed; no attempt14 permission.
 
 Evidence directory: `outputs/local-response-preflight-20260912/`. Initial54 hashes match; protected52 excludes only existing adapter and validation.ts. Those two have before snapshots. New modules/tests are additions, not exceptions to protected files. Record RED/GREEN actual outputs and stage hashes. Default sandbox spawn EPERM is infrastructure failure, not RED; use a narrowly scoped offline command escalation if necessary.
 

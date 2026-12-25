@@ -2,7 +2,6 @@
 
 ## Resumed integration — 2026-10-04
 
-User explicitly resumed migration despite the billing UI remaining Processing. Continue independent work; paid activation is unverified, not assumed successful. User confirmed the five shadow Dashboard Secrets have not been configured and requested guidance; the Bitwarden value is already saved.
 
 Root revalidated the existing September 24 artifact without rebuilding: exact preflight passed; all four rendered/client tests passed; 102 focused regression tests across five files passed; typecheck and targeted lint exited 0. The 92-file artifact inventory and source hashes are recorded in ignored outputs/cloudflare-migration-20261004/auth-secret-inheritance-b2-verification.json; the historical deployed-version receipt was preserved.
 
@@ -10,13 +9,11 @@ B1's earlier independent SPEC PASS and distinct QUALITY/security READY remain th
 
 ## Pause checkpoint — 2026-09-24 14:06 Asia/Shanghai
 
-The user explicitly asked to save and pause. Do not continue tests, deploys or implementation until resumed. This status supersedes unchecked historical execution steps below.
 
 - Task B1 completed: implementer RED 5 failed / 80 passed, GREEN 87 passed; independent SPEC PASS and distinct QUALITY/security READY with no blocking findings.
 - Root integration: 102 tests across five files passed; typecheck and targeted ESLint exited 0. Actual shadow build completed all five phases, exit 0, without real credential inputs.
 - Task B2 remaining: actual-artifact preflight, non-secret manifest inspection, four rendered/client tests, artifact hashes/new receipt, final docs/diff checks, reviewed local commit and GitHub backup. Do not overwrite the historical deployed-version receipt. No native code deployment is included.
 - Migration HEAD remains 330ed9d6d1738fce68817280e910c0f999f17981. Current changes and this plan are local, uncommitted, unpushed and undeployed.
-- User confirmed the Bitwarden record Arc Cloudflare shadow BETTER_AUTH_SECRET 20260922 is saved. Five Dashboard Secrets are not confirmed configured; the user paused in response to that step. Do not regenerate the value or request its contents.
 - Cloudflare Paid activation, real OAuth, source export/restore and original-account continuity remain unverified. No new Provider request, DNS switch or source-data mutation occurred.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. One bounded implementation, then independent SPEC, then a different QUALITY/security review. The user's existing workflow selection applies.
@@ -29,7 +26,6 @@ The user explicitly asked to save and pause. Do not continue tests, deploys or i
 
 ## Basis and boundaries
 
-This implements the follow-up already documented and independently reviewed in docs/operations/cloudflare-shadow-auth-setup.md, under the approved 2026-09-22 migration design. The user asked to continue on 2026-09-24. The code review found plain deploy lacks explicit secret preservation unless requested; `secrets.required` produces named inherit bindings. This does not prove service-side deletion always occurs, and offline checks cannot prove remote secrets exist.
 
 Exact remote names, in order:
 

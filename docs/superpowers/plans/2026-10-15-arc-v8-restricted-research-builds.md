@@ -12,9 +12,9 @@
 
 This implements the remaining local build requirements of `docs/superpowers/specs/2026-10-15-arc-v8-restricted-research-target-design.md`: Executor artifact validation, output isolation, actual paired builds and input inspection. The configuration component must first have SPEC, QUALITY and Root acceptance. Keep its seven pins and the prior nine private-bridge pins unchanged.
 
-Code root C: `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`.
+Code root C: `.`.
 Evidence E: `C/outputs/restricted-research-builds-20261015`.
-New build parent: `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/restricted-research-candidates` (outside C, so its copied TypeScript cannot enter C's broad typecheck).
+New build parent: `.` (outside C, so its copied TypeScript cannot enter C's broad typecheck).
 
 User authorization covers this local work. No dependency install, CLI auto-upgrade, secret read, deployment, cloud/Provider request, cohort mutation, paid call, r6 operation or DNS change belongs here. Do not commit/reset or delete old outputs. A synthetic local artifact pair is not an operational target or evidence that cloud resources exist.
 

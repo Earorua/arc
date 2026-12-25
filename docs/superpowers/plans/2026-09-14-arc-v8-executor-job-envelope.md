@@ -34,7 +34,7 @@ function job() {
   return {
     protocol: "arc-research-bridge-v1",
     executor: "cloudflare-workflow-v1",
-    jobId: "11111111-1111-4111-8111-111111111111",
+    jobId: "REPLACE_WITH_RESOURCE_ID",
     runId: "research-run-1",
     requestId: "request-1",
     inputFingerprint: "p2-" + "1".repeat(32),

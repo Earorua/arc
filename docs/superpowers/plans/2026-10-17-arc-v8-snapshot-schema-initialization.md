@@ -10,9 +10,9 @@
 
 W is the existing `v8-openrouter-research-beta` worktree. O is W `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261017-snapshot`; N is O `no-start-ops-r1`; H is O `schema-ops-r1`, the only new implementation directory. G is the corresponding `cloud-ops-20261013-guarded` historical directory.
 
-- Account: `54eaadb89014252836694203c1e22546`.
-- Site D1: `arc-v8-smoke-site-db-20261017-snapshot`, `ab1c37a2-dd68-482d-8cbf-4175cfd4480b`.
-- Executor D1: `arc-v8-smoke-executor-db-20261017-snapshot`, `ea89c802-37ba-496d-960f-b4e1403c3afe`.
+- Account: `REPLACE_WITH_RESOURCE_ID`.
+- Site D1: `arc-v8-smoke-site-db-20261017-snapshot`, `REPLACE_WITH_RESOURCE_ID`.
+- Executor D1: `arc-v8-smoke-executor-db-20261017-snapshot`, `REPLACE_WITH_RESOURCE_ID`.
 - Private R2: `arc-v8-smoke-receipts-20261017-snapshot`.
 - Proposed fifth Workflow: `arc-v8-smoke-workflow-20261017-snapshot`. Derive its actual ID and both deployed Worker versions exclusively from the accepted actual paired mapping. They are not known when this plan is written.
 - O `root-no-start-materialization-acceptance-r1.json`: `d7534ebf3e26f4aedbc14328efdeb53bf93e147bc5d48b99038262e868877e1c`.

@@ -6,7 +6,6 @@
 
 after-R2 ...0152 独立审查PASS_WITH_OBSERVATION_LIMITS：自然Cron恢复、Ready/phase5/单次结算与tombstone匹配；未直接拍到R2存在且D1缺失的瞬间。long ...0151的19分30.042秒、客户端退出后运行、结算清理和新进程status证据继续有效。合并的两故障清单项仍未完成，云端清单保持5/8。
 
-用户先前选择Free直到实测遇限；现已提供实际CPU超限证据并询问是否升级Workers Paid（账户最低USD5/月、超额另计）或先评估Free优化。用户已明确选择“升级 Workers Paid，继续验证（推荐）”，升级授权已取得；实际购买与生效尚待用户Dashboard操作及核验。浏览器控制连接失败，未访问或点击付款页面；无需再次请求该套餐的消费授权。保留原任务和证据，不重跑start、不清理身份或改deadline。后续先按用户选择解决CPU容量并处理原任务超时收尾；新的成功演练需受审延续方案。Cron每分钟与隔离ACCEPT_NEW仍保持，不额外发起任务；关闭时必须采用保留Secrets的新false配置，既有工作settle/stopped后再关Cron。
 
 完整证据与恢复入口：outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20260921/long-run/cpu-limit-current-progress.md、cpu-limit-handoff.json、after-r2-completion.json和after-d1-cpu-evidence-review.md/json。真实Provider请求0，第18次未授权；冻结bundle/部署、生产Site/数据/DNS未变。公开站点仍v10且Research关闭；signed replay/owner验证、Sites一致备份与隔离恢复、受保护部署、Tasks16/17仍待。目标保持active，本轮有实质诊断进展；以下冲突状态均为历史。
 
@@ -89,7 +88,7 @@ for (const scenario of SCENARIOS) {
 }
 ```
 
-Use `createSiteImportFixture()` solely to supply the accepted validation context for this unit test and dispose its database in `finally`. Clone the valid fixture before changing role name/id; preserve skills, resources, templates, evidence and annotations. Fixed fixture UUIDs are `00000000-0000-4000-8000-000000000151`, `...152`, `...153`; fixed owners/mutations/requests use `task15-long`, `task15-after-r2`, `task15-after-d1` suffixes. These are synthetic job identities, never cloud resource IDs.
+Use `createSiteImportFixture()` solely to supply the accepted validation context for this unit test and dispose its database in `finally`. Clone the valid fixture before changing role name/id; preserve skills, resources, templates, evidence and annotations. Fixed fixture UUIDs are `REPLACE_WITH_RESOURCE_ID`, `...152`, `...153`; fixed owners/mutations/requests use `task15-long`, `task15-after-r2`, `task15-after-d1` suffixes. These are synthetic job identities, never cloud resource IDs.
 
 - [x] Run `node node_modules/vitest/vitest.mjs run tests/server/research-cloud-smoke-transports.test.ts`; retain the actual RED. Add `// @vitest-environment node` to the new server test.
 - [x] Implement strict scenario parsing and fixed timing. Both timing modules export `SMOKE_TIMING: SmokeTiming`. Cloud `long` is `{headersMs:1_140_000, bodyMs:30_000}`; both fault cases use `{headersMs:10, bodyMs:10}`. The cloud module has no environment/body override. Local timing arrives only through the later local build alias.

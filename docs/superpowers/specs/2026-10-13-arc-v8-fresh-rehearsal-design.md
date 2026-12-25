@@ -10,7 +10,7 @@ Use the existing isolated Site/executor pair and existing encrypted A/B/C secret
 
 ## Fixed proposed identities
 
-- Account: `54eaadb89014252836694203c1e22546`.
+- Account: `REPLACE_WITH_RESOURCE_ID`.
 - Site: `arc-v8-smoke-site-20260921`; existing version `26dff9ec-1d62-4146-afa8-71b0f7acc310` until the reviewed new no-start deployment.
 - Executor: `arc-v8-smoke-executor-20260921`; stopped version above until the reviewed new no-start deployment.
 - Proposed epoch: `20261013-guarded`.

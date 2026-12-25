@@ -10,13 +10,12 @@
 
 ## Scope and references
 
-Workspace is `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
 
 For all file lists, G means `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261013-guarded`; P means sibling `cloud-ops-20261012-ack`; F means sibling `cloud-ops-20261005-replay/long-followup-preparation-r1`; C5 means `outputs/local-durable-executor-20261012/maintenance-stop/cloud-r5`. All new executable files belong in G/scenario-ops-r1. No general task framework or product rewrite.
 
 The approved design is `docs/superpowers/specs/2026-10-13-arc-v8-fresh-rehearsal-design.md`. Source-backed inventory and exact reusable interfaces are recorded in `outputs/local-durable-executor-20261014/guarded-scenario-inventory-r1.md`. Its timing envelope is a proposal to test, not actual runtime proof. Current report is `outputs/local-durable-executor-20260914/task15-smoke/build/cloud/task15-maintenance-stop-cloud-20261012-r1/report.json`, SHA `5d230b5fb56083376065a6719bef891e93d644f689152a5512eb80b4b05560bf`. Executor/Site SHA are `b8a8faea136b335f58042f2bf7106ecbb13db30add7a78c16e200d6e192e4cfb` and `ae8b34fc3150c7a15a18b788848724fbb96cc036ff36a52c777cbb81fd6b6efb`.
 
-Actual no-start pair is executor `05004949-828b-4231-894a-2be9463b46c2`, Site `c188e75d-9b44-460a-859d-00a89035f8ed`; G/no-start-ops-r2/observations/paired-20261014-r1/gate-evaluation.json SHA `d48c78ae46b32841214be23c8431eda84321141f0d142f430e8e3303b45790eb`. Both new D1 migration commands have succeeded. Root must finish G/schema-ops-r1 final native acceptance and freeze the actual inventory before materialization. Do not invent its hash or future revisions. New primary Workflow `47253f45-0338-4304-90f7-39558abdce51`, with three distinct retained legacy definitions and current baseline empty rosters. Old tables, buckets, rosters, consumed writes and failed observations remain untouched.
+Actual no-start pair is executor `REPLACE_WITH_RESOURCE_ID`, Site `REPLACE_WITH_RESOURCE_ID`; G/no-start-ops-r2/observations/paired-20261014-r1/gate-evaluation.json SHA `d48c78ae46b32841214be23c8431eda84321141f0d142f430e8e3303b45790eb`. Both new D1 migration commands have succeeded. Root must finish G/schema-ops-r1 final native acceptance and freeze the actual inventory before materialization. Do not invent its hash or future revisions. New primary Workflow `REPLACE_WITH_RESOURCE_ID`, with three distinct retained legacy definitions and current baseline empty rosters. Old tables, buckets, rosters, consumed writes and failed observations remain untouched.
 
 ## Task 1: Pure attended budget and phase contracts
 

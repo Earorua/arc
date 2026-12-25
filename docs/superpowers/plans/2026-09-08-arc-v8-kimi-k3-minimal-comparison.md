@@ -12,7 +12,6 @@
 
 ## Design and authorization
 
-The user requested “换用kimi k3试试” after the GPT-6 minimal request returned 403. This authorizes preparation and one new user-run minimal comparison with `moonshotai/kimi-k3` through the same OpenRouter endpoint and masked launcher. It does not authorize a full Research request, additional automatic attempts, production changes or agent access to real credentials. The previous four POST permissions remain consumed.
 
 Change only the fixed minimal-probe model and its launcher message/contract expectations. Keep the public sentence `Reply exactly OK.`, `max_tokens: 512`, `stream: false`, and `provider: { require_parameters: true, data_collection: "deny", zdr: true }`. Keep key preflight requiring an unused, non-resetting dedicated key with a cap at most USD 5; one GET then at most one inference POST, no client retry/repair, 120-second inference deadline, 65,536-byte response limit, screened diagnostics and numeric receipt preservation. No search, JSON Schema, proxy/TLS changes or database operations.
 
@@ -91,7 +90,6 @@ Root verified all five preserve-marked baseline files still match. Replacing Kim
 
 - Start UTC **2026-09-08 12:48:19.648** / GMT+8 **20:48:19**; allowlisted summary `outputs/live-research/summary-2026-09-08T12-48-19-648Z.json`, 689 bytes, SHA256 `748232ec2fc42b5c43014c84ae3445ee7d3b502baab1c428f060899741f516e3`. Runtime minimal module and launcher hashes were rechecked and match the prepared hashes above.
 - `mode: minimal-probe-one`, **`outcome: passed`**, reason null. Requested and actual model both `moonshotai/kimi-k3`. Key 200 / complete / 2,396 ms; inference 200; `output: expected-ok`. No inference error diagnosis or message explanation.
-- Receipt: prompt 127, completion 27, total 154 tokens; **costMicros 682 = USD 0.000682**. No post-run balance or billing query was made.
 - Exactly key GET 1 + minimal inference POST 1; real request count 2, full Research 0, Repair 0, no client retry. The one permission is consumed and the key now reports a nonzero usage receipt; do not relax the unused-key preflight for a rerun.
 - This proves the minimal Kimi call under the retained request/privacy constraints worked. It does not establish why earlier models returned 403, independently confirm unchanged credentials/egress across attempts, validate full Research, or permit production enablement. Root recorded the result only, without any new model call or implementation changes.
 

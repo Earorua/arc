@@ -8,7 +8,6 @@
 
 **Tech Stack:** Existing TypeScript, Zod, Vitest, injected synthetic fetch, disposable SQLite. No packages, real keys, network inference, production mutations or Git commits/pushes.
 
-Approved specification: `../specs/2026-09-10-arc-v8-result-diagnostics-design.md`. User confirmed on 2026-09-10. Source baseline HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc`, authoritative existing worktree; 34 intentional dirty files before this plan. Never reset/clean or move to the old HEAD. Root owns documentation; implementers own only task files, and must report RED before touching runtime source.
 
 ## Task 1: Provider result observation
 

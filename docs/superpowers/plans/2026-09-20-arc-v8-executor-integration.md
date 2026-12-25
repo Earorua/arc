@@ -12,7 +12,7 @@
 
 ## Authorization, workspace and task boundary
 
-Work only in `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta` (`W`). Evidence directory `E` is `outputs/local-durable-executor-20260914`. User authorization in `E/authorization.json` approves local implementation, subsequent deployment, and sequential subagents/TDD/SPEC/different QUALITY. The master design's historical “unapproved” introduction is superseded. No generic approval or execution-workflow question is required.
+Work only in `.` (`W`). Evidence directory `E` is `outputs/local-durable-executor-20260914`. User authorization in `E/authorization.json` approves local implementation, subsequent deployment, and sequential subagents/TDD/SPEC/different QUALITY. The master design's historical “unapproved” introduction is superseded. No generic approval or execution-workflow question is required.
 
 Prerequisite: Root accepts Task12's final native integration and independent reviews before Task13 source implementation. This prerequisite was satisfied during draft self-review: actual `E/task12-completion.json` records local completion and Root confirmed chunkd9d35c,23/23 plan boxes and24 source identities. Root then owns the final copy of this plan and obtains independent plan review. This plan does not modify Task12 evidence.
 

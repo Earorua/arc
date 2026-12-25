@@ -8,7 +8,6 @@
 
 **Tech Stack:** Installed Node, TypeScript 5.9.3, zod 4.4.3, node:test/assert/crypto, Vite and Miniflare. No installation or configuration changes.
 
-Design: `docs/superpowers/specs/2026-09-06-arc-v8-retained-compatibility-design.md`. Start clean HEAD `271f957fad68b14c764c7432c97290bac641cabb`; user approved proceeding incrementally with available local work.
 
 ## Task 1: Archived source execution and actual storage characterization
 

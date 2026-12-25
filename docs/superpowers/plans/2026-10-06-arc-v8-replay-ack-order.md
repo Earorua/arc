@@ -12,11 +12,10 @@
 
 ---
 
-**Root 执行补充（2026-10-06）：** 为在等待操作员故障演练输入期间继续开发，已创建独立分支 `codex/arc-v8-replay-ack-order`，目录 `C:/Users/XF/.codex/worktrees/arc-v8-replay-ack-order/v8-openrouter-research-beta`。仅在该副本解除 Task1–2 的本地源码/测试冻结；当前云端启动器所用原工作树、旧候选和现有证据全部保持冻结。副本从原 HEAD 加当前允许列表源码逐字节复制，清单见 `outputs/local-durable-executor-20261005/replay/isolated-ack-worktree-baseline.json`。副本的本地修复与独立审查可先行，构建、回写原树和云部署仍待原场景完成；这不改变以下修复范围或云端证据归属。
+**Root 执行补充（2026-10-06）：** 为在等待操作员故障演练输入期间继续开发，已创建独立分支 `codex/arc-v8-replay-ack-order`，目录 `.`。仅在该副本解除 Task1–2 的本地源码/测试冻结；当前云端启动器所用原工作树、旧候选和现有证据全部保持冻结。副本从原 HEAD 加当前允许列表源码逐字节复制，清单见 `outputs/local-durable-executor-20261005/replay/isolated-ack-worktree-baseline.json`。副本的本地修复与独立审查可先行，构建、回写原树和云部署仍待原场景完成；这不改变以下修复范围或云端证据归属。
 
 当前仅准备文档，**不可执行以下源码/测试/构建步骤，直到 Root 明确解除应用冻结**。既有推进授权和既定 TDD → SPEC → 不同 QUALITY 流程沿用，不再询问通用实现选择。本计划不 stage/commit，不部署，不改变当前 faults 工作。
 
-工作目录：`C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`。所有命令均从该目录运行。设计见 `docs/superpowers/specs/2026-10-06-arc-v8-replay-ack-order-design.md`。
 
 ## 文件与只读依据
 

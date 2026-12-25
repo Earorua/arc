@@ -10,7 +10,6 @@
 
 Approved design: `docs/superpowers/specs/2026-09-13-arc-v8-research-recovery-design.md`, approved by user message “批准任务找回设计”. Reviewed design SHA before status update: `593e2c80be1f80274c4a13003f06743e62d17fac6c914718047e4761e7663426`.
 
-Worktree is already isolated at `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`, branch `codex/v8-openrouter-research-beta`, HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc`. Preserve existing uncommitted changes. **No commits, staging, pushes, production/Sites operations, real Key/env/body reads or Provider calls.** The design's local-only authorization overrides skill commit defaults. Attempt17 is passed and consumed; no attempt18.
 
 ## File boundaries and task order
 
@@ -104,7 +103,7 @@ Task3 SPEC found a retained failed-source Retry query indication gap. Root autho
 
 - [x] Read actual source/diffs and review receipts; verify all approved design sections map to Tasks1–3, especially pending identity priority, legal alias joins, query semantics, lost retry successor and user-confirmed replacement.
 - [x] Run the combined changed backend/client/hook/Setup suites plus `tests/server/d1-research-repository.test.ts`, `tests/server/research-environment.test.ts`, `tests/server/research-planning-integration.test.ts`, `tests/lib/use-planning-workspace.test.tsx`. Run nonincremental typecheck and lint changed TS/TSX. Broaden only for new failures/dependencies.
-- [x] Run Sites portable local build with `node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.62/scripts/build-site.mjs`; inspect recover route presence, Worker default fetch, migration/hosting pairing and absence of local harness credential diagnostics. Preserve actual exit codes and protect file hashes. A sandbox child-process EPERM may use narrowly scoped escalation; never record it as behavioral RED.
+- [x] Run Sites portable local build with `node ./scripts/build-site.mjs`; inspect recover route presence, Worker default fetch, migration/hosting pairing and absence of local harness credential diagnostics. Preserve actual exit codes and protect file hashes. A sandbox child-process EPERM may use narrowly scoped escalation; never record it as behavioral RED.
 - [x] Since ResearchRepository/Orchestrator/Client contracts change, run one default **offline** launcher exercise after passing integration checks if the graph is affected. The command must omit ExecuteOne/Probe flags; verify no real requests, Ready/activation/planning/owner/repeat/cleanup. Do not run real validation or repeat old unchanged 525 diagnostics merely for activity.
 - [x] Independent final integration QUALITY/security review after successful checks. Resolve findings. Record precise source/build/test evidence, update `docs/operations/v8-resume-checkpoint.md` and an operations validation report; no Git writes. Full public-release goal remains incomplete until later production policy/execution/auth/data/release work is actually verified.
 
@@ -118,4 +117,3 @@ Task3 SPEC found a retained failed-source Retry query indication gap. Root autho
 ## Self-review
 
 Coverage: server contract→Task1; browser identity and lost Start/Retry→Task2; unknown-state product actions→Task3; full local integration/freeze→Task4. All states and operation names agree across tasks. Existing worktree/no-Git scope and explicit workflow are already authorized. No additional permission gate between tasks.
-

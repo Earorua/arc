@@ -12,7 +12,6 @@
 
 ## Authority and working directory
 
-User approved the design on 2026-10-05 and already selected subagent-driven TDD with independent SPEC then distinct QUALITY/security review. Reuse `codex/v8-cloudflare-migration`, starting at `dc77e42c42b20f5b4546633e7403c64747a59f12`, in `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-cloudflare-migration`. Root owns documentation, commits, deployment and browser observation. Implementation agents do not commit or operate cloud accounts. Do not touch the dirty research worktree except root recovery notes.
 
 Approved spec: `docs/superpowers/specs/2026-10-05-auth-upstream-error-diagnostic-design.md`. No real key reads, paid Provider calls, source Sites/data/DNS edits, Research flag changes, master merge or credential rotation. The Google callbacks have been checked; secret pairing remains unknown. Shadow login failure was reproduced. Passing synthetic tests is not real login acceptance.
 

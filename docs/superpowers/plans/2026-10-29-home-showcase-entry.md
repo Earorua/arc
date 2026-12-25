@@ -1,6 +1,5 @@
 # Homepage Showcase Entry Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans. User explicitly authorized removing homepage duplicates; reuse the existing isolated checkout and production release workflow.
 
 **Goal:** 首页仅保留一个通向产品样例的入口，桌面及手机均可找到。
 
@@ -10,7 +9,6 @@
 
 ## 设计判断
 
-当前首页共有三个 `/showcase` 链接。选择保留顶部全站导航，可以保持公开页面的导航一致，桌面滚动时仍能找到样例，手机端从「浏览」菜单进入。仅保留首屏会使首页与其他公开页导航不一致；保留导航和首屏两个入口则仍存在用户要求去除的重复。因此移除两处正文入口。
 
 ## 实施与验证
 

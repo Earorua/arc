@@ -178,7 +178,6 @@
 | --- | --- |
 | 文件未提到某技能 | 标记缺少信息，保留当前自评；不判定用户不会 |
 | 提及工具但未说明职责 | 只生成使用经历线索，不赋予独立掌握等级 |
-| 简历与用户当前自评冲突 | 展示冲突，采用用户本次明确确认的自评 |
 | 用户自评与现有 Proof 不一致 | 分别展示来源与时间，不删除 Proof，不自动升级或降级验证状态 |
 | 多版简历时间或职责不同 | 不以最新上传时间判定真实性，要求选择当前适用版本 |
 | 同一 JD 同时出现矛盾要求 | 标记冲突，确认前不将该条目作为硬性规划约束 |
@@ -222,7 +221,6 @@
 
 - 已验证的岗位蓝图和学习单元注册表。
 - 当前目标采用的资料版本、确认版本和技能映射版本。
-- 用户明确确认的技能自评，以及按现有语义可用的 Proof 引用。
 - 主 JD 中确认采用的要求、重要性和未覆盖清单。
 - 时间安排、目标期限、已完成单元与相关学习事件。
 - 规划策略、映射策略和解释模板的版本。
@@ -684,14 +682,14 @@ Markdown、文本及提取结果按安全文本渲染，不直接执行原始 HT
 
 | 依据 | 支持的设计判断 |
 | --- | --- |
-| [现有 Setup 流程](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/components/setup/adaptive-setup-flow.tsx) | 复用自评、时间、目标与生成步骤 |
-| [规划领域契约](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/contracts/planning.ts) | 自评、来源和版本边界；私有引用需要新契约 |
-| [规划 API 契约](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/contracts/planning-api.ts) | 生成与差异确认接口应进行版本兼容扩展 |
-| [路径构建逻辑](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/lib/planning/path-builder.ts) | 复用依赖、范围与独立自评对应校准的现有语义 |
-| [规划来源解析](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/server/planning/source-resolver.ts) | 新增资料不得绕过蓝图与注册表验证 |
-| [研究 Provider](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/server/research/provider.ts) | 私人资料不直接复用仅岗位/语言的研究输入 |
-| [数据库定义](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/db/schema.ts) | 公共研究缓存与私有资料存储分离 |
-| [现有私有文件存储](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/app/server/proof/storage.ts) | 复用 R2 访问模式，资料使用独立规则和命名空间 |
-| [托管配置](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.openai/hosting.json) | 当前可确认 D1/R2，不能推定队列已配置 |
+| [现有 Setup 流程](../../../app/components/setup/adaptive-setup-flow.tsx) | 复用自评、时间、目标与生成步骤 |
+| [规划领域契约](../../../app/contracts/planning.ts) | 自评、来源和版本边界；私有引用需要新契约 |
+| [规划 API 契约](../../../app/contracts/planning-api.ts) | 生成与差异确认接口应进行版本兼容扩展 |
+| [路径构建逻辑](../../../app/lib/planning/path-builder.ts) | 复用依赖、范围与独立自评对应校准的现有语义 |
+| [规划来源解析](../../../app/server/planning/source-resolver.ts) | 新增资料不得绕过蓝图与注册表验证 |
+| [研究 Provider](../../../app/server/research/provider.ts) | 私人资料不直接复用仅岗位/语言的研究输入 |
+| 数据库定义 | 公共研究缓存与私有资料存储分离 |
+| [现有私有文件存储](../../../app/server/proof/storage.ts) | 复用 R2 访问模式，资料使用独立规则和命名空间 |
+| 托管配置 | 当前可确认 D1/R2，不能推定队列已配置 |
 
 平台相关链接分别在后台任务与隐私章节就近引用，核对日期为 2026-09-11。具体运行能力和供应商配置以实施前验证为准。

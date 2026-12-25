@@ -1,10 +1,9 @@
 # Arc v8 r8: fresh invocation after a local initial-confirmation timeout
 
-The user explicitly requests a fresh operation after r7 reports an initial Enter timeout and says they may have missed the sixty-second confirmation. Standing local/deployment approval covers this mock successor. No new paid model attempt is authorized. Use subagent-driven implementation, focused tests, independent SPEC then QUALITY, and distinct Root acceptance. Preserve all consumed evidence.
 
 ## Evidence and design
 
-The r7 shell attempt is `05c24315-4804-41a2-b25c-714fef9f37dc`, PID20536. Its inspect child exited0, drained and returned valid JSON after26984ms. The next stage was `initial-enter`, with no buffered input and59998ms remaining. It failed with `LOCAL_ACK_DEADLINE_EXPIRED` about sixty seconds later. The first acknowledged invocation, native preparation, activation, stage clock, masked C prompt and signed control were never reached. The Root reconciliation and full original r7 inventory are in `outputs/local-durable-executor-20261016/r7-initial-timeout-r1/`. This establishes the behavior of the exact recorded command, not global absence of Cloudflare activity.
+The r7 shell attempt is `REPLACE_WITH_RESOURCE_ID`, PID20536. Its inspect child exited0, drained and returned valid JSON after26984ms. The next stage was `initial-enter`, with no buffered input and59998ms remaining. It failed with `LOCAL_ACK_DEADLINE_EXPIRED` about sixty seconds later. The first acknowledged invocation, native preparation, activation, stage clock, masked C prompt and signed control were never reached. The Root reconciliation and full original r7 inventory are in `outputs/local-durable-executor-20261016/r7-initial-timeout-r1/`. This establishes the behavior of the exact recorded command, not global absence of Cloudflare activity.
 
 Do not delete or reset the consumed r7 attempt. Create a fresh `scenario-ops-r8`, sequence `20261016-r8`. Reuse the accepted r7 static orchestration and the exact input correction `750dec4f0749ca86c07ab478739ae9b896d3b9960c1e81764c6e0cc301583d09`. The user will watch the first prompt and press Enter promptly. Do not change prompt semantics, sixty-second initial deadline, buffers, later acknowledgement, masked channel, child bounds, no-retry policy or any other time/budget limit.
 

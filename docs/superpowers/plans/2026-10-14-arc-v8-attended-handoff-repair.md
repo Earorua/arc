@@ -10,7 +10,6 @@
 
 ## Authority, diagnosis and scope
 
-The user authorized local implementation, subsequent deployments and continued Research/public enablement. The existing guarded-tools plan expressly permits enlarging measured stage budgets. This is a concrete repair within that scope, not authorization for a real model call, production mutation, DNS change or new purchase.
 
 Actual r2 activation succeeded. Dispatch to final prestart end took 166.229 seconds (86.092 seconds native reads, 64.902 seconds orchestration gaps, 15.235 seconds deployment). Of the original 300 seconds, 133.771 remained, against 125 seconds already reserved for input/child execution. The mandatory post-native chat acknowledgement could not fit reliably. No C command, control request or model call occurred. See `outputs/local-durable-executor-20261014/handoff-timing-assessment-r1.md`.
 

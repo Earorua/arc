@@ -1,8 +1,8 @@
 # Arc Discovery 风格调整交付 — 2026-10-28
 
-**状态：已于 2026-10-28 17:11（北京时间）公开发布。** 正式站 https://arcmaps.net 已运行 Site `78126d3f-7dac-4f71-84a7-ab5227f2e994`，100% 流量。[正式发布与线上验收记录](../../operations/discovery-style-release-2026-10-28.md)。本次未修改账户或学习记录，未发起付费模型调用。
+**状态：已于 2026-10-28 17:11（北京时间）公开发布。** 正式站 https://arcmaps.net 已运行 Site `REPLACE_WITH_RESOURCE_ID`，100% 流量。正式发布与线上验收记录。本次未修改账户或学习记录，未发起付费模型调用。
 
-分支：`codex/ui-discovery-20261028`；基线 `5858891`，包含上一轮 UI 和最新学习伙伴的完整整合。工作区：`C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision`。
+分支：`codex/ui-discovery-20261028`；基线 `5858891`，包含上一轮 UI 和最新学习伙伴的完整整合。工作区：`.`。
 
 ## 实际调整
 
@@ -34,7 +34,6 @@
 | 控制台 | 视觉检查没有页面运行错误 |
 | 独立代码复核 | 小字紫色对比度问题已修复，无剩余阻断发现 |
 
-默认浏览器工具在检查过程中发生临时目录异常。用户随后明确允许改用 Playwright；后续验收使用项目内独立安装的 Playwright 1.55.0 与本机 Chromium，所有学习数据均为合成样例，浏览器关闭后保留预览服务。
 
 本地证据目录：`outputs/discovery-review/`。主要截图：`home-desktop.jpg`、`home-mobile.jpg`、`today-desktop.jpg`、`today-mobile.jpg`、`companion-mobile.jpg`。最终结果为 `final-pass.json`、`edge-checks.json`、`mobile-pages.json` 和 `contrast.json`。初始快照误在下一动画帧前读取焦点、菜单检查未包含其加号名称；原始失败记录保留，最终检查已按实际可访问名称和焦点状态等待后通过。
 
@@ -47,4 +46,3 @@
 - 启动方式及隔离边界：`tests/ui-preview/README.md`。
 - 源码变更不涉及 `app/server`、`app/contracts`、`worker`、`scripts`、`build`；依赖清单仅添加三种字体。
 - 本次已从应用提交 `8dcd6eb89965588b85eb527881dfd203ba491eb0` 构建并发布新候选。后续发布仍需核对最新云端配置，不复用已消费的单次发布脚本。
-

@@ -1,6 +1,5 @@
 # Arc 工作区按钮与入口精简实施计划
 
-> **For agentic workers:** Use superpowers:subagent-driven-development. User approved the existing audit and implementation; proceed through verification and the established production release without another design gate.
 
 **Goal:** 完成 2026-10-29 按钮审查的 A1–A4、B1–B3，保留必要导航、草稿、来源参数及不同后果的操作。
 

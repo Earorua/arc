@@ -34,6 +34,6 @@
 
 ## 本地证据
 
-发布记录与测试日志：`D:/CodexTemp/arc-home-showcase-20261029/`。
+发布记录与测试日志：`.`。
 
 报告与截图归档：项目根目录 `outputs/experience-home-showcase-20261029/`，截图为 `home-desktop.jpg`、`home-mobile-menu.jpg`。

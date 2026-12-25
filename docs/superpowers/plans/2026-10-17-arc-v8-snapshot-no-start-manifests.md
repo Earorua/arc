@@ -10,7 +10,7 @@
 
 ## Scope and fixed inputs
 
-W is `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
+W is `.`.
 O is W`/outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261017-snapshot`.
 R is W`/outputs/local-durable-executor-20261017`.
 
@@ -24,12 +24,12 @@ Read the existing O `closed-predecessor.mjs` and `create-fresh-resource-r1.mjs`;
 | fresh-r2-privacy-r1.json | a7c2a5db62e9786facaaeb169f57f14588d83157888a56b1dcfddc0e2d174ba4 |
 | fresh-r2-user-objects-r1.json | baf53dfa0819ce858bc8f32db5701db056541f88d2eeedd8724a9b768eb55ae5 |
 
-The account is `54eaadb89014252836694203c1e22546`. Actual resources, already created once and never recreated:
+The account is `REPLACE_WITH_RESOURCE_ID`. Actual resources, already created once and never recreated:
 
 ```js
 const resources = {
-  siteD1: {name:'arc-v8-smoke-site-db-20261017-snapshot',id:'ab1c37a2-dd68-482d-8cbf-4175cfd4480b'},
-  executorD1: {name:'arc-v8-smoke-executor-db-20261017-snapshot',id:'ea89c802-37ba-496d-960f-b4e1403c3afe'},
+  siteD1: {name:'arc-v8-smoke-site-db-20261017-snapshot',id:'REPLACE_WITH_RESOURCE_ID'},
+  executorD1: {name:'arc-v8-smoke-executor-db-20261017-snapshot',id:'REPLACE_WITH_RESOURCE_ID'},
   receipts: {name:'arc-v8-smoke-receipts-20261017-snapshot',id:'arc-v8-smoke-receipts-20261017-snapshot'},
 };
 ```

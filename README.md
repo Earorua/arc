@@ -87,3 +87,7 @@ npm test
 ```
 
 `npm test` builds the application and checks rendered HTML. Run `npm run test:unit` separately for the unit and integration suites.
+
+## Contributing
+
+See [how to contribute](CONTRIBUTING.md), [verification](docs/verification/README.md) and [security reporting](SECURITY.md). Use the [source index](SOURCE_INDEX.md) to select the correct branch.

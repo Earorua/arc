@@ -2,7 +2,6 @@
 
 > Use the existing approved subagent-driven TDD workflow, independent specification review, then quality/security review. Root owns evidence and local commits. This plan authorizes local preparation only, not another authenticated or inference request.
 
-**Local implementation complete (2026-09-06):** The user explicitly resumed from the recovery checkpoint. Root verified the authoritative worktree, branch and clean pause commit **`facfb400667f93c9f974f8630e82882e0cbf19b8`**, and read the full checkpoint and this plan. The implementer freshly reproduced **1 expected RED, exit 1**: callback expected once, received zero, after the existing exception/charge assertions passed. The four-file implementation now passes the final verification and sequential independent reviews recorded below; no further inference request is authorized. The previous pause contained only that test and documentation, with no observer implementation; its preceding fully green baseline was `748cc264e57a35171b43cfee1f336b6a07e4b139`. The old 4179 preview is unavailable; it was not restarted or reset.
 
 ## Evidence and purpose
 

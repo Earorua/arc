@@ -94,7 +94,6 @@ Then retain existing parsed.success/fail and annotations.push behavior. Canonica
 
 - [x] 核对两项实际 diff、所有规格/质量问题已关闭、18 项受保护指纹。
 - [x] 独立最终整合审查（只读）与 root 相关回归、非增量类型/定向 lint。相关回归包含上述文件及 research-candidate-diagnostic、live-candidate-diagnostic、research-orchestrator、research-environment、research-budget、d1-research-budget-repository、research-planning-integration；不重跑无关 UAT。
-- [x] Root 单独运行 node C:/Users/XF/.codex/plugins/cache/openai-bundled/sites/0.1.66/scripts/build-site.mjs，核对默认 Worker fetch、客户端产物、原迁移元数据与 hosting 声明。只做本地 build。
+- [x] Root 单独运行 node ./scripts/build-site.mjs，核对默认 Worker fetch、客户端产物、原迁移元数据与 hosting 声明。只做本地 build。
 - [x] 记录本轮 RED/GREEN、审查、最终源码指纹、安全合成摘要和局限到 docs/operations/v8-response-compatibility-validation-2026-09-11.md，更新 checkpoint/goal/gates。
 - [x] 若全部本地验收通过，准备精确一次新的实测候选及预算，由用户单独授予第十次许可。不得自动调用 Provider，也不得把本地通过记作完整公开发布成功。
-

@@ -1,6 +1,5 @@
 # Arc v8 attended timing correction
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans for this bounded continuation. Steps use checkbox syntax. The user has authorized continuing local preparation; no additional paid invocation is authorized.
 
 **Goal:** Make the remaining isolated mock commands fit an explicit finite time budget, while preserving original clocks, one-use dispatch, masked secrets, complete late byte checks and observer cap 256.
 

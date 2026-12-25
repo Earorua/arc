@@ -45,9 +45,9 @@
 - 正式站部署：`7315aafc-9ed1-44e5-a8c7-9d85d2730046`，流量 100%。
 - 44 项网站绑定与运行配置核对一致，仅替换网站代码及静态文件。
 - Research executor 仍为 `60b176c2-be13-4df2-8743-c899b596f6d4`，部署未变；本次候选中 executor 文件哈希与上次相同。
-- 候选目录：`D:/CodexTemp/arc-research-candidates/control-simplification-20261029-r1`。
+- 候选目录：`.`。
 - 文件清单 SHA-256：`a0a8cbd810a9fd48a4ff035cf36ade109d721860a490371a25263b1779eab642`。
-- 验证与发布原始证据：`D:/CodexTemp/arc-control-simplification-20261029/`。
+- 验证与发布原始证据：`.`。
 
 ## 截图
 

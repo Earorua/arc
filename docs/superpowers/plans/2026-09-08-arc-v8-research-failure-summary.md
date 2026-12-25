@@ -14,7 +14,6 @@
 
 The authorized Kimi complete Research attempt produced `summary-2026-09-08T13-52-03-953Z.json` (989 bytes; SHA256 `4969ecaff86d720a54a99fe658afc1b4622655784d66e8ca1d90729fecf4a62b`). UTC start 13:52:03.953, saved 13:54:04.8135985, approximately 120.861 seconds later; key preflight took 814 ms. Key and Research HTTP statuses are 200. Outcome incomplete/research-failed, Failed run, no actual model/usage/citations/skills/planning, one Key GET plus one Research POST, no Repair, disposable budget conservative-hold and databaseDisposed true. This permit is consumed, bringing total observed inference attempts to six (five failures/incomplete, one minimal Kimi success).
 
-The timing is consistent with the configured 120-second Research deadline after key preflight; it is not conclusive proof of timeout because the saved summary omits the classification and the disposable database is gone. Do not rewrite the historical report or infer zero billing from a missing receipt. The user's initial Activity cost USD 0.158 / Routing Overhead 1.24 s was later identified as a **server-tool child inference**, with exact usage USD 0.1581398. This is user-provided platform evidence, not an independently queried client usage or settlement receipt or the complete parent aggregate. See the sanitized metadata below. No authenticated follow-up or retry is authorized.
 
 Source trace: `OpenRouterResearchProvider` carries its request/body deadline through the body read; `ResearchOrchestrator.providerFailure` maps typed errors to the existing strict public failure enum. `runValidation` receives that Failed public view but discards `failureCategory` when creating its summary. This loss is the diagnosed local defect. The live upstream cause still needs evidence.
 
@@ -71,7 +70,6 @@ Only the local summary projection changed runtime behavior; the original report 
 
 ## Subsequent Activity evidence: child inference, not parent acceptance
 
-The user supplied Activity metadata. Only selected non-sensitive fields are retained here; do not copy Key metadata, hashes/labels, account/workspace IDs or the full object into the repository or support attachment.
 
 | Observation | User-provided value |
 | --- | --- |
@@ -83,7 +81,6 @@ The user supplied Activity metadata. Only selected non-sensitive fields are reta
 | Normalized prompt / completion | 816 / 12,658 tokens; not the native tokenizer counts |
 | Finish reasons | normalized tool_calls; native length |
 | Streamed / cancelled | true / false, on this child record |
-| Child usage / upstream usage | USD 0.1581398 / USD 0.1581398 |
 | Provider routing statuses | DigitalOcean 429, then Sail Research 200 |
 | Search results / web usage | null; these child nulls do not establish zero searches or zero tool charges |
 
@@ -102,7 +99,6 @@ The subsequent response to the parent-metadata question was another **child with
 | Normalized prompt / completion | 3,565 / 4,008 tokens |
 | Cancelled / streamed / finish reasons | true / true / normalized and native both null |
 | Search engine / result count | exa / 10 |
-| Child usage / upstream / web | USD 0.11268125 / USD 0.09868125 / USD 0.014 |
 
 This adds evidence of real search results and a cancelled downstream generation lasting longer than the configured local deadline. It does not show who initiated cancellation, how long propagation took, whether the parent completed, or the parent's aggregate billing. Do not label the child duration as total Research duration or sum displayed parent/child amounts as final billing without establishing aggregation rules. The two known child usage values are distinct observations; neither is the whole-request client receipt.
 

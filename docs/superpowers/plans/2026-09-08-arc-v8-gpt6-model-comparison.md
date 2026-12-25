@@ -12,7 +12,6 @@
 
 ## Scope and evidence
 
-The user requested trying another model, then specified GPT-6. This authorizes one new comparison attempt under the existing USD 5 test-key ceiling, not repeated runs. The previous two Sol POST permits remain consumed. The assistant prepares and verifies locally; the user privately enters the key and executes once. No real key is read by the assistant and no real request is sent during preparation.
 
 The [OpenRouter model page](https://openrouter.ai/openai/gpt-6-astra), checked 2026-09-08, lists `openai/gpt-6-astra`, tools and JSON Schema support, and standard USD 10/M input and USD 50/M output rates; endpoint rates vary. Catalog existence does not prove this account or the full routing combination works. Retain the external key cap and receipt checks; do not present the local reservation as a provider billing guarantee.
 

@@ -1,6 +1,5 @@
 # Arc v8 Executor Authentication Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. User has approved the local design and future deployments. Execute after the byte-reader unit passes SPEC and independent QUALITY; no repeated workflow/design approval.
 
 **Goal:** Authenticate immutable raw bridge messages with directional HMAC, request/response context and replay protection before any task effect.
 
@@ -17,7 +16,7 @@
 - Create `tests/server/research-executor-auth.test.ts` with node environment and actual WebCrypto. Use Node crypto only in tests for an independently assembled HMAC vector.
 - Do not change the byte-reader implementation, public endpoints, runtime configuration or database migrations in this unit.
 
-- [x] **Step 1: Write RED tests against the complete API below.** Use a 32-byte synthetic key, receiver `https://executor.example`, request `POST /internal/research/jobs`, job UUID `11111111-1111-4111-8111-111111111111`, time `1_800_000_000_000`, body bytes for `{"x":1}`. Both directions must verify with the corresponding key, while wrong key/direction/kind/status/method/path/audience/job/body all reject. Check header duplicates, invalid time/header/config values, timestamp window exact boundaries, concurrency, store failures and mutable input snapshots. Stub with the safe failure class only to observe real missing-behavior assertions before implementation.
+- [x] **Step 1: Write RED tests against the complete API below.** Use a 32-byte synthetic key, receiver `https://executor.example`, request `POST /internal/research/jobs`, job UUID `REPLACE_WITH_RESOURCE_ID`, time `1_800_000_000_000`, body bytes for `{"x":1}`. Both directions must verify with the corresponding key, while wrong key/direction/kind/status/method/path/audience/job/body all reject. Check header duplicates, invalid time/header/config values, timestamp window exact boundaries, concurrency, store failures and mutable input snapshots. Stub with the safe failure class only to observe real missing-behavior assertions before implementation.
 
 ```ts
 // @vitest-environment node
@@ -27,7 +26,7 @@ const key = new Uint8Array(32).fill(17);
 const context = {
   direction: "site-to-executor" as const, kind: "request" as const,
   method: "POST" as const, path: "/internal/research/jobs", status: null,
-  audience: "https://executor.example", jobId: "11111111-1111-4111-8111-111111111111",
+  audience: "https://executor.example", jobId: "REPLACE_WITH_RESOURCE_ID",
 };
 it("permits one effect for concurrent valid copies of one nonce", async () => {
   const claimed = new Set<string>();

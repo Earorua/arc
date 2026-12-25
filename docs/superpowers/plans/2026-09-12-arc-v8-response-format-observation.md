@@ -10,7 +10,6 @@
 
 ---
 
-Approved 2026-09-12 by user “批准”. Authoritative existing worktree is C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta, branch codex/v8-openrouter-research-beta, HEAD7090153b4acad7b12df6a7ee4d675b46c41871dc. Reuse it and preserve all uncommitted prior work. All130 handoff hashes matched before edits. Source snapshots and approval: outputs/local-response-format-20260912. No Git writes, new Provider requests, secrets/env reads, production data/configuration or Sites save/deploy. Earlier1529 tests/build/offline results are historical, not verification of this change.
 
 ## Task 1: Classifier, v3 transport projection, local adapter
 
@@ -169,7 +168,7 @@ expect(JSON.stringify(result)).not.toContain("CANARY-private");
 
 - [x] Derive the relevant regression list from transport/provider/local Summary/orchestrator/security dependencies plus new tests; reuse historical exact42-suite list where relevant and add the three new files. Execute once with a JSON report, check actual suite paths, counts and zero failed/skipped. Do not claim old1529 results for this candidate.
 - [x] Run nonincremental tsc and changed-file lint on the final candidate; no tests after-only feature claims.
-- [x] Run node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.62/scripts/configure-execution-profile.mjs, then in a separate command node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.62/scripts/build-site.mjs. Verify successful exit and Worker/assets/hosting/migrations. No dependency installation unless actually needed; no save/deploy.
+- [x] Run node ./scripts/configure-execution-profile.mjs, then in a separate command node ./scripts/build-site.mjs. Verify successful exit and Worker/assets/hosting/migrations. No dependency installation unless actually needed; no save/deploy.
 - [x] Run default PowerShell offline command once: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/live-research/run.ps1, with no paid/probe switches. Require exit0 and new safe Summary offline/passed/zero real/Ready/activation/plan/owner isolation/second rejection/disposal; this is synthetic only.
 - [x] Independent final integration review of exact candidate, task reviews, relevant tests/build/offline artifacts and protected hashes. Record results and only then report local completion.
 - [x] Update recovery/status/operations with approval consumed as design approval only; no16 permission. Freeze a new final candidate and handoff manifest, preserving old109 as baseline with explicit allowed changes. Complete full public-release goal only after its separate real/online conditions are proven; this plan does not do so.

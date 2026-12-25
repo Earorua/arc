@@ -45,3 +45,26 @@ next-env.d.ts
 /work/
 /.superpowers/
 /.worktrees/
+# Local operations, transcripts and private exports
+/.arc-materials/
+/.codex/
+/private/
+/.local/
+/docs/source-backups/
+*.log
+*.log.txt
+*.har
+*.bundle
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.sqlite
+*.sqlite3
+*.db
+*.jsonl
+*.key
+*.p12
+*.pfx
+.npmrc

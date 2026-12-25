@@ -18,7 +18,7 @@
 - 本次尝试打开 Sites 网页设置，内置浏览器转到未登录页面；没有验证设置界面是否另有导出按钮。这个限制不影响上述原生工具读取。
 - OpenAI Support 案件 16497022 的北京时间 2026-10-06 02:43 答复指出：现有指导没有文档化的完整 D1/R2、账号、秘密及历史源码打包迁移流程，并要求项目 ID、工作区、套餐、地区和相关聊天/版本信息。北京时间 10 月 9 日的后续邮件是自动提醒，不是新的迁移方案。未从这一邮件线程判断工单当前是否关闭，也未发送回复。
 
-本轮安全元数据见 [核查证据](../../outputs/local-sites-migration-research-20261014/metadata.json)。其中没有用户行、令牌或备份正文。
+本轮安全元数据见 核查证据。其中没有用户行、令牌或备份正文。
 
 OpenAI 的 [Sites 文档](https://learn.chatgpt.com/docs/sites) 说明其托管工作流，以及 D1 用于持久记录、R2 用于文件；具体到 Arc 的归属及绑定以上述原生结果与项目配置为依据。
 
@@ -47,7 +47,7 @@ Cloudflare 支持用 [D1 导入导出工具](https://developers.cloudflare.com/d
 
 ## Arc 特有的两项转换
 
-**账号身份。** 保留 users.id、accounts 的 provider/account/user 映射及全部业务 owner 关联。旧 BETTER_AUTH_SECRET 缺失不必然意味着丢账号；现有本地认证演练支持在目标副本清理旧会话、OAuth 临时状态、旧 token 和未完成关联意图，再使用新秘密重新登录。真实用户连续性仍需验收，不能按邮箱自动合并或把意外新建用户算作迁移成功。参见已有 [认证迁移研究](../../../v8-cloudflare-migration/docs/operations/auth-migration-readiness.md)。
+**账号身份。** 保留 users.id、accounts 的 provider/account/user 映射及全部业务 owner 关联。旧 BETTER_AUTH_SECRET 缺失不必然意味着丢账号；现有本地认证演练支持在目标副本清理旧会话、OAuth 临时状态、旧 token 和未完成关联意图，再使用新秘密重新登录。真实用户连续性仍需验收，不能按邮箱自动合并或把意外新建用户算作迁移成功。参见已有 认证迁移研究。
 
 **数据库历史。** Sites v11 的 0007 是 account_recovery，而整合候选的 0007–0011 是 Research 扩展、0012 才是 account_recovery。必须建立实际 schema/数据转换及历史对照，不能直接重放整条新迁移链。若平台内部迁移台账不向绑定开放，应单独记录这一缺口；目标台账的重建不能冒充原平台台账的导出。参见 [整合设计](../superpowers/specs/2026-10-14-arc-v8-release-source-integration-design.md)。
 
@@ -56,4 +56,3 @@ Cloudflare 支持用 [D1 导入导出工具](https://developers.cloudflare.com/d
 先验证受控逻辑导出的本地往返：使用 v11 完整结构和合成数据，覆盖账号关联、长 JSON、二进制、空值、数值、全部表和无引用文件；证明恢复后值与关系完全一致。随后在隔离托管环境验证运行时限制、断点续传、授权和写入协调。通过后，才能形成可审阅的旧站维护/导出发布候选，并执行真实导出和隔离恢复。
 
 平台支持路线可以与这些验证同时推进，不必把全部技术研究挂起等待客服。本轮产出是研究和证据，不是可执行的生产导出器、已完成的数据迁移或正式切换。
-

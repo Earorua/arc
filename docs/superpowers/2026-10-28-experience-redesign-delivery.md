@@ -102,5 +102,3 @@
 预览与验收脚本已随源码保留在 `tests/ui-preview/`；使用说明见该目录 README。没有改动数据库契约、服务器业务源文件或项目依赖。
 
 详细组件结果：unit-results.json；构建与 HTML 日志：build.log、rendered-html.log。全部截图和 JSON 记录在本目录。
-
-本地证据目录：C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/outputs/experience-redesign-20261028

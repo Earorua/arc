@@ -1,0 +1,96 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+
+// Audited synthetic fixtures only. A changed archive requires fresh member review.
+const archives = new Map([
+
+]);
+// These JSON diagnostics are part of the locked, synthetic course manifest.
+// Check their bytes before accepting the historical filename, then scan all text.
+const reports = new Map([
+
+]);
+// Match only the exact lines that exercise secret rejection in offline tests.
+// A new value, another file or any other rule still reports a finding.
+const inertLines = new Map([
+  ["tests/offline-uat/legacy-fixture.mjs", "260c24cafeaa7b15945312e2265bc01b6c424f8eee84f84409279ac01ae0739a"],
+  ["tests/server/research-package-validator.test.ts", "8426b1020005ed68c9689c407005544d99dab4085d569d9dfe3f7c1558267cbb"],
+  ["tests/server/research-request-contract.test.ts", "ba01d13e5f6379b1ddfbaf1f854d02ae579a4162251f33fb2e5cd8a4a8018fdf"],
+]);
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+const privateFile = /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|id_(?:rsa|ed25519)|[^/]*\.(?:pem|p12|pfx|key|log|log\.txt|har|sqlite3?|db|jsonl)|(?:work|outputs|\.wrangler|\.codex|\.arc-materials)\/.*)$/i;
+const archiveFile = /\.(?:bundle|zip|7z|rar|tar|tgz|gz|xz|bz2|zst)$/i;
+const tests = [
+  ["credential", /\b(?:sk-(?:or-v\d+-|proj-|ant-)?[a-zA-Z0-9_-]{32,}|github_pat_[\w]{42,}|gh[pousr]_[\w]{30,}|AIza[\w-]{32,}|(?:AKIA|ASIA)[A-Z\d]{16}|xox[baprs]-[\w-]{24,})|-----BEGIN (?:RSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----/],
+  ["credential", /(?:api[_-]?key|access[_-]?token|client[_-]?secret|auth[_-]?secret|password|private[_-]?key|refresh[_-]?token)["']?\s*[:=]\s*["']?[a-z0-9+/_-]{32,}/i],
+  ["credential", /(?:\bBearer\s+[A-Za-z0-9+/_-]{36,}|\beyJ[\w-]{12,}\.eyJ[\w-]{10,}\.[\w-]{16,})/],
+  ["personal-path", /(?:[a-z]:[\\/]+(?:users|codexscratch|codextemp)[\\/]|(?:^|[\s"'=(])\/(?:users|home)\/(?!runner\/)[^/\s]+\/|\.codex[\\/](?:worktrees|sessions|projects)|codex-clipboard[-])/i],
+  ["account-data", /(?:creatorUserId|credentialSha256|credentialFingerprint|keyFingerprint|workspaceId|guardrailId)["']?\s*[:=]\s*["']?(?:user_[a-z0-9]{16,}|[a-f0-9-]{32,})/i],
+  ["account-data", /\bgen-\d{9,}[-_][a-z0-9_-]{10,}/i],
+  ["support-id", /\bT-\d{4,}\b/],
+  ["balance", /(?:账户余额|已用金额|累计已用|余额读数|account balance|remaining credits|key usage).{0,36}\d+\.\d+/i],
+  ["quoted-instruction", /(?:(?:用户(?:说|原话|回复|指示|要求|明确)?|user (?:explicitly )?(?:said|replied|answered|stated|asked)|下次直接说)\s*[：:]?\s*[“「"]|恢复(?:口令)|继续(?:口令)|<send_user_(?:message)|questionItem[I]d|request_user_input_(?:async)|assistant to[=])/i],
+];
+let errors = 0;
+function report(file, line, kind) {
+  errors++;
+  // Only paths and locations. Never print the matched line or process output.
+  if (errors <= 25) console.error("  " + JSON.stringify(file) + ":" + line + " [" + kind + "]");
+}
+
+function inspect(file, bytes) {
+  if (privateFile.test(file) && file !== ".env.example" && reports.get(file) !== digest(bytes)) report(file, 1, "private-file");
+  const prefix = bytes.subarray(0, 24).toString("latin1");
+  if (archives.has(file) || archiveFile.test(file) || /^(?:PK\x03\x04|PK\x05\x06|# v\d+ git bundle|\x1f\x8b)/.test(prefix)) {
+    if (archives.get(file) !== digest(bytes)) report(file, 1, "archive");
+    return;
+  }
+  if (/^(?:\x89PNG|\xff\xd8\xff|GIF8|wOF2|wOFF)/.test(prefix)) return;
+  if (bytes.includes(0)) return report(file, 1, "opaque-file");
+  let number = 0;
+  for (const line of bytes.toString("utf8").split("\n")) {
+    number++;
+    const decoded = line.replace(/%2f|%5c|\\u005c|\\u002f/gi, "/").replace(/%3a/gi, ":");
+    for (const [kind, pattern] of tests) {
+      if (!pattern.test(decoded)) continue;
+      if (kind === "credential" && inertLines.get(file) === digest(line.replace(/\r$/, ""))) continue;
+      report(file, number, kind);
+    }
+  }
+}
+
+function git(args, input) {
+  return execFileSync("git", ["--no-replace-objects", ...args], {
+    input, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+function inspectIndex() {
+  const files = git(["ls-files", "--stage", "-z"]).toString("utf8").split("\0").filter(Boolean).map(line => {
+    const split = line.indexOf("\t");
+    const [mode, id, stage] = line.slice(0, split).split(" ");
+    if (stage !== "0" || !/^100(644|755)$/.test(mode)) throw new Error("unexpected index entry");
+    return { id, file: line.slice(split + 1) };
+  });
+  for (let i = 0; i < files.length; i += 100) {
+    const batch = files.slice(i, i + 100);
+    const data = git(["cat-file", "--batch"], batch.map(v => v.id + "\n").join(""));
+    let offset = 0;
+    for (const { file, id } of batch) {
+      const start = data.indexOf(10, offset) + 1;
+      const [object, type, length] = data.toString("ascii", offset, start - 1).split(" ");
+      const end = start + Number(length);
+      if (!start || id !== object || type !== "blob" || data[end] !== 10) throw new Error("incomplete index");
+      inspect(file, data.subarray(start, end));
+      offset = end + 1;
+    }
+    if (offset !== data.length) throw new Error("unexpected data");
+  }
+  console.log("Public file review: " + files.length + " entries, " + errors + " findings.");
+  if (errors) process.exitCode = 1;
+}
+try {
+  inspectIndex();
+} catch {
+  console.error("Could not read the complete Git index. Run from a clean repository root.");
+  process.exitCode = 2;
+}

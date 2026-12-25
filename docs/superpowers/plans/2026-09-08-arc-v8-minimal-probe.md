@@ -4,7 +4,6 @@
 
 **Goal:** Prepare the user-approved one-shot minimal GPT-6 request and screened error explanation, then hand off one masked-key command.
 
-**Current status — 2026-09-08:** Preparation and both reviews are complete. The user has executed the one permitted minimal probe; it returned **HTTP 403**. The permission is consumed. The command below is historical and must not be rerun without a new, specific authorization. This does not establish API or full Research readiness.
 
 **Architecture:** Add a standalone diagnostic module and pure error-message classifier under `scripts/live-research`. Reuse the existing key-policy/one-GET/one-POST guarded transport and masked PowerShell launcher. A separate `-ProbeMinimal` / `--probe-minimal` mode invokes the new module without importing the Research orchestration, database or application factories.
 
@@ -12,7 +11,6 @@
 
 ## Authorization and interpretation
 
-The user approved the proposed minimal GPT-6 request plus improved screened error diagnostics. This is one new user-run inference POST after the existing key preflight, under the existing dedicated unused non-resetting test-key cap of at most USD 5. It does not renew any of the three consumed full Research attempts. The assistant does not read or create a real key. The user privately enters it after offline verification and review. No automatic retries, repairs, fallback models, additional authenticated catalog checks or production flag changes.
 
 Only a fixed public test sentence is sent. Keep existing privacy/routing restrictions; therefore failure still does not distinguish account permission from routing/privacy constraints. Success only demonstrates this minimal request under these conditions, not full Research readiness. A response with no visible text is recorded honestly without a second call. Provider-reported message categories are clues, not independently verified causes.
 

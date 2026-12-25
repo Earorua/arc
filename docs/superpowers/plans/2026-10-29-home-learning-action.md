@@ -1,6 +1,5 @@
 # Homepage Learning Action Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans; user explicitly authorized identifying and removing homepage duplicates. Reuse the current isolated checkout and established website-only release workflow.
 
 **Goal:** 首页只保留首屏一个状态感知的学习入口。
 

@@ -1,6 +1,5 @@
 # Remaining smoke functional continuation implementation plan
 
-> **For agentic workers:** Use `superpowers:executing-plans` when the user resumes this work. The user requested SAVE/PAUSE on 2026-10-26; this document is a saved plan, not dispatch authority.
 
 **Goal:** Complete only the remaining isolated Task15 functional evidence, reusing the original U10 LONG/151 result without another LONG start or real-model request.
 
@@ -14,7 +13,7 @@
 - Immutable U10: `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261017-snapshot/scenario-ops-r10`.
 - Existing actual LONG start: `cloud-snapshot-long-start-20261026-snapshot-r8/report.json`, SHA256 `0a00216bb600d6a609b9a3f29918e9d8fb16816d43128b4a4441b025bad1535f`; owned start exit SHA256 `91caa7467555849b90d6a11d0d7d2ba227222d7a7f4c3e5beaaf8cf0c0ca01ad`.
 - Exact Site/Executor artifacts remain `443e7fd5d9a54e42f5a321f24d8b5c9a3bc12f47aa222702e665bd2f030c6993` / `b8a8faea136b335f58042f2bf7106ecbb13db30add7a78c16e200d6e192e4cfb`.
-- Preserve Site D1 `9eea10cc-ddbf-405c-872b-ee9da8b6d3a6`, Executor D1 `c4b3d3b2-9c72-4c47-a752-c221b6ad8f40`, existing Workers, private receipt bucket and all five Workflow identities. No resource creation, deletion, reset, new model effect or product source change.
+- Preserve Site D1 `REPLACE_WITH_RESOURCE_ID`, Executor D1 `REPLACE_WITH_RESOURCE_ID`, existing Workers, private receipt bucket and all five Workflow identities. No resource creation, deletion, reset, new model effect or product source change.
 - Root is completing the U10 incomplete closure and separate original LONG final-result diagnostic under `outputs/local-durable-executor-20261026/long-acceptance-r186`. This plan does not assert that either final acceptance exists or passes.
 - As of this checkpoint, no r187 runtime source or test exists and no r187 test, native command, deployment, signed control or credential input has run.
 

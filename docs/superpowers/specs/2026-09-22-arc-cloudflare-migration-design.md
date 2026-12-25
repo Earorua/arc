@@ -10,10 +10,9 @@
 
 ## 已核对的来源
 
-- 生产 Sites project_id 为 appgprj_6a6678d3e3848191a352778c6db1e7b1；原生 list_site_versions 返回 version10、源码2b0ed9376e8693250277c194c297076ff975a257、deployment appgdep_6a9da1f1f8748191a6a32e8ce6b591b8。此远端源码对象不在当前本地Git中。
+- 生产 Sites project_id 为 appgprj_REPLACE_WITH_RESOURCE_ID；原生 list_site_versions 返回 version10、源码2b0ed9376e8693250277c194c297076ff975a257、deployment appgdep_REPLACE_WITH_RESOURCE_ID。此远端源码对象不在当前本地Git中。
 - 历史部署记录对应的本地提交 cd2b9abead3a98d635850461e2b49bb650618a6d，tree fd4c50e8989e3ea5e189b15dd2283a6e0324f32c；本分支从这个完整本地提交建立。远端关联由历史记录及本轮版本元数据共同支持，不宣称已下载远端源码逐字比对。
 - 原生 database overview 返回 DB、41张完整应用表，omitted/truncated均为false。该检查没有读取用户行，不能证明实际迁移ledger或数据库内容。
-- 用户账户54eaadb89014252836694203c1e22546；Workers Paid仍Processing（用户本轮确认）。原背景演练资源不复用、不重置。
 - 原 arcmaps.net 已接到 Sites，DNS A为162.159.143.30和172.66.3.26。迁移验收前保持不变。
 
 ## 独立源码与部署适配

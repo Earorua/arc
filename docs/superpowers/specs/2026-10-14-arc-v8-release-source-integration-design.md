@@ -4,10 +4,10 @@ This is local preparation within the user's existing approval for full Cloudflar
 
 ## Inputs and workspace
 
-- Research working tree: `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`, HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc` plus the current uncommitted runtime/test changes.
+- Research working tree: `.`, HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc` plus the current uncommitted runtime/test changes.
 - Cloudflare migration baseline: `ddfa1b45fcca44827c86dc418ff6f734eeb19bb4`.
 - Sites v11: `4d122dbc74d2322c17c88c1f4c08294924de1b42`, compared with v10 `2b0ed9376e8693250277c194c297076ff975a257`. Exact source is retained in `outputs/local-durable-executor-20261014/sites-source-inspection-v11-r1` under the Research tree.
-- Destination: `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`, created from the Cloudflare migration baseline. Original trees are read-only inputs.
+- Destination: `.`, created from the Cloudflare migration baseline. Original trees are read-only inputs.
 
 ## Chosen approach
 

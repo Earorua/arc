@@ -10,7 +10,7 @@
 
 ## Verified problem and scope
 
-The user screenshot shows the Kimi launcher prompt and a return to `PS C:\Users\XF>` with no JSON or Summary path. The actual Kimi result was already saved and passed; do not confuse a readable result file with observed terminal output.
+The user screenshot shows the Kimi launcher prompt and a return to `PS .>` with no JSON or Summary path. The actual Kimi result was already saved and passed; do not confuse a readable result file with observed terminal output.
 
 Root reproduced the defect with the existing **default offline** command in a real tool PTY: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/live-research/run.ps1`, no mode switches or key. Exit 0, output only `Offline dry-run: authored fixture only; no key input or real requests.` plus terminal controls; required JSON and `Summary:` are absent. This is terminal-mode RED, using no real key or network. The existing captured-pipe launcher test passes because redirected handles are inherited there, which does not cover the interactive console behavior with CreateNoWindow.
 
@@ -27,7 +27,6 @@ Only edit `scripts/live-research/run.ps1` and add `tests/server/live-launcher-ou
 
 ## Existing live evidence and boundaries
 
-The successful Kimi file remains `outputs/live-research/summary-2026-09-08T12-48-19-648Z.json`, SHA256 `748232ec2fc42b5c43014c84ae3445ee7d3b502baab1c428f060899741f516e3`: minimal-probe-one / passed, requested and actual moonshotai/kimi-k3, key/inference200, expected-ok, 127+27=154 tokens, costMicros682 (USD0.000682), GET1+POST1, Research/Repair0. Its permit is consumed. New offline summaries do not supersede this live evidence.
 
 Starting launcher SHA256 `0c07cb167063d0746a8c0720f7cf7cd76deff2175a37c8e2c69fea4fed6ab45f`, branch codex/v8-openrouter-research-beta, HEAD7090153b4acad7b12df6a7ee4d675b46c41871dc, 15 existing uncommitted files. New plan and new test imply 17 expected files after implementation. No commit/push/deploy or production change is part of this repair.
 
@@ -50,5 +49,5 @@ Independent specification review followed by independent quality/security review
 User handoff: acknowledge that the screenshot correctly showed no terminal summary and distinguish the earlier file-based success from observed console output. The local launcher fix is complete and verified offline. To view the already successful live result, use only this read-only command, which makes no API request:
 
 ```powershell
-Get-Content -LiteralPath "C:\Users\XF\Documents\Codex\2026-07-26\sites-plugin-sites-openai-bundled-2\.worktrees\v8-openrouter-research-beta\outputs\live-research\summary-2026-09-08T12-48-19-648Z.json"
+Get-Content -LiteralPath "."
 ```

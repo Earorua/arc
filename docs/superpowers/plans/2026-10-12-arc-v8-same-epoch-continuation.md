@@ -19,7 +19,7 @@ This is a written implementation plan, not an execution record. No source/helper
 Run commands from:
 
 ```powershell
-Set-Location 'C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta'
+Set-Location '.'
 $ops = 'outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261012-ack'
 $continuation = Join-Path $ops 'continuation-preparation-r1'
 $binding = '6063e22f6cac8062b58dea174b74d3de66170c5e5dcfb6562ac46c30a9f1b57a'

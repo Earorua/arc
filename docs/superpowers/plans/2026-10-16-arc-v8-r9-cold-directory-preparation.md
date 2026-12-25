@@ -10,7 +10,6 @@
 
 ## Evidence, authority and choice
 
-The user supplied an actual r8 failure. The original invocation `0b67461d-9ede-4845-aeb4-6d0a351dbeb6`, PID20536, accepted the initial Enter, then its preparation child exited1 with drained output after25462ms. The immutable invocation and failure records exist. No observation request or cloud operation attempt exists. The diagnostic at `outputs/local-durable-executor-20261016/r8-preparation-failure-r1/diagnostic-result.json` executed the real local validation and `prepareObservation` prefix with all writes, child processes and network blocked. It reached `mkdirSync(observations/terminal-preactivation-20261016-r8, {recursive:false})` while the parent was absent. A separate real-filesystem reproduction returned `ENOENT`.
 
 Root reconciliation SHA256 is `24bf1e73966432560a457f6a6701be6c6cc43d14fc40528f841d2da1e084d6b8`; complete83-file original inventory SHA256 is `a28cb43fb92d342d271b3b73cb2fed8400bd7afa2c0381d547f7208abadcecfd`. This is evidence for that command, not a global claim about Cloudflare.
 

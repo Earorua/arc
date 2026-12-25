@@ -11,9 +11,9 @@ Published to https://arcmaps.net/. Arc-authored interface text now uses English 
 
 ## Source reconciliation
 
-The older checkpoint incorrectly pointed to the materials worktree. This release was reconciled onto production baseline `3ebfd0ad03bcbf87ba262f05bf4029d800609a83` in `C:/Users/XF/.codex/worktrees/arc-ink-teal/ui-warm-precision`, retaining the latest palette and loading changes. Paused materials work is not included.
+The older checkpoint incorrectly pointed to the materials worktree. This release was reconciled onto production baseline `3ebfd0ad03bcbf87ba262f05bf4029d800609a83` in `.`, retaining the latest palette and loading changes. Paused materials work is not included.
 
-Translation edits made in the older worktree were archived and its 144 affected application/test files restored byte-for-byte to their pre-task snapshots, preserving the pre-existing materials changes. Evidence is under `D:/CodexTemp/arc-english-20261108/stale-source-translations` and `stale-before`.
+Translation edits made in the older worktree were archived and its 144 affected application/test files restored byte-for-byte to their pre-task snapshots, preserving the pre-existing materials changes. Evidence is under `.` and `stale-before`.
 
 ## Verification
 
@@ -37,6 +37,6 @@ Translation edits made in the older worktree were archived and its 144 affected 
 | Runtime configuration | All 44 bindings and runtime settings verified unchanged |
 | Research executor | Unchanged at `60b176c2-be13-4df2-8743-c899b596f6d4`, 100% traffic |
 
-Candidate: `D:/CodexTemp/arc-research-candidates/english-interface-20261108-r1`. Release evidence and active configuration: `D:/CodexTemp/arc-english-20261108`, `site.english-interface.active.json`. Deployment succeeded in one attempt after a dry run and fresh remote state verification. No secret values were read. Do not rerun consumed release scripts.
+Candidate: `.`. Release evidence and active configuration: `.`, `site.english-interface.active.json`. Deployment succeeded in one attempt after a dry run and fresh remote state verification. No secret values were read. Do not rerun consumed release scripts.
 
-Production screenshots: `D:/CodexTemp/arc-english-20261108/english-desktop.jpg` and `english-mobile.jpg`. Browser viewport overrides were reset and temporary local preview servers stopped after verification.
+Production screenshots: `.` and `english-mobile.jpg`. Browser viewport overrides were reset and temporary local preview servers stopped after verification.

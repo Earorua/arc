@@ -14,8 +14,8 @@
 
 This plan is local preparation. Task15 attended mock acceptance and closure remain incomplete. No operational inventory, bootstrap Worker, cloud resource, secret, SQL mutation, active target, paid request or DNS change has been created by this plan.
 
-- W = `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
-- C = `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`.
+- W = `.`.
+- C = `.`.
 - R = W/`outputs/local-durable-executor-20261016/restricted-deployment-preparation-r1`.
 - Later operational directory O = W/`outputs/restricted-research-initialization-r1`, created exclusively only after Task15 closure. Do not reuse a partially consumed operation directory.
 - The accepted local pair is `research-local-closed-20261016-r3`. Its synthetic target is **never** the deployment inventory. Root acceptance SHA256: `47aa2fbd0972f080d46bae3df23bfc2be75b8eb8eee67a5d8fdf5c78c0d1e52a`.
@@ -31,7 +31,7 @@ The following are a deployment selection, not fresh native evidence:
 | --- | --- |
 | Site | `arc-v8-migration-shadow-20260922` |
 | Site origin | `https://arc-v8-migration-shadow-20260922.23711031.workers.dev` |
-| Site D1 | `arc-v8-migration-db-20260922`, historical UUID `83a47917-a4f4-4121-baad-1032677f18a8` |
+| Site D1 | `arc-v8-migration-db-20260922`, historical UUID `REPLACE_WITH_RESOURCE_ID` |
 | Site proof bucket | `arc-v8-migration-proofs-20260922` |
 | New Executor | `arc-v8-migration-research-executor` |
 | New Executor D1 | `arc-v8-migration-research-executor-db` |
@@ -42,7 +42,7 @@ Retaining the Site identity preserves its existing OAuth callback URLs and confi
 
 ## Task 1: establish the live baseline after Task15 closure
 
-**Inputs:** actual completed Task15 acceptance and closure; r69 local pair acceptance; fixed current account `54eaadb89014252836694203c1e22546`; current authenticated CLI context.
+**Inputs:** actual completed Task15 acceptance and closure; r69 local pair acceptance; fixed current account `REPLACE_WITH_RESOURCE_ID`; current authenticated CLI context.
 **Outputs:** O/`native-before/`, a version/resource manifest, a recorded rollback candidate, and a verified destination identity record.
 
 - [ ] Inspect actual Task15 scenario results and closed-state native evidence. A local static acceptance, an expired window or an empty local command directory is insufficient. Do not run these operations during Task15's quiet observation window.
@@ -56,7 +56,7 @@ Retaining the Site identity preserves its existing OAuth callback URLs and confi
 **Inputs:** verified Site D1/proof bucket identity, pinned repository SQL and R's reference schemas.
 **Outputs:** private backup with restore evidence; exact current schema/ledger report; reviewed ordered migration delta.
 
-- [ ] Back up the existing Site D1 before mutation. Use the installed Wrangler directly, with explicit verified account/config and exact DB name. Its fixed export arguments are `d1 export arc-v8-migration-db-20260922 --remote --output C:/Users/XF/.codex/private-backups/arc-v8/restricted-initialization-r1/site-d1-before.sql`. Exclusively create that owner-restricted backup directory outside all repositories and deployment inputs; if it exists, preserve it and stop to prepare a separately named attempt. Confirm ownership/access controls before export, and capture only backup hash/size and completion in ordinary reports. Exported authentication data must never enter chat or regular command logs.
+- [ ] Back up the existing Site D1 before mutation. Use the installed Wrangler directly, with explicit verified account/config and exact DB name. Its fixed export arguments are `d1 export arc-v8-migration-db-20260922 --remote --output .`. Exclusively create that owner-restricted backup directory outside all repositories and deployment inputs; if it exists, preserve it and stop to prepare a separately named attempt. Confirm ownership/access controls before export, and capture only backup hash/size and completion in ordinary reports. Exported authentication data must never enter chat or regular command logs.
 - [ ] Restore that private export into an isolated local SQLite database; compare schema, table counts, foreign-key integrity and backup contents through local code that emits aggregates only. Do not claim a successful export alone proves restoration. Keep the existing Site available in its disabled-Research state; this destination backup is not the eventual consistent old-Sites cutover backup.
 - [ ] Capture a schema-only export and discover ledger tables with the following read before querying any ledger:
 
@@ -94,7 +94,7 @@ export default {
 ```json
 {
   "name": "arc-v8-migration-research-executor",
-  "account_id": "54eaadb89014252836694203c1e22546",
+  "account_id": "REPLACE_WITH_RESOURCE_ID",
   "main": "index.mjs",
   "no_bundle": true,
   "compatibility_date": "2026-05-15",

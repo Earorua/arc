@@ -1,6 +1,5 @@
 # Arc v8 Native Fetch Diagnostic Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. Steps use checkbox syntax for tracking. 用户已批准此执行方式，无需再询问；沿用权威worktree，不创建分支或提交Git。
 
 **Goal:** 在本地guard替换原生fetch异常前保留安全固定类别，并可靠写入私有Summary。
 
@@ -10,7 +9,6 @@
 
 ---
 
-用户2026-09-13已批准设计docs/superpowers/specs/2026-09-13-arc-v8-native-fetch-diagnostic-design.md。347项交接一致，当前分支codex/v8-openrouter-research-beta，HEAD7090153b4acad7b12df6a7ee4d675b46c41871dc。第十六次已消耗；无第十七次、Repair、重试、真实Key/env/正文读取、Git或生产/Sites写入。
 
 证据目录outputs/local-native-fetch-20260913；before中保存transport.ts/validation.ts快照，before-handoff-hashes.json保存本次状态修改前完整基线。旧脏工作树有大量已完成成果，不能重置。
 

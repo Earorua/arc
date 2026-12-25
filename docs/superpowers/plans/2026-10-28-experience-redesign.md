@@ -7,7 +7,7 @@
 **Tech Stack:** React 19, TypeScript, Vinext/Next routing, Vitest/Testing Library, existing Playwright tooling.
 
 Baseline: 3bd2c4949fe479a7f6e6f1854310b465592887bf, branch codex/experience-redesign-20261028.
-Approved design: C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/outputs/experience-audit-20261028/Arc-全站体验评审与重设计方案-2026-10-28.md.
+Approved design: .
 Existing worktree is reused; no production credentials, records, or paid calls in local verification.
 
 ## Ownership and integration

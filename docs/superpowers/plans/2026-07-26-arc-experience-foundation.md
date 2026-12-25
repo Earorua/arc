@@ -122,7 +122,7 @@ Expected: only `.git`, `outputs`, and `work` remain at the root.
 Run:
 
 ```powershell
-& 'C:\Program Files\Git\bin\bash.exe' -lc "'/c/Users/XF/.codex/plugins/cache/openai-bundled/sites/0.1.30/scripts/init-site.sh' '/c/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/arc-experience-foundation'"
+& 'C:\Program Files\Git\bin\bash.exe' -lc "'/c./scripts/init-site.sh' '/c.'"
 ```
 
 Expected: initializer exits `0`, copies the Vinext starter, and completes `npm ci`.
@@ -1604,7 +1604,6 @@ import { flagshipRole } from "../../app/data/flagship-role";
 describe("StackBrowser", () => {
   it("reveals importance, confidence, and source evidence", async () => {
     const user = userEvent.setup();
-    render(<StackBrowser skills={flagshipRole.skills} />);
     await user.click(screen.getByRole("button", { name: "AI" }));
     expect(screen.getByText("Structured LLM Contracts")).toBeInTheDocument();
     expect(screen.getAllByText(/confidence/i).length).toBeGreaterThan(0);
@@ -1640,7 +1639,6 @@ import { WorkspaceShell } from "../components/workspace/workspace-shell";
 import { flagshipRole } from "../data/flagship-role";
 
 export default function StackPage() {
-  return <WorkspaceShell current="Stack"><section className="workspace-intro"><p className="eyebrow">Role intelligence · {flagshipRole.version}</p><h1>The complete stack.</h1><p>岗位重要度与个人成熟度分开显示；每条结论都能回到来源。</p></section><StackBrowser skills={flagshipRole.skills} /></WorkspaceShell>;
 }
 ```
 

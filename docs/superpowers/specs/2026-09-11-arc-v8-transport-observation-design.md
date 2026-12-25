@@ -1,10 +1,9 @@
 # Arc v8 长响应失败的安全传输观测
 
-状态：Root自审与独立设计复核READY后，用户已明确“批准”，本地实施开始，不重复询问此批准。第十一次真实许可已消耗，没有新的付费请求、Repair、生产或发布许可。具体证据见 `../../operations/v8-eleventh-transport-result-2026-09-11.md`；实施计划为 `../plans/2026-09-11-arc-v8-transport-observation.md`。
 
 ## 问题与目标
 
-第十一次本地 Research 在 303101 ms 后记录 HTTP200 / invalid-transport / charged unknown；用户提供的同父请求四条 Activity 显示前三轮 tool_calls，第四轮生成307248 ms、cancelled true、finish/native finish null，输出10555 tokens、其中原生reasoning1966。模型和搜索实际运行，但没有完整客户端候选/用量。
+第十一次本地 Research 在 303101 ms 后记录 HTTP200 / invalid-transport / charged unknown；四条 Activity 显示前三轮 tool_calls，第四轮生成307248 ms、cancelled true、finish/native finish null，输出10555 tokens、其中原生reasoning1966。模型和搜索实际运行，但没有完整客户端候选/用量。
 
 源码和loopback对照表明，正文超限或UTF-8 chunk失败可以先本地拒收再取消；正常EOF后的JSON/外层形状错误则不执行相同清理取消。现有Summary没有这些阶段或计数。普通native body timeout映射unavailable，600秒应用deadline映射timeout，均不能直接解释本次invalid-transport。不能据此盲调五分钟时限或宣布传输问题已解决。
 
@@ -18,7 +17,6 @@
 | B：设计流式接收并接入持久化后台任务 | 更适合长生成；可为后续上线提供分段进度与终态保存 | 需新增SSE边界、心跳、usage/引用聚合、取消与持久化/租约设计；不能只把stream改true，且不能保证消除所有中间层时限 |
 | C：更换端点、调大时限或正文限额后实测 | 某些已知性能/大小原因下可能有效 | 当前没有足够分支证据，增加费用且可能掩盖契约/安全问题，不作为下一步 |
 
-先完成A的本地实现与TDD/双审，暂不安排第十二次付费请求。B是后续线上长任务设计的候选，须结合A结果明确选择；本轮不削减用户已选择的10次搜索/50结果，也不扩大预算或正文限额。
 
 ## 精确范围
 
@@ -71,12 +69,9 @@ Task 2：本地Summary接入与整体验证。将transport投影接入固定Kimi
 
 Task 2必须经过实际createGuardedTransport覆盖fetch headers timeout、普通fetch failure及redirect；三者在当前guard后只能观察fetch-error/other，而非保留原生原因或redirect诊断。再通过同一guard返回HTTP200且reader抛出原生body timeout，确认该body错误仍可分类。对照Key预检继续沿旧诊断且不得发Research，不修改guard的拒绝或原始错误映射。
 
-继续用户已批准的子代理驱动流程；每项先TDD，再独立规格审查，随后质量/安全审查，修正发现后完成Root相关回归、类型和定向lint。源码变更后执行项目要求的构建检查，但不做真实调用或部署。没有关联变更时不反复全量测试。
 
 ## 审阅与后续
 
 Root设计自审：范围限于本地显式观察，不改变业务接受或付费次数；枚举、字节边界、时钟、清理顺序和回调故障均有可验证条件；避免把cancelled当取消发起方，避免把诊断改动称为根因修复。方案比较保留后续流式/后台任务路径，本轮不实施该架构。
 
 独立设计审查首次发现1项P2与2项P3：guarded fetch已经丢失原生cause、正文主动拒绝的终止时刻定义、helper空调用与实际取消区分。均已在范围6、诊断契约/跨字段约束和真实guarded接入测试中具体修正；`eleventh_transport_audit`复核READY，三项关闭。随后按其非阻塞建议澄清nativeErrorKind中adapter主动拒绝与guard包装错误的区别。此为设计审查，不代表实现或真实故障修复。
-
-用户审阅本文件并批准后编写实施计划；未批准前只完成设计和审查。此次无Git暂存/提交授权，设计保留在当前工作树，未按技能默认提交。后续实测仍需独立具体次数/预算许可，不能将本地设计批准当第十二次许可。
