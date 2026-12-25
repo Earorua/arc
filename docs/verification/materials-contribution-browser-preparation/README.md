@@ -27,7 +27,9 @@
 
 首次运行 Miniflare 时，沙箱临时目录下的 SQLite 返回 `SQLITE_CANTOPEN`。保留拦截并使用普通本机临时目录，私有模拟服务 15 项、持久化运行时 13 项及本地 D1 升级检查通过。两个套件均计入上表一次。初次定向类型检查遗漏了仓库的环境声明和测试初始化，纳入 `worker-configuration.d.ts` 与 `tests/setup.ts` 后通过。
 
-主组的模拟核账返回空提取，私有模拟服务只选取一段可定位的引文。以上均不能证明模型能正确识别个人分工。没有重复执行原生规划 14 场景、全仓测试或历史 Chromium 回放。[此前的 Chromium 结果](../materials-clause-browser-preparation/browser/README.md)只说明旧候选的行为。新版实际浏览器操作和云端验证仍未完成。
+主组的模拟核账返回空提取，私有模拟服务只选取一段可定位的引文。以上均不能证明模型能正确识别个人分工。没有重复执行原生规划 14 场景、全仓测试或历史 Chromium 回放。[此前的 Chromium 结果](../materials-clause-browser-preparation/browser/README.md)只说明旧候选的行为。
+
+后续[本地浏览器复核](browser/README.md)已在同一隔离副本中完成。使用三份已封存的旧版合成响应，验证简历补正、切换主 JD、保存第一版计划和重新读取历史。独立记录于[浏览器结果](browser/result.json)，上表的兼容性检查清单保持原样。新版模型质量与云端验证仍待完成。
 
 ## 复核方法
 
