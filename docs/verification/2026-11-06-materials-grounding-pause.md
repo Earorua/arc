@@ -6,6 +6,8 @@
 
 先查本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/contributions/` 是否已有结算后生成的 `key-inspection-*.json`。有记录则核对归属、指纹、精确金额与有效预算，无需再次输入。否则使用该目录的 `inspect-account.ps1`，由持有人在自己的 PowerShell 隐藏输入。不要使用上级目录 20:20 的旧读数代替新回读。以新读数完成同目录的持有人审阅单，另行确认上限、预算及本批隐私条款。不得执行历史启动包、重复发送、调额、迁移或发布。
 
+隔离副本已按新提示修复[浏览器验收补丁](materials-contribution-browser-preparation/README.md)。14 套件 224 项和本地 D1 检查通过，页面模拟和拦截两条路径的 24 份请求一致。当前应用未合入补丁。旧版补丁与本版使用相同迁移序号，不能叠加。该检查不改变 B2 的回读及授权要求，不替代真实验收。
+
 ## 2026-12-25 新版贡献范围提示已离线验证
 
 最新候选为 `b36e21b`。[未签发方案和验证结果](materials-quality-next/kimi-v4/contribution-scope-20261225.md)已核对 1,049 个源文件、14 个运行附件和 30 个请求摘要。正式授权解析拒绝该草稿。下一步只读核对 Kimi 路由、价格、隐私和账户证据后再准备持有人确认单。不要重复已覆盖的离线测试。

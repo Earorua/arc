@@ -1,0 +1,92 @@
+// Run in a disposable copy containing the reviewed patch. This program creates only ephemeral local D1 databases.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { renderDocumentAcceptanceEnrollment } from "./scripts/materials-ui-acceptance-enroll.ts";
+import { documentAcceptanceCases, documentAcceptanceCorpusSha256 } from "./worker/document-executor/acceptance-policy.ts";
+import { contributionAcceptance } from "./worker/document-executor/contribution-acceptance.ts";
+
+const require = createRequire(import.meta.url);
+const { Miniflare } = require("miniflare");
+const { unstable_splitSqlQuery } = require("wrangler");
+const folder = "worker/document-executor/migrations/";
+const names = readdirSync(folder).filter(n => n.endsWith(".sql")).sort();
+assert.equal(names.length, 7);
+assert.equal(names.at(-1), "0006_document_contribution_receipt_budget.sql");
+const upgrades = names.map(name => unstable_splitSqlQuery(readFileSync(folder + name, "utf8")));
+const source = JSON.parse(readFileSync("docs/verification/materials-quality-next/kimi-v4/contribution-request-bindings.json", "utf8"));
+const prior = JSON.parse(readFileSync("docs/verification/materials-quality-next/kimi-v4/clause-request-bindings.json","utf8")).configurations["resume-jd"];
+const primary = source.configurations["resume-jd"];
+assert.equal(primary.qualification.qualified, false);
+assert.equal(primary.operatorConfigurationSha256IfQualified, contributionAcceptance.configurationSha256);
+const cases = Object.entries(documentAcceptanceCases).map(([caseId, textSha256]) =>
+  ({ caseId, textSha256, documentId: randomUUID(), documentVersionId: randomUUID(), textVersionId: randomUUID(), generation: 0 }));
+const enrollment = await renderDocumentAcceptanceEnrollment({
+  runId: "local-expired", ownerId: "local_only", corpusSha256: documentAcceptanceCorpusSha256, cases,
+  approvedAt: "2025-01-01T00:00:00Z", expiresAt: "2025-01-01T01:00:00Z", maxRequests: 24, totalBudgetMicroUsd: 2000000,
+  budgetPlan: contributionAcceptance.plan, config: primary.config, qualification: { ...primary.qualification, qualified: true },
+});
+const legacy = [
+  ["legacy", null, "a".repeat(64), 500000],
+  ["old-1", "b4-kimi-k31-pro-mxfp4-v1", "5b55cb672995351b5c01b6c15a74dae17e3a314f5ab45aa8c1625cfb8eef59e8", 2000000],
+  ["old-2", "b4-kimi-k31-pro-mxfp4-v2", "ec56126eff54568bbd9960ad050c7311b137cb0ac44c2f42e0ea506c6c81718f", 1751040],
+];
+let outbound = 0;
+const mf = new Miniflare({ cf: false, modules: true, script: "export default {};", d1Databases: ["UPGRADE", "FRESH", "CONFLICT"],
+  outboundService: () => { outbound++; throw new Error("External requests disabled"); } });
+const apply = (db, statements) => db.batch(statements.map(s => db.prepare(s)));
+const query = async (db, sql) => (await db.prepare(sql).all()).results;
+const snapshot = db => Promise.all([
+  "SELECT * FROM document_acceptance_runs ORDER BY run_id",
+  "SELECT * FROM document_acceptance_cases ORDER BY run_id,case_id",
+  "SELECT * FROM document_acceptance_dispatches ORDER BY job_id",
+  "SELECT * FROM document_paid_transport_hold",
+  "SELECT * FROM document_production_grants",
+  "SELECT * FROM document_executor_jobs",
+  "SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name",
+].map(sql => query(db, sql)));
+try {
+  const [upgrade, fresh, conflict] = await Promise.all(["UPGRADE","FRESH","CONFLICT"].map(name => mf.getD1Database(name)));
+  for (const db of [upgrade, fresh, conflict]) for (const batch of upgrades.slice(0,6)) await apply(db, batch);
+  for (const [id, plan, hash, budget] of legacy) await upgrade.prepare(
+    "INSERT INTO document_acceptance_runs(run_id,owner_id,corpus_sha256,configuration_sha256,approved_at,expires_at,max_requests,total_budget_micro_usd,cases_json,budget_plan) VALUES(?,'offline',?,?,1,2,24,?,?,?)"
+  ).bind(id, documentAcceptanceCorpusSha256, hash, budget, JSON.stringify(cases), plan).run();
+  await apply(upgrade, [
+    "INSERT INTO document_executor_jobs(job_id,state,dispatch_state,created_at,updated_at) VALUES('old-job','delivered','settled',1,2)",
+    "INSERT INTO document_acceptance_dispatches(run_id,case_id,job_id,reserved_micro_usd,claimed_at,state,receipt_id,actual_micro_usd) VALUES('old-2','resume-01','old-job',72960,1,'verified','old-receipt',7)",
+    "INSERT INTO document_paid_transport_hold VALUES(1,2)",
+    "INSERT INTO document_production_grants(grant_id,authorization_sha256,approved_at,expires_at,total_budget_micro_usd) VALUES('local-other',hex(zeroblob(32)),1,2,500000)",
+  ]);
+  const before = await snapshot(upgrade);
+  assert.equal(before[1].length,72);
+  await apply(upgrade, upgrades[6]);
+  assert.deepEqual(await snapshot(upgrade), before);
+  await apply(fresh, upgrades[6]);
+  const unnamed = enrollment.replace("'" + contributionAcceptance.plan + "'", "NULL").replace("2000000,", "500000,");
+  // An incompatible pre-existing row must stop the upgrade without partially changing the schema.
+  await conflict.prepare(unnamed).run();
+  const oldSql = await query(conflict, "SELECT name,sql FROM sqlite_master ORDER BY name");
+  await assert.rejects(apply(conflict, upgrades[6]), /CHECK constraint/i);
+  assert.deepEqual(await query(conflict, "SELECT name,sql FROM sqlite_master ORDER BY name"), oldSql);
+  assert.equal((await snapshot(conflict))[1].length,24);
+  for (const db of [fresh,upgrade]) {
+    for (const bad of [unnamed, enrollment.replace("2000000,", "2000001,"),
+      enrollment.replace(contributionAcceptance.configurationSha256,primary.originalV4ConfigurationSha256),
+      enrollment.replace(contributionAcceptance.configurationSha256, prior.operatorConfigurationSha256IfQualified),
+      enrollment.replace(contributionAcceptance.plan,"b4-kimi-k31-pro-modal-clauses-v1"),
+      enrollment.replace(documentAcceptanceCorpusSha256,"a".repeat(64))])
+      await assert.rejects(db.prepare(bad).run(), /CHECK constraint/i);
+    await db.prepare(enrollment).run();
+    assert.equal((await query(db,"SELECT * FROM document_acceptance_cases WHERE run_id='local-expired'")).length,24);
+    await assert.rejects(db.prepare(enrollment.replace("INSERT INTO", "INSERT OR REPLACE INTO")).run(), /already issued/i);
+    await assert.rejects(db.prepare("UPDATE document_acceptance_runs SET owner_id='other' WHERE run_id='local-expired'").run(), /immutable/i);
+    assert.deepEqual(await query(db,"PRAGMA foreign_key_check"), []);
+  }
+  await assert.rejects(upgrade.prepare(enrollment.replace("local-expired","local-other")).run(), /already issued/i);
+  assert.equal(outbound,0);
+  console.log(JSON.stringify({localD1:true, legacyRuns:before[0].length, legacyCases:before[1].length, preservedReceipts:before[2].length,
+    preservedHolds:before[3].length, freshAndUpgraded:true, conflictRollback:true, foreignKeyViolations:0, outbound}));
+} finally {
+  await mf.dispose();
+}
