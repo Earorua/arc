@@ -6,20 +6,26 @@ import { fileURLToPath } from "node:url";
 import { inspectDiagnosticPilotSourceManifest } from "../../../../scripts/materials-diagnostic-pilot-host.ts";
 import { readCurrentApproval } from "../../../../scripts/materials-current-quality-operator.ts";
 import { loadVerbatimQualityRuntime, verbatimRuntimeFiles } from "../../../../scripts/materials-current-quality-runtime.ts";
-import { clauseRequests, readVerbatimRequests, revisionForRequestDigest } from "../../../../scripts/materials-verbatim-bindings.ts";
-import { freezeClauseRequests } from "./freeze-clause-requests.mjs";
+import { clauseRequests, contributionRequests, readVerbatimRequests, revisionForRequestDigest } from "../../../../scripts/materials-verbatim-bindings.ts";
+import { freezeClauseRequests, freezeContributionRequests } from "./freeze-clause-requests.mjs";
 
 globalThis.fetch = async () => { throw new Error("Network disabled while verifying the unsigned draft"); };
 const root = new URL("../../../../", import.meta.url);
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
-const raw = await readFile(new URL("./proposal-20261217-clauses.json", import.meta.url), "utf8");
-const packetHash = "61ef9ba91e59ee18b76db6afbb4d0ebc3be795d4e3ea52971e6609e15ded3c1d";
+const args = process.argv.slice(2);
+assert.ok(!args.length || (args.length === 1 && args[0] === "--contribution"));
+const contribution = args.length === 1;
+const proposal = contribution ? "./proposal-20261225-contributions.json" : "./proposal-20261217-clauses.json";
+const raw = await readFile(new URL(proposal, import.meta.url), "utf8");
+const packetHash = contribution ? "720d1476ca618e9f4a98b6424b3cc71e2d725676cbdbf6895d99734977cbb1dc"
+  : "61ef9ba91e59ee18b76db6afbb4d0ebc3be795d4e3ea52971e6609e15ded3c1d";
 assert.equal(hash(raw), packetHash);
 const plan = JSON.parse(raw);
 assert.equal(plan.status, "NOT_AUTHORIZED");
 assert.ok(!plan.inferenceAllowed && !plan.ownerApproval && !plan.credentialSha256 && !plan.approvedAt && !plan.packetId);
 assert.throws(() => readCurrentApproval(raw, packetHash, new Date()), error => error.name === "ZodError");
-assert.deepEqual(plan.requestDraft, clauseRequests);
+assert.deepEqual(plan.requestDraft, contribution ? contributionRequests : clauseRequests);
+assert.equal(plan.requestDraftSha256, plan.requestDraft.sha256);
 assert.equal(plan.promptRevision, revisionForRequestDigest(plan.requestDraftSha256));
 assert.deepEqual(plan.attachments.map(file => file.path), [
   ...verbatimRuntimeFiles, "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json",
@@ -32,7 +38,8 @@ const [bytes, source, requests] = await Promise.all([
     assert.equal(hash(data), file.sha256, file.path);
     return data;
   })),
-  inspectDiagnosticPilotSourceManifest(fileURLToPath(root), plan.candidateCommit), freezeClauseRequests(),
+  inspectDiagnosticPilotSourceManifest(fileURLToPath(root), plan.candidateCommit),
+  contribution ? freezeContributionRequests() : freezeClauseRequests(),
 ]);
 assert.deepEqual(source, JSON.parse(bytes[0]));
 assert.equal(source.candidateTree, plan.candidateTree);
@@ -57,7 +64,22 @@ assert.equal(plan.totalBudgetMicroUsd, plan.qualification.budgetMicroUsd + plan.
 assert.equal(plan.totalReservationMicroUsd, requests.records.reduce((sum, row) => sum + row.reservationMicroUsd, 0));
 const runtime = await loadVerbatimQualityRuntime();
 const refs = await runtime.loadV4ReviewedReferences(fileURLToPath(root));
-assert.deepEqual(refs.digests.taskPhraseProduct, JSON.parse(bytes.at(-2)).product);
+const prior = JSON.parse(bytes.at(-2));
+if (contribution) {
+  assert.deepEqual(refs.digests.clauseDecoderProduct, prior.product);
+  assert.equal(prior.revision, plan.offline.diagnosticPrompt);
+  assert.notEqual(prior.revision, plan.promptRevision);
+  assert.equal(prior.documents.length, plan.offline.pairedSyntheticReplays);
+  assert.deepEqual(prior.replay.course, [plan.offline.courseObservationsMatched, plan.offline.courseObservations]);
+  assert.ok(!prior.gateApproved && !plan.priorGrantReusable && !plan.conditionalKeyLimit.changeAuthorized);
+  assert.equal(plan.approvedKeyLimitMicroUsd, null);
+  assert.equal(plan.conditionalKeyLimit.proposedMicroUsd, null);
+  assert.equal(plan.includesPreviouslySentFixtures, 30);
+  const change = JSON.parse(await readFile(new URL("./contribution-scope-review.json", import.meta.url)));
+  assert.deepEqual(refs.digests.candidateProduct, change.product);
+  assert.equal(change.commit, requests.sources.applicationCommit);
+  assert.equal(plan.requestDraftSha256, change.verification.requestBindingsSha256);
+} else assert.deepEqual(refs.digests.taskPhraseProduct, prior.product);
 assert.equal(refs.digests.currentNativeReceipt, plan.offline.nativeAndUi.sha256);
 console.log(JSON.stringify({ status: "offline-draft-verified", candidate: source.candidateCommit, revision: plan.promptRevision,
   files: source.files.length, attachments: plan.attachments.length, requestsRebuilt: requests.records.length,

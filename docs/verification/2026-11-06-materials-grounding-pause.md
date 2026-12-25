@@ -2,6 +2,8 @@
 
 ## 2026-12-25 当前恢复入口 · 新版贡献范围提示已离线验证
 
+最新候选为 `b36e21b`。[未签发方案和验证结果](materials-quality-next/kimi-v4/contribution-scope-20261225.md)已核对 1,049 个源文件、14 个运行附件和 30 个请求摘要。正式授权解析拒绝该草稿。下一步只读核对 Kimi 路由、价格、隐私和账户证据后再准备持有人确认单。不要重复已覆盖的离线测试。
+
 先读 `SOURCE_INDEX.md` 并确认本地资料分支。上轮[真实请求](materials-quality-next/kimi-v4/result-20261225-r1.md)已结清，[复测](materials-quality-next/kimi-v4/offline-20261225.md)仍缺两处个人贡献边界。`b598364` 增加 `contribution-scope-v1`，明确保留混合贡献的辅助工作及他人提供的工具，不能据此推断能力。仅显式选择该版本的资料验收路径可使用新提示。已固定[30 个请求摘要](materials-quality-next/kimi-v4/contribution-request-bindings.json)和[源码差异](materials-quality-next/kimi-v4/contribution-scope-review.json)。
 
 只运行离线测试，正向构造响应可经两个账本处理并独立评分，混用旧授权会拒绝。**新版本实际响应 0/30，B2 仍未通过。** 后续须重新核对路由、账户、隐私、预算与源码，并获得单独授权。不得重新运行 12 月 25 日已用完的启动包。无真人数据、云端验收、远程迁移或部署。浏览器补丁仍隔离。
