@@ -18,7 +18,8 @@ function topics(kind: Role, label: string, quote: string, multiple: boolean): st
     if (tool) return tool.slice(1);
     // A modifier can apply to both coordinated nouns, so keep their shared scope.
     if (/^document [\w-]+ [\w-]+ and [\w-]+$/iu.test(label)) return [label.slice("document ".length)];
-    if (/^write (?:[a-z-]+ )?[A-Z]{2,12} [a-z-]+$/u.test(label)) return [label.slice("write ".length)];
+    const deliverable = /^(?:write|build|create) ((?:[a-z-]+ )?[A-Z]{2,12} [a-z-]+)$/u.exec(label);
+    if (deliverable && !/\b(?:and|or|no|not|without|in|for|to)\b/iu.test(label)) return [deliverable[1]!];
     if (/^[a-zA-Z-]+(?: [a-zA-Z-]+){1,3} (?:协作|阅读)$/u.test(label)
       && (label.endsWith("协作") ? multiple : quote.includes(label + "经验"))) return [label.slice(0, -3)];
   }
@@ -29,8 +30,12 @@ function topics(kind: Role, label: string, quote: string, multiple: boolean): st
   if (kind === "experience" && multiple && quote.includes(label + "中") && /^[A-Z]{2,12} 练习$/u.test(label)) {
     return [label.slice(0, -3)];
   }
-  if (kind === "constraint" && /^(?:理解|了解|掌握) [A-Z]{2,12} 的\p{sc=Han}{2,12}$/u.test(label)) {
-    return [label.slice(3)];
+  if (kind === "constraint") {
+    const goal = /^(?:理解|了解|掌握) (([A-Z]{2,12}) 的(\p{sc=Han}{2,12}))$/u.exec(label);
+    if (goal && !/[及并或与和]/u.test(goal[3]!)) {
+      // A specific failure mode can be reviewed separately from its tool.
+      return /^.{2,}(?:问题|故障|错误|异常|瓶颈)$/u.test(goal[3]!) ? [goal[2]!, goal[3]!] : [goal[1]!];
+    }
   }
   return [label];
 }

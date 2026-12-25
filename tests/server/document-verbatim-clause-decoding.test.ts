@@ -150,6 +150,7 @@ it.each([
   ["jd", "requirement", "必备：设计 API 返回结构。", ["设计 API 返回结构"], ["API 返回结构"]],
   ["jd", "requirement", "必备：编写 reusable navigation components。", ["编写 reusable navigation components"], ["reusable navigation components"]],
   ["jd", "requirement", "Required: write validated JSON schemas.", ["write validated JSON schemas"], ["validated JSON schemas"]],
+  ["jd", "requirement", "Must build accessible SVG diagrams.", ["build accessible SVG diagrams"], ["accessible SVG diagrams"]],
   ["jd", "requirement", "Preferred: build reports in a reporting tool.", ["build reports in a reporting tool"], ["build reports", "reporting tool"]],
   ["jd", "requirement", "Must document data ownership and lineage.", ["document data ownership and lineage"], ["data ownership and lineage"]],
   ["jd", "requirement", "需要 Blender texture mapping 协作。", ["Blender", "texture mapping 协作"], ["Blender", "texture mapping"]],
@@ -158,6 +159,10 @@ it.each([
   ["resume", "skill-claim", "I explained selection bias in a seminar.", ["explained selection bias"], ["selection bias"]],
   ["resume", "skill-claim", "熟悉 HTML，可独立完成页面。", ["HTML", "独立完成页面"], ["HTML", "完成页面"]],
   ["resume", "constraint", "目标是理解 API 的鉴权流程。", ["理解 API 的鉴权流程"], ["API 的鉴权流程"]],
+  ["resume", "constraint", "希望了解 DNS 的解析故障。", ["了解 DNS 的解析故障"], ["DNS", "解析故障"]],
+  ["resume", "constraint", "想了解 API 的限流问题。", ["了解 API 的限流问题"], ["API", "限流问题"]],
+  ["resume", "constraint", "先学习 API，再理解 API 的限流问题。", ["理解 API 的限流问题"], ["理解 API 的限流问题"]],
+  ["jd", "requirement", "Must build secure HTML forms and tables.", ["build secure HTML forms and tables"], ["build secure HTML forms and tables"]],
   ["supplement", "experience", "在 CSS 练习中遗漏了响应布局。", ["CSS 练习", "响应布局"], ["CSS", "响应布局"]],
   ["supplement", "skill-claim", "I can explain the difference between a stack and a queue.", ["difference between a stack and a queue"], ["stack", "queue"]],
 ] as const)("keeps the facts while exposing only complete verbatim topics in %s %s: %s", (kind, role, text, labels, expected) => {
