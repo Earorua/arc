@@ -1,12 +1,12 @@
 # 多类型资料离线修复暂停点
 
-## 2026-12-25 当前恢复入口 · B2 已完成公开目录和控制台只读核对
+## 2026-12-25 当前恢复入口 · B2 只读预审已完成，等待单独授权
 
-先读 `SOURCE_INDEX.md`，核对资料分支和工作树。[只读预审与待授权范围](materials-quality-next/kimi-v4/read-only-preflight-20261225.md)对应 `kimi-v4-clauses-modal-quality-20261225-r1`。候选仍为 `9a9c45a`，提示版本为 `clause-coverage-v1`。Modal 标准路由、价格、严格 ZDR 策略指派和账户 Credits 已核对。K3.2 Flash 未出现在这次 OpenRouter 模型及严格 ZDR 目录中，候选保持 K3.1 Pro。
+先读 `SOURCE_INDEX.md`，核对资料分支和工作树。[预审结果和范围](materials-quality-next/kimi-v4/read-only-preflight-20261225.md)对应 `kimi-v4-clauses-modal-quality-20261225-r1`。候选仍为 `9a9c45a`，版本为 `clause-coverage-v1`。OpenRouter 和 Modal 的 Kimi K3.1 Pro 标准路由、价格、严格 ZDR 指派、账户 Credits 及专用 key 已核对。
 
-**待专用 key 精确回读，尚未申请付费授权。** 持有人将稍后在常用 PowerShell 执行当日 `inspect-account.ps1`。先查本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/key-inspection-*.json` 是否已有结果，有则复用，不要重复查询。与 12 月 13 日只读记录比对密钥指纹、持有人、组织和工作区，只报告匹配结论。检查有效预算下界，按实际用量加 2.45 美元向上取整到美分，复核持有人审阅单。通用只读入口未绑定已批准上限时还检查 3.00 美元默认值，`key-readback` 本身不能判定密钥错误。不得忽略其他限制或绕过正式检查。
+20:20:58 的一次只读回读与历史 key 和账户归属一致，无需重复输入来完成预审。专用 key 的剩余额度比整轮预算少 0.062178 美元。持有人审阅单已更新至本机 `%USERPROFILE%/.arc-materials/gate-1b/materials-b2/quality-preflight/20261225/owner-review-kimi-v4-clauses-modal-quality-20261225-r1.md`。待持有人明确决定是否将累计上限从 3.78 调至 3.85 美元，并接受本轮限定的处理与隐私条款，允许 24＋6 份合成资料在两小时内合计最多 2.45 美元。输入密钥仅供查询，不视为批准。
 
-当前仅获准只读核验。未调额、未计时、未签发运行包。新提示真实回执 0/30，B2 未通过。后续若获独立授权，启动前刷新账户、隐私和路由证据。勿重启旧包或重跑相同离线验收。
+**当前未调额、未签发、未计时。** 新提示真实回执 0/30，B2 未通过。若获独立授权，须重新采集距启动不超过 15 分钟的账户与隐私证据，复核路由、源码、两组新提示绑定与账本。正式入口须按获批上限复核 `key-readback` 和有效预算。任何异常均停发。勿使用旧授权、重跑已覆盖的离线验收或发送真人资料。
 
 ## 2026-12-25 前一检查点 · B2 采集和评分已完成离线核查
 
