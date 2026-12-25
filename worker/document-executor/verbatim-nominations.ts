@@ -1,4 +1,4 @@
-import { MAX_MATERIAL_SKILL_LABELS_PER_ITEM, type DocumentCandidate } from "../../app/contracts/documents";
+import { MAX_MATERIAL_SKILL_LABELS_PER_ITEM, type DocumentCandidate, type DocumentCandidateReviewPoint } from "../../app/contracts/documents";
 import { findVerbatimMaterialSkillMention } from "../../app/lib/materials/grounded-skill-terms";
 import { instructionalFragmentStart } from "../../app/lib/materials/personal-assertion-scopes";
 import { maskQuotes } from "../../app/lib/materials/quotation-evidence";
@@ -86,10 +86,9 @@ function splitKnowledge(quote: string, labels: string[]) {
   return { positive, negative, excluded: excluded.replace(/^(?:a|an|the)\s+/iu, "").replace(/[.。!]$/u, "").trim() };
 }
 
-// Do not choose a duplicate by position. The only redundant row we can
-// account for is a constraint naming precisely the work excluded by the
-// claim's own full quotation. All other duplicate locations remain errors.
-export function reconcileVerbatimClaims(items: Fact[]): Fact[] | null {
+// Do not choose a duplicate by position. Both rows must cite the same full
+// claim and its single excluded duty. Keep the denial in the user's quote.
+export function reconcileVerbatimClaims(items: Fact[], clauseReviews: readonly DocumentCandidateReviewPoint[]): Fact[] | null {
   const groups = new Map<string, Fact[]>();
   for (const item of items) {
     const key = JSON.stringify([item.source.segmentId, item.source.quote]);
@@ -107,13 +106,20 @@ export function reconcileVerbatimClaims(items: Fact[]): Fact[] | null {
     const limit = group.find(item => item.kind === "constraint");
     if (group.length !== 2 || !claim || !limit || claim.requirementLevel !== null || limit.requirementLevel !== null
       || limit.selfLevelHint !== null || (claim.selfLevelHint !== null && claim.selfLevelHint !== "conceptual")
-      || !claim.skillLabels.length || !limit.skillLabels.length) return null;
+      || !claim.skillLabels.length) return null;
     const quote = claim.source.quote;
     const labels = [...claim.skillLabels, ...limit.skillLabels];
     if (!labels.every(label => findVerbatimMaterialSkillMention(quote, label))) return null;
     const split = splitKnowledge(quote, labels);
-    if (!split || !claim.skillLabels.every(label => split.positive.includes(label))
-      || limit.skillLabels.length !== 1 || limit.skillLabels[0] !== split.excluded
+    if (!split || !claim.skillLabels.every(label => split.positive.includes(label))) return null;
+    if (!limit.skillLabels.length) {
+      // Without an explicit excluded term, require a reviewed conceptual
+      // claim, a single concrete duty, and no overlap between the two.
+      if (claim.selfLevelHint !== "conceptual" || !clauseReviews.some(point => point.code === "confirm-self-assessment"
+        && point.source.segmentId === claim.source.segmentId && point.source.quote === quote)
+        || !/^[\p{L}\p{N}][\p{L}\p{N} .+#-]{1,59}$/u.test(split.excluded)
+        || /[或及与和也又]|以及|同时|后来|然后|\b(?:also|plus|except|before|after)\b/iu.test(split.excluded)) return null;
+    } else if (limit.skillLabels.length !== 1 || limit.skillLabels[0] !== split.excluded
       || !split.negative.includes(split.excluded)) return null;
     facts.push(claim);
   }
@@ -135,13 +141,53 @@ function guidedExercise(quote: string, labels: string[]) {
     && supportsMaterialSelfLevelHint({ kind: "experience", text: quote, labels, level: "guided", sourceMentions: "verbatim" });
 }
 
-export function verbatimFact(item: Fact, checks: { allGrounded: boolean; resumeAssessment: boolean; resume: boolean }): Fact {
+// The two nominated spans must account for a single tool and task carried
+// out by the speaker. A different actor or activity cannot share this level.
+function followedFeedback(quote: string, labels: string[]) {
+  if (labels.length !== 2 || maskQuotes(quote) !== quote
+    || /\b(?:never|not|no|without|independently|only|instead|before|after|later|others?|someone|myself|they|we|while|but|or)\b/iu.test(quote)) return false;
+  const match = /^I used ([\w.+#-]+(?: [\w-]+){0,3}) to ([\w-]+(?: [\w-]+){1,5}), following (?:the )?review notes[.!]?$/iu.exec(quote);
+  if (!match) return false;
+  const tool = match[1]!, task = match[2]!;
+  if (!labels.includes(tool) || !labels.includes(task) || /\b(?:and|to)\b/iu.test(tool)
+    || !/^(?:analy[sz]e|check|clean|compare|contrast|filter|join|measure|process|reconcile|test|validate|verify) /iu.test(task)) return false;
+  // Permit paired objects only for comparisons. Reject action conjunctions.
+  if (/\band\b/iu.test(task) && (!/^(?:compare|contrast|reconcile) [\w-]+ and [\w-]+ [\w-]+$/iu.test(task)
+    || / and (?:add|build|check|clean|configure|create|delete|deploy|document|export|filter|load|process|remove|run|test|use|validate|verify|write) /iu.test(task))) return false;
+  return hasPersonalCapabilityQuestion(quote, quote, true, true)
+    && supportsMaterialSelfLevelHint({ kind: "experience", text: quote, labels, level: "guided", sourceMentions: "verbatim" });
+}
+
+function personalLimit(item: Fact) {
+  const quote = item.source.quote;
+  if (item.selfLevelHint !== null || item.skillLabels.length !== 1 || maskQuotes(quote) !== quote || additionalScope.test(quote)
+    || !hasPersonalCapabilityQuestion(quote, quote, true, true)) return false;
+  const scope = /^I (?:cannot|can['’]t)(?: yet)? (.+) (?:myself|independently|on my own)[.!]?$/iu.exec(quote);
+  return scope?.[1] === item.skillLabels[0];
+}
+
+function unresolvedAuthorship(item: Fact) {
+  const quote = item.source.quote;
+  if (item.skillLabels.length !== 1 || maskQuotes(quote) !== quote) return false;
+  const action = /(?:^|[;；])\s*(?:我|本人)是否(?:亲自|独立)?((?:编写|完成|实现|配置|设计|测试|部署)[^，,；;。]{1,60})(?:待确认|未确认|未明确)[。.]?$/u.exec(quote);
+  return !!action && action[1] === item.skillLabels[0] && !additionalScope.test(action[1]!)
+    && quote.indexOf(action[1]!) === quote.lastIndexOf(action[1]!);
+}
+
+export function verbatimFact(item: Fact, checks: {
+  allGrounded: boolean; resumeAssessment: boolean; resume: boolean; clauses: boolean; missingInformation: boolean;
+}): Fact {
   const quote = item.source.quote;
   if (item.kind === "requirement") return { ...item, skillLabels: splitToolAndTask(quote, item.skillLabels) };
-  if (item.kind === "constraint" && checks.allGrounded) return { ...item, skillLabels: practiceTarget(quote, item.skillLabels) };
+  if (item.kind === "constraint" && checks.allGrounded) {
+    if (checks.clauses && checks.resumeAssessment && personalLimit(item)) return { ...item, kind: "skill-claim" };
+    if (checks.clauses && checks.resume && checks.missingInformation && unresolvedAuthorship(item)) return { ...item, skillLabels: [] };
+    return { ...item, skillLabels: practiceTarget(quote, item.skillLabels) };
+  }
   if (item.kind === "experience") {
     const skillLabels = taskLabels(quote, item.skillLabels);
-    if (checks.resume && checks.allGrounded && item.selfLevelHint === null && guidedExercise(quote, item.skillLabels)) {
+    if (checks.resume && checks.allGrounded && item.selfLevelHint === null
+      && (guidedExercise(quote, item.skillLabels) || (checks.clauses && followedFeedback(quote, item.skillLabels)))) {
       return { ...item, skillLabels, selfLevelHint: "guided" };
     }
     const separator = item.selfLevelHint && denial.exec(maskQuotes(quote));

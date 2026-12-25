@@ -1,7 +1,8 @@
 import { z } from "zod";
 import {
   DOCUMENT_SCHEMA_VERSION, documentCandidateSchema, documentExtractionSchema,
-  documentCandidateReviewPointsSchema, locateCandidateQuote, type MaterialReferenceContext,
+  boundedMaterialJson, documentCandidateReviewPointSchema, documentCandidateReviewPointsSchema,
+  locateCandidateQuote, type MaterialReferenceContext,
 } from "../../app/contracts/documents";
 import type { DocumentExtractionRead } from "../../app/server/documents/provider-receipt";
 import type { DocumentProviderInput } from "../../app/server/documents/provider";
@@ -11,6 +12,7 @@ import { statementBoundaries } from "./source-statements";
 import { groundedStatementBoundaries, groundSourceReviewPoints, groundSourceSelfLevelHint, isDetachedQuotedStatement, sourceMentionStatementBoundaries } from "./source-review-evidence";
 import { groundSourceRequirementLevel } from "./source-requirement-evidence";
 import { reconcileVerbatimClaims, verbatimFact } from "./verbatim-nominations";
+import { clauseTopics } from "./clause-topics";
 
 export const KIMI_SOURCE_SPAN_POLICY_ID = "materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-v1";
 export { KIMI_GROUNDED_TERMS_POLICY_ID, KIMI_SOURCE_MENTIONS_POLICY_ID };
@@ -83,6 +85,32 @@ const mentionsResponseSchema = termsResponseSchema.extend({ format: z.literal("s
 type Extraction = { candidate: unknown; extractionRead: DocumentExtractionRead };
 type Sources = Pick<MaterialReferenceContext, "text" | "segments"> & Partial<Pick<DocumentProviderInput, "kind">>;
 
+// Some providers treat layout-only segments as unanswered questions. An
+// empty citation is never evidence. Account for each such notice separately
+// and still require the ordinary strict schema for every retained field.
+const layoutNotice = z.strictObject({ code: z.literal("missing-information"),
+  source: z.strictObject({ segmentId: fields.source.shape.segmentId, quote: z.literal("") }) });
+const layoutResponse = z.strictObject({
+  format: z.literal("source-spans-v3"),
+  items: z.array(z.unknown()).min(1).max(100),
+  reviewPoints: boundedMaterialJson(z.array(z.union([documentCandidateReviewPointSchema, layoutNotice])).max(100)),
+});
+function withoutLayoutNotices(value: unknown, sources: Sources) {
+  const parsed = layoutResponse.safeParse(value);
+  if (!parsed.success) return value;
+  const ignored = new Set<string>();
+  for (const { source: { quote, segmentId } } of parsed.data.reviewPoints) {
+    if (quote !== "") continue;
+    const matches = sources.segments.filter(segment => segment.id === segmentId);
+    const segment = matches[0];
+    if (ignored.has(segmentId) || matches.length !== 1 || !segment
+      || !Number.isInteger(segment.start) || !Number.isInteger(segment.end) || segment.start < 0 || segment.end > sources.text.length
+      || !/^\s+$/u.test(sources.text.slice(segment.start, segment.end))) return value;
+    ignored.add(segmentId);
+  }
+  return { ...parsed.data, reviewPoints: parsed.data.reviewPoints.filter(point => point.source.quote !== "") };
+}
+
 function groundedFact(source: z.infer<typeof fields.source>, sources: Sources, bounds: ReturnType<typeof statementBoundaries>) {
   const span = locateCandidateQuote(source, sources);
   if (!span) return null;
@@ -124,10 +152,12 @@ export function readSourceSpanExtraction(raw: Record<string, unknown>, sources: 
   const sourceMentions = format === "source-spans-v3";
   const assessmentMode = verbatim ? "verbatim" : sourceMentions;
   const groundedTerms = format === "source-spans-v2" || sourceMentions;
-  const wire = (sourceMentions ? mentionsResponseSchema : groundedTerms ? termsResponseSchema : responseSchema).safeParse(value);
+  const clauses = policy === clausePolicy;
+  let wire = (sourceMentions ? mentionsResponseSchema : groundedTerms ? termsResponseSchema : responseSchema).safeParse(value);
+  if (!wire.success && clauses) wire = mentionsResponseSchema.safeParse(withoutLayoutNotices(value, sources));
   if (!wire.success) return { candidate: null, extractionRead: "invalid-shape" };
   const { items, reviewPoints } = wire.data;
-  const facts = verbatim ? reconcileVerbatimClaims(items) : items;
+  const facts = verbatim ? reconcileVerbatimClaims(items, clauses && sources.kind === "resume" ? reviewPoints : []) : items;
   if (!facts) return { candidate: null, extractionRead: "invalid-shape" };
   if (!reviewPoints.every(({ source }) => source.quote.trim() && locateCandidateQuote(source, sources))) {
     return { candidate: null, extractionRead: "invalid-source" };
@@ -142,25 +172,27 @@ export function readSourceSpanExtraction(raw: Record<string, unknown>, sources: 
     const span = locateCandidateQuote(source, sources)!;
     const grounded = sourceMentions ? groundMaterialSkillMentions(source.quote, item.skillLabels, verbatim ? "verbatim" : "canonical")
       : groundedTerms ? groundMaterialSkillTerms(source.quote, item.skillLabels) : item.skillLabels;
-    const fact = { ...item, source, skillLabels: grounded };
+    const allGrounded = grounded.length === item.skillLabels.length;
+    const fact = { ...item, source, skillLabels: clauses && allGrounded ? clauseTopics(item.kind, source.quote, grounded) : grounded };
+    const reviewed = (code: "confirm-self-assessment" | "missing-information") => reviewPoints.some(point =>
+      point.code === code && point.source.segmentId === source.segmentId && point.source.quote === source.quote);
     const scoped = verbatim ? verbatimFact(fact, {
-      resume: sources.kind === "resume",
-      allGrounded: grounded.length === item.skillLabels.length,
-      resumeAssessment: sources.kind === "resume" && reviewPoints.some(point =>
-        point.code === "confirm-self-assessment" && point.source.segmentId === source.segmentId && point.source.quote === source.quote),
+      resume: sources.kind === "resume", clauses, allGrounded,
+      resumeAssessment: sources.kind === "resume" && reviewed("confirm-self-assessment"),
+      missingInformation: clauses && reviewed("missing-information"),
     }) : fact;
-    const { skillLabels } = scoped;
+    const { kind, skillLabels } = scoped;
     // The complete fact may include a list marker; assess the same statement body
     // used for the review citation without discarding any attribution or qualifier.
     const assessmentSource = { ...source, quote: sources.text.slice(statementStarts.get(span.end) ?? span.start, span.end) };
-    const selfLevelHint = groundedTerms && (item.kind === "experience" || item.kind === "skill-claim")
+    const selfLevelHint = groundedTerms && (kind === "experience" || kind === "skill-claim")
       ? groundSourceSelfLevelHint({ ...scoped, source: assessmentSource }, assessmentMode) : scoped.selfLevelHint;
     const requirementLevel = groundedTerms && item.kind === "requirement" ? groundSourceRequirementLevel(source, sources) : item.requirementLevel;
     const key = JSON.stringify(groundedTerms ? [source.segmentId, span.end]
       : [item.kind, source.segmentId, source.quote, item.requirementLevel, selfLevelHint, [...skillLabels].sort()]);
     if (observed.has(key)) return { candidate: null, extractionRead: "invalid-shape" };
     observed.add(key);
-    candidates.push({ ...item, skillLabels, selfLevelHint, requirementLevel, source, id: `candidate-${candidates.length + 1}`, text: source.quote });
+    candidates.push({ ...item, kind, skillLabels, selfLevelHint, requirementLevel, source, id: `candidate-${candidates.length + 1}`, text: source.quote });
   }
   const questions = groundedTerms ? groundSourceReviewPoints(reviewPoints, candidates, sources, bounds, assessmentMode) : reviewPoints;
   if (!questions) return { candidate: null, extractionRead: "invalid-source" };
