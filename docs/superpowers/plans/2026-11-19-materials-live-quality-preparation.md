@@ -41,7 +41,7 @@ Before requesting paid approval, use a small, openly authored software control t
 
 ## Task 3 — freeze and present one concrete operator packet
 
-The later [packet preflight result](../../verification/materials-quality-next/packet-preflight.md) records the corrected operator and proposal v2. All 1,038 source files were compared. The new two-file delta passed focused checks and two independent reviews. A single actual credential-free `--verify` then passed on a clean committed proposal with fixture grants, zero requests and unchanged ledger bytes. Fresh key metadata and owner approval are still required for actual issuance.
+The later packet preflight result records the corrected operator and proposal v2. All 1,038 source files were compared. The new two-file delta passed focused checks and two independent reviews. A single actual credential-free `--verify` then passed on a clean committed proposal with fixture grants, zero requests and unchanged ledger bytes. Fresh key metadata and owner approval are still required for actual issuance.
 
 Implementation accepted offline, 2026-11-19: the fixed PowerShell/operator path, denial-only collector hooks, mandatory runtime attachment scope and installed-resolver guard passed focused checks and independent specification/quality rechecks. See `docs/verification/materials-quality-next/operator-result.md` and its 106 preserved raw artifacts. Final application acceptance passed 389 Vitest files / 10,068 tests, 291 Node tests, five render checks, types, lint and build. Candidate `d6f24dc67ab2a853c70927e4da3b506d7d15dd1b`, its 1,038-file execution manifest and 15 docs attachments are frozen in the non-authorized proposal. Precise key readback, final private packet issuance and new owner fee/cache approval remain unfinished. This is not a completed live packet or permission to collect.
 
@@ -49,7 +49,6 @@ After both slices pass their reviews, freeze the actual execution commit, source
 
 Prepare ordinary PowerShell hidden-input entry with clear errors and no disappearing window. Read-only account/guardrail/funding verification is separate from the send mode; no key is printed, persisted, committed or placed in command-line arguments. Defer live account reads until the user supplies the key locally. Never bypass missing account evidence with the public model catalog.
 
-Budget proposal, subject to exact configuration validation: 24 requests capped at USD 2.00 plus six capped at USD 0.45, combined authorization maximum USD 2.45; one request maximum USD 0.075. At 16,000 input and 4,096 output tokens, reserve USD 0.072960 per request, total USD 2.188800. New inferences may begin only within two hours of explicit approval; no automatic inference retries. Include up to three read-only generation lookups per request, strict ZDR/no fallback/no training or content logging, and the disclosed upstream implicit cache boundary. Include current OpenRouter ZDR exceptions accurately; do not promise absolute zero storage.
 
 Only after the concrete packet, offline checks and source integrity are complete, request the user's new scoped approval required by Gate 1B. The previous R2/P1 approvals remain expired. No real user records, remote migrations, hosted B3/B4/B5 or deployment are covered by this plan or the proposed synthetic-evaluation approval.
 

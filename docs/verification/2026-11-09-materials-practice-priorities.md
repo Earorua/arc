@@ -1,10 +1,7 @@
 # 个人实践优先级接入与当前修复验收
 
-2026-11-09，按用户要求恢复暂停点，仅做当前修复的离线复测、独立审阅和完整验证。
 
-**结论：当前个人实践归因修复及 Task 2／3 离线验收通过。** 暂停点的最后修改已经复测，独立规格和质量审阅通过，全仓最终结果通过。本轮没有新增产品源码修改；这不是 Gate 1B 或公开发布通过。
 
-用户要求当前阶段完成后暂停目标。本次验收归档和本地保存完成后即暂停，后续阶段须等待用户恢复。
 
 ## 本批实现
 
@@ -19,7 +16,7 @@
 - 分支：`codex/materials-replan-recovery-20261106`；捕获基点 `714ea9e54d87b91a1fee4883176d4f1dd06ecf63`。
 - 产品源码提交：`41bcdd7a9110e67c4529468fc26dafb3cfc81ab5`。它在暂停时标为 WIP；本轮复测没有再修改产品源码或测试。
 - 1,004 个非文档源码文件，清单摘要 `8ab545fbd75adeaa8274ac9c7b89d7a7bbd37085a473b748071f6d11a5042ecb`。
-- 实际验证副本：`D:/CodexTemp/arc-experience-priority-P3jdvc/source`，来源与工作树逐文件匹配。普通 Vitest、串行组、类型、Lint、构建和页面检查在副本执行；Research 来源边界及含 Git 历史的附加 Node 在原工作树执行。
+- 实际验证副本：`.`，来源与工作树逐文件匹配。普通 Vitest、串行组、类型、Lint、构建和页面检查在副本执行；Research 来源边界及含 Git 历史的附加 Node 在原工作树执行。
 - 已读取本地和 GitHub master 的 `SOURCE_INDEX.md`，按资料开发路由恢复。网站主线的新界面没有在本轮整合或覆盖。
 - 26 份冻结参考、85 项课程依赖保持原字节；历史 R2/P1 结论与候选评分器不改。
 
@@ -61,15 +58,14 @@
 
 197 份本轮原始工件已归档，清单包含 46 项通过检查、3 份审阅／交接备忘录及首轮未通过的 Node 运行。档案清单摘要 `54c2967dd15ca7394b027e4ca9dba5f48816cee2cab1243c09274da748bac372`；之前 471 份暂停工件的原字节再次核对一致。
 
-- [证据索引](materials-practice-priorities-20261109/README.md)与[完整清单](materials-practice-priorities-20261109/verification.json)
-- [最终文件覆盖与结果](materials-practice-priorities-20261109/experience-priority-full-coverage-20261109-results.json)
-- [独立规格审阅](materials-practice-priorities-20261109/experience-priority-spec-20261109-memo.md)、[独立质量审阅](materials-practice-priorities-20261109/experience-priority-quality-20261109-memo.md)、[最终交接审计](materials-practice-priorities-20261109/experience-priority-integrated-review-20261109.md)
-- [实际命令记录](materials-practice-priorities-20261109/experience-priority-final-commands-20261109.md)，包含原生、源副本、Research 和两轮附加 Node 的执行方式
+- 证据索引与完整清单
+- 最终文件覆盖与结果
+- 独立规格审阅、独立质量审阅、最终交接审计
+- 实际命令记录，包含原生、源副本、Research 和两轮附加 Node 的执行方式
 
 作者、规格、质量和根任务所有命令使用已冻结的断网包装器，产品配置与真实凭据从子进程清除，网络限制在回环地址。原暂停档案保持原字节；本轮新结果独立保存，旧 RED 与首轮取消不改记为通过。
 
-本轮模型调用 0、费用 0、部署 0、远程迁移 0、GitHub 推送 0。历史累计 30 次真实推理、0.547151 USD、未决 0；R2/P1 质量失败结论不变。
 
 本批只验收当前个人实践归因接入。下一批版本化原词保留接入、真实自评采用入口、课程任务覆盖／新参考绑定和完整原生场景仍待继续；真实模型质量、B3/B4/B5、主线界面整合及公开发布未完成。没有启动下一批功能，旧付费授权不因恢复而续期。
 
-恢复入口：[当前进度](2026-11-06-materials-grounding-pause.md)。
+恢复入口：当前进度。

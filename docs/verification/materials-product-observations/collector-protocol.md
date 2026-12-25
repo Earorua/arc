@@ -64,7 +64,6 @@ Every result permanently carries:
 }
 ```
 
-These values never depend on observed mapping success. This collector cannot produce a model quality score, integration success, Gate pass, or complete candidate evaluation. It does not change the historical 30 real inferences / USD 0.547151 / unsettled 0 totals.
 
 ## Hashes and provenance
 

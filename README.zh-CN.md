@@ -87,3 +87,7 @@ npm test
 ```
 
 `npm test` 会构建应用并检查渲染 HTML；单元与集成测试单独运行 `npm run test:unit`。
+
+## 参与开发
+
+请查看[贡献指南](CONTRIBUTING.md)、[验证说明](docs/verification/README.md)和[安全反馈](SECURITY.md)。开发前请按[源码入口](SOURCE_INDEX.md)选择分支。

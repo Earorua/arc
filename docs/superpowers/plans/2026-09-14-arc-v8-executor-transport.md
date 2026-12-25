@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing TypeScript, Web Streams, TextDecoder, Vitest node environment; no new package or production configuration.
 
-**Approved source:** `docs/superpowers/specs/2026-09-14-arc-v8-durable-research-executor-design.md`, SHA256 `7f4c33ae18a95e3a87ea8a5d9b9e11893c8ee8d88316fdad85f40020ecc20411`. User approval and future deployment authorization are recorded in `outputs/local-durable-executor-20260914/authorization.json`; the frozen design header is historical.
+**Approved source:** `docs/superpowers/specs/2026-09-14-arc-v8-durable-research-executor-design.md`, SHA256 `23af061f9213993f71e002dbe00a6e95ec1bbce6bf9215bc29524c9cf3d62382`. User approval and future deployment authorization are recorded in `outputs/local-durable-executor-20260914/authorization.json`; the frozen design header is historical.
 
 ---
 

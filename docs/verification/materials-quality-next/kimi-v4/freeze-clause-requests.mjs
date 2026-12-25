@@ -12,7 +12,7 @@ import { documentRequestSource } from "./request-source.mjs";
 
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const baseline = { path: "docs/verification/materials-quality-next/kimi-v4/request-bindings.json",
-  sha256: "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981" };
+  sha256: "632c34684c5da494e7cdc841364f3539a1e0e0f9b130af6a61cb47b0ab882bdd" };
 async function pinned(file) {
   const bytes = await readFile(new URL("../../../../" + file.path, import.meta.url));
   assert.equal(sha(bytes), file.sha256, file.path);

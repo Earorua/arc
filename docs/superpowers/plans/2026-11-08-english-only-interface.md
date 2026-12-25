@@ -18,6 +18,6 @@
 - [x] Complete source review, production build, rendered HTML checks, and artifact provenance verification.
 - [x] Publish only the website application with unchanged runtime configuration, then verify deployed state and page output.
 
-Source and test snapshots and intermediate evidence are retained under `D:/CodexTemp/arc-english-20261108` and ignored `work/english-only-20261108`. The older materials worktree was consulted because its checkpoint was stale; the final release uses the newer production worktree above.
+Source and test snapshots and intermediate evidence are retained under `.` and ignored `work/english-only-20261108`. The older materials worktree was consulted because its checkpoint was stale; the final release uses the newer production worktree above.
 
 Release and verification: [English interface release](../../verification/2026-11-08-english-only-interface.md).

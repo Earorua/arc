@@ -4,10 +4,8 @@
 
 ## 依据与授权范围
 
-- 当前工作树`C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`，branch`codex/v8-openrouter-research-beta`，HEAD`7090153b4acad7b12df6a7ee4d675b46c41871dc`；现有未提交成果全部保留。
+- 当前工作树`.`，branch`codex/v8-openrouter-research-beta`，HEAD`7090153b4acad7b12df6a7ee4d675b46c41871dc`；现有未提交成果全部保留。
 - 恢复阶段411项交接于本次设计前全部核对一致；645项回归、21项HTTP、本地构建、默认离线及独立最终审查已通过，不因设计工作重复执行。
-- 第十七次真实Research已passed/ready，用户实际ExitCode0；85.685秒、8次搜索、USD0.219672可信结算。单次许可已消耗，无第十八次许可。该结果证明既有本地配置成功过一次，不证明新生产入口或20分钟托管链路通过。
-- 目标文字中的600/660/720秒是早期阶段；后续用户已批准的当前本地profile为1200/1260/1320秒、low/32768，详见`app/server/research/local-validation-profile.json`。不为了方便托管而降低当前质量或时限。
 - 本设计申请的实施范围仅为本地源码、合成TDD、分任务SPEC后独立QUALITY/安全审查及整合验收。不含生产变量/秘密/旗标/D1/R2、Sites候选或部署、Git写入、新账户/服务购买、真实Key或Provider原文读取、真实请求和自动重试。
 
 ## 当前问题
@@ -83,7 +81,6 @@
 6. **完整学习流程：** 新生产工厂接真实本地repo/校验器、仅Provider传输为已写好的合成fixture，验证Ready、激活、规划生成与刷新读回；实质无效候选仍needs-review且Repair0。测试账户和临时DB销毁。
 7. **交付检查：** 相关回归、非增量类型、定向lint、本地Sites build与产物检查；确实受影响时一次默认无flags离线launcher，完成后读取新Summary。分任务SPEC后独立QUALITY及最终整合审查。没有需求变化不重跑全部历史测试。
 
-建议顺序：Provider配置共用与完整请求对照 → 工厂/环境/指纹 → D1/恢复/规划集成与交接。详细TDD实施计划仅在用户批准此设计后编写。预计修改Provider、service-factory、小型执行配置模块、Worker类型/示例注释及针对性测试；不改恢复hook/页面、课程合同/validator、数据库schema、生产变量或部署资源。
 
 ## 后续执行器及发布仍须完成
 

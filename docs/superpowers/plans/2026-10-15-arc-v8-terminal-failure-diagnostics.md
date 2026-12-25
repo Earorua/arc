@@ -10,7 +10,6 @@
 
 ## Evidence and authorization
 
-The user authorized continued local implementation and cloud mock acceptance. They completed a real offline two-Enter probe: `local-handoff-probe-r2/user-result.json` records PS5, successful child return, both acknowledgements, no redirected input and no cloud/credential/model calls. Earlier r1 probe timed out because the user reported missing the second prompt. Neither probe explains the original r5 failure 72 ms after preparation; that exact historical exception is unavailable because its terminal closed.
 
 The confirmed defect is loss of diagnostics: r5's catch saves only a generic refusal, so a future failure cannot be localized. Preserve that original evidence and unknown root cause. Implement the already-authorized finite observation improvement, not a speculative retry or guard relaxation.
 

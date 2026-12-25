@@ -11,14 +11,14 @@ const historical = "docs/verification/materials-quality-v2";
 const verified = new WeakMap();
 // These are independently reviewed receipts, not mutable approval fields in a binding.
 const pins = Object.freeze({
-  [`${relations}/native-review-receipt.json`]: "60f2b15784b9029efac08b7d96ad0e1a71d53a3b1dc7c123e6ca771072731eea",
-  [`${native}/course-binding.integrated.json`]: "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a",
-  [`${native}/verify-integrated-course-binding.mjs`]: "4949812876d6f2b26e13aa7c1e199fe5105f6ea78fb9ec5a57d56a117d6fb19b",
-  [`${native}/integrated-course-review-receipt.json`]: "e18eae6e138179ba87c7e4d2a3f765948422aa4285f72d55908f8a0a0e7a1779",
-  [`${native}/planning-acceptance-receipt.json`]: "443ed4d3d35034c100487a9d5d6331e8caa3ec5835d9b087a649e6ef68c3fc3c",
-  [`${native}/planning-integration-reuse-review.md`]: "6b3ce1d948b666ca3dd4371e59815da3a8485c5c94f23b493eaee3436151e048",
+  [`${relations}/native-review-receipt.json`]: "b2e229e58187a17127b2aa650673e1773ad9428f1b96016aa49f1f1773c373a8",
+  [`${native}/course-binding.integrated.json`]: "5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6",
+  [`${native}/verify-integrated-course-binding.mjs`]: "2396b7db9c4b8c3a0f7fb85ceed1842c7ed45bf52e33fb45187d5da26f543f40",
+  [`${native}/integrated-course-review-receipt.json`]: "b5c3bf82a13f21ff8b0686704a15f5523e17f7ff337a9c969ada0c81e4ed9ef4",
+  [`${native}/planning-acceptance-receipt.json`]: "4eccab2bcc6ba7bab3bc87862ddbd39d6eab5c3130b84101b43911c9cf855dea",
+  [`${native}/planning-integration-reuse-review.md`]: "e991f84009085104229d72b43a0d69e81df52b387b2489e9f7a1cce524af37c7",
   [`${native}/native-evidence/manifest.json`]: "c65d84b1048dbad28f0eea7e21e81c77c4c577b43c0bb67ab77fb978fd1b6d4d",
-  [`${native}/native-evidence/check.json`]: "d9026957497342116e47e7c77071839fe669119b33958adf89c304fc216461de",
+  [`${native}/native-evidence/check.json`]: "cbe124e51dfe0bc0e619b70a7c5f6fe0c0078d4da5a36ac3b876593f6586e87d",
   "scripts/materials-qualification-capture.ts": "f55c6df1f9580b170f29e0cb0b254d81fc4f3bc5b905c7f7d9a6f67bbde91c32",
   "scripts/materials-qualification-runner.ts": "4f3212389c15bcfed2e3f8ef155b91782f09480b8d385b34e00095e16d0711fd",
   "scripts/collect-materials-supplements.ts": "b4b77306bc94755250dfc3c6fc082c6faa8b609249a23cf1dfbf728214fa52a5",

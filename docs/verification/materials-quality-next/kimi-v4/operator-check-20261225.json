@@ -5,7 +5,7 @@
   "promptRevision": "clause-coverage-v1",
   "proposal": {
     "path": "proposal-20261217-clauses.json",
-    "sha256": "61ef9ba91e59ee18b76db6afbb4d0ebc3be795d4e3ea52971e6609e15ded3c1d",
+    "sha256": "f701b35a5c6d5ee842ff333db9d045ff8404358bf2070855a8da48fd8dc4a107",
     "files": 1046,
     "attachments": 14,
     "requestsRebuilt": 30,

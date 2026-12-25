@@ -17,7 +17,7 @@ W is the current workspace. O is `outputs/local-durable-executor-20260914/task15
 - O `no-start-r1/linkage.json`: `14ab663b759a689a20e3983959c27fb38c3e03d8265263e8636247c24d0736e3`.
 - Both local dry runs passed; read their exact refs through the root acceptance. Output config entries have `{role,config,sourceConfig,artifact}`, not the old flat shape.
 - Old live pair: Site `26dff9ec-1d62-4146-afa8-71b0f7acc310`; executor `994b5608-2690-4327-9e80-b52ce0b6f7cc`.
-- New Site D1 `eda666b8-6d49-4c3b-aa45-59eb9ff2bf74`; new executor D1 `a480e7d5-c008-46da-99bf-ca2422c06621`; R2 `arc-v8-smoke-receipts-20261013-guarded`. These are actual recorded identities, never recreate.
+- New Site D1 `REPLACE_WITH_RESOURCE_ID`; new executor D1 `REPLACE_WITH_RESOURCE_ID`; R2 `arc-v8-smoke-receipts-20261013-guarded`. These are actual recorded identities, never recreate.
 - The exact frozen manifests preserve all three legacy Workflow declarations and introduce `arc-v8-smoke-workflow-20261013-guarded` as primary. Its ID is unknown until native observation; validate UUID, exact owner/class/name and distinction from legacy IDs before recording it. Never invent it.
 - Existing native resource emptiness/privacy evidence and user Objects-list read are under O. No schemas applied yet. This package must not apply migrations, activate admission/maintenance/Cron, call controls/models, or touch production/Sites/DNS.
 

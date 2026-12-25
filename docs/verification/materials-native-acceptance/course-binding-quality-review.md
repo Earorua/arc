@@ -14,9 +14,9 @@ This review ran only read-only artifact/path/log checks, with exit 0. It indepen
 
 | File | SHA-256 |
 | --- | --- |
-| `course-binding.json` | `2c04bc8a15443703454b704102c6a9c3299d92c1fd198ceeebad6b750853ca67` |
+| `course-binding.json` | `788ed7935a1ecf3589bc57b293bc781f8820dc0f9cd00e4c0e061d296bf3ea11` |
 | `course-reference.current.snapshot.json` | `9a02b60878d5d581353efb66545a56d81c9da254fd59efc3db34456015a8bed8` |
-| `verify-course-binding.mjs` | `8858c7b2c2d4cdf0d28e71d3d23d135659e7fd613da8a3931d34beadfd5d0832` |
+| `verify-course-binding.mjs` | `6c5321968f6a115cf08f487a297e736afabf0687170baf1637a0089bf63233f0` |
 | `verify-course-binding.test.mjs` | `27bb94db6be82a796db9fd77ee49b181349aea87bfbfec88315d4c66390f907a` |
 
 The existing `course-binding-20261119-{capture-final,green-final,verify,lint-final}` logs match their recorded SHA-256 values and exit 0. The reused test log records five passing tests and zero failures; the reused CLI reports `valid: true`. Tests, capture and lint were not rerun. No application or frozen-reference file was edited, and no network, model, migration or deployment action was taken. This PASS does not approve model/product quality, native planning behavior evidence, or the release Gate.

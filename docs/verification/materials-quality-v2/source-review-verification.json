@@ -2,7 +2,7 @@
   "schemaVersion": "materials-quality-v2-source-review-evidence.1",
   "status": "source-layer-reviewed-course-and-candidate-evaluator-pending",
   "recordedAtUtc": "2026-11-07T07:35:41.682Z",
-  "annotationSha256": "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9",
+  "annotationSha256": "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708",
   "draftStatus": "draft-not-approved",
   "sourceReviewPassed": true,
   "annotationToolsQualityReviewPassed": true,
@@ -40,7 +40,7 @@
     "frozenHashesUnchanged": true,
     "productionImports": 0,
     "candidateOutputsRead": 0,
-    "annotationSha256": "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9"
+    "annotationSha256": "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708"
   },
   "annotationMutationChecks": {
     "status": "PASS",
@@ -154,8 +154,8 @@
     "scope": "annotation-structure-only; not a candidate or production scorer"
   },
   "filesSha256": {
-    "annotations.draft.json": "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9",
-    "authoring-notes.md": "1a8705a78c7fa5c328be30e0863efd20ddb7caacc25c136e28c935067aaf605e",
+    "annotations.draft.json": "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708",
+    "authoring-notes.md": "38f8a2a171e6dd24da467908ed47b447ce4b9871226cdf24b3c02a75451d6a4a",
     "validate-annotations.mjs": "6611b36facf987a7f6c1c3c0bad739d04d6c216c621ca34b5bd5e76e6e82a34b",
     "validate-annotation-mutations.mjs": "5fe16d4c7448df00bb3c2ba7220ebf8ee0aaed5b65a7184092abd01b8195083d"
   },

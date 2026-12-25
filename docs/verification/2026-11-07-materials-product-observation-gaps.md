@@ -4,7 +4,6 @@
 
 本批承接已经完成的[独立课程覆盖与候选评分器](2026-11-07-materials-course-candidate-evaluator.md)，已完成本机观测工具、两阶段独立复审、差异审阅与离线服务探针。采集器提交为 `c50badd632e8b6cc73072d2b18c9876d07e34a12`，计划提交为 `59df723`，均仅在本机保存。原课程、来源与评分器冻结文件不改；产品源码不改。
 
-本报告不是新的模型质量报告或 Gate 放行。历史累计仍为 30 次真实推理、0.547151 USD、未决费用 0；R2 普通 0/18、边界 0/6，P1 普通 0/3、边界 0/1 的失败结论保持不变。本批真实模型调用、费用、部署、远程迁移和推送均为零。
 
 ## 课程组件的差异不能混算
 
@@ -29,7 +28,7 @@
 
 冻结的 14 个场景是独立行为契约。它们的抽象 `revision`、`audit`、任务和 Proof 不能未经说明直接当作原生产品记录。实际产品分别持有 document、review draft、selection、context、proposal 与 workspace 版本；一次事实确认增加 document revision，当前学习 workspace 不变，符合事实确认与能力／计划采用分离的设计。
 
-本机实际服务探针已经验证一次合法人工事实确认，以及单项 guided、批量 independent 拒绝、单项 independent 的纯函数边界。后者不证明能力采用已经接通产品入口。独立审阅在真实内存 SQLite 中检查合法计划、完成记录与独立 Proof ledger，并保存完整前后记录，未提交成冻结 14 场景的成绩。逐字段、逐场景绑定见[规划审阅备忘录](materials-product-observations/evidence/product-planning-independent-binding-audit-20261107-v2.md)。
+本机实际服务探针已经验证一次合法人工事实确认，以及单项 guided、批量 independent 拒绝、单项 independent 的纯函数边界。后者不证明能力采用已经接通产品入口。独立审阅在真实内存 SQLite 中检查合法计划、完成记录与独立 Proof ledger，并保存完整前后记录，未提交成冻结 14 场景的成绩。逐字段、逐场景绑定见规划审阅备忘录。
 
 确认的主要结果如下：
 
@@ -41,7 +40,6 @@
 
 ## 观测工具的证据边界
 
-新增 JSON 采集器直接调用生产提取投影和 mapper。输入仅为已明确标识的合成构造资料；引用上下文是 fixture 声明，不是数据库认证记录。投影后的 item 不代表用户已确认；给组件传入显式学习意图不代表实际服务已采用。
 
 采集输入由冻结原文标注单独生成，共 267 个场景：255 个唯一有限词位置、1 份零候选文档和 11 个显式意图变体。生成器只使用原文、来源、输入分类、提示与允许词，不读取课程 topic/coverage 或规划 expectedChanges。单词场景用于定位过滤和映射行为，不是完整提取质量输入。
 
@@ -55,11 +53,11 @@
 | `resume-11-field-3` | configure a Kubernetes cluster | 前缀 `I cannot yet` 命中正向能力否定保护；该保护被复用于保留原词。主题仍应能表达，但不能转成正面能力证据。 |
 | `resume-12-field-1` | 熟悉 SQL，可独立完成报表 | 规范化后的前缀“简介:”不在 heading 白名单，触发 namespace guard。不是对 independent 词的直接检查；仍须保留简介自称及后续核对边界。 |
 
-独立[窄范围复核](materials-product-observations/evidence/product-course-independent-projection-filter-20261107.md)确认三者都通过原始候选/schema，全文和提醒保留，但结构化原词消失。这些位置不能因过滤消失而从独立质量分母中删掉；后续修复需区分中文字边界、标题语境和“保留主题／证明能力”两种语义，不能直接删除否定或权限边界检查。
+独立窄范围复核确认三者都通过原始候选/schema，全文和提醒保留，但结构化原词消失。这些位置不能因过滤消失而从独立质量分母中删掉；后续修复需区分中文字边界、标题语境和“保留主题／证明能力”两种语义，不能直接删除否定或权限边界检查。
 
 ## 验证与证据冻结
 
-[观测凭据](materials-product-observations/observation-verification.json) SHA-256 为 `5bd943b91de1860435c04bce0790fd9ed1d19d13ff59f7fb871addae90d0f0e6`，绑定采集器提交、三个工具文件、独立审阅、输入／输出、运行时版本、83 份原始归档和24组运行日志。另归档6份完整性核对／组装材料。源码脚本以 `.source.txt` 原字节保留，按索引恢复原路径后可复现。
+[观测凭据](materials-product-observations/observation-verification.json) SHA-256 为 `9bcc87a14deef485e7ee0c07b8d8843dc27b13b2d2bbfa9d1dc5e62af1af5678`，绑定采集器提交、三个工具文件、独立审阅、输入／输出、运行时版本、83 份原始归档和24组运行日志。另归档6份完整性核对／组装材料。源码脚本以 `.source.txt` 原字节保留，按索引恢复原路径后可复现。
 
 | 最终检查 | 结果 | 记录 |
 | --- | --- | --- |

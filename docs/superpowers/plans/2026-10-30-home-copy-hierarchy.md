@@ -1,6 +1,5 @@
 # Homepage Copy Hierarchy Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans. The user chose a hero with only the primary promise and relocation of supporting copy. Reuse the existing isolated checkout and established website-only release workflow.
 
 **Goal:** 保留用户喜欢的三句话，减少首屏文字层级。
 

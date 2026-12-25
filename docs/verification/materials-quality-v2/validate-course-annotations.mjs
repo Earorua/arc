@@ -5,7 +5,7 @@ import {
   canonicalJson, captureCourseReference, COURSE_DATA_FILES, COURSE_SCHEMA_FILES, COURSE_TYPE_FILES, sha256,
 } from "./capture-course-reference.mjs";
 
-export const SOURCE_ANNOTATION_SHA256 = "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9";
+export const SOURCE_ANNOTATION_SHA256 = "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708";
 export const COURSE_REFERENCE_SHA256 = "bf458308b5811f60b61f6e5fa24f6910642a7276615f0b212d930d04868d9676";
 const identities = {
   role: { id: "ai-native-full-stack-engineer", version: "2026.07" },

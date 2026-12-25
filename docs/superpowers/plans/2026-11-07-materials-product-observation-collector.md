@@ -12,7 +12,6 @@
 
 The previous source/course references and candidate evaluator are frozen at `f9bd733`. They remain unchanged. Existing component probes found 138 topic differences among 256 authored finite relations, but these include adoption, alias-basis and empty-list representation differences. All 256 positions lack a native task-coverage result. None of these counts is a model quality score.
 
-The new collector observes **constructed synthetic candidates** only. Source records are explicit fixture inputs, not authenticated repository records. Calling the projection does not confirm facts on behalf of a user. Explicit learning-intent options are component stimuli, not evidence of service eligibility or successful adoption. Current historical totals remain 30 real inferences / USD 0.547151 / unsettled 0. This plan authorizes no real model call.
 
 ## Task 1: JSON-only actual-product projection collector
 
@@ -87,4 +86,4 @@ This is a bounded offline continuation of the approved v2.1 design and the compl
 
 Collector commit `c50badd632e8b6cc73072d2b18c9876d07e34a12`: root 36/36, targeted TypeScript and ESLint pass; independent specification 17 groups and code quality 7 groups pass. Collected 267 synthetic component scenarios, preserving three filtered terms and absent native coverage. Independent audits classified the 138 direct-mapper differences and all 14 native planning bindings, including an actual context-only adoption gap. Original product, source/course reference and scorer bytes remain unchanged.
 
-Report: `docs/verification/2026-11-07-materials-product-observation-gaps.md`. Evidence: `docs/verification/materials-product-observations/observation-verification.json` (`5bd943b91de1860435c04bce0790fd9ed1d19d13ff59f7fb871addae90d0f0e6`). Local branch/worktree retained. The specification review records this plan at `59df723`; completion only checks off steps and appends this execution record, without changing the implementation requirements. Full product/model/Gate qualification remains false.
+Report: `docs/verification/2026-11-07-materials-product-observation-gaps.md`. Evidence: `docs/verification/materials-product-observations/observation-verification.json` (`9bcc87a14deef485e7ee0c07b8d8843dc27b13b2d2bbfa9d1dc5e62af1af5678`). Local branch/worktree retained. The specification review records this plan at `59df723`; completion only checks off steps and appends this execution record, without changing the implementation requirements. Full product/model/Gate qualification remains false.

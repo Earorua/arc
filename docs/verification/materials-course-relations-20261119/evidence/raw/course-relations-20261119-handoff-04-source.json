@@ -114,7 +114,7 @@
       "elapsedMs": 1714,
       "logSha256": "00a5bb47cfc11e85d3e74a11d1a3da39ed03ddd2d6f4c79d39d5e788058d26b6",
       "nonLoopbackDenials": 0,
-      "profile": "C:\\Users\\XF\\AppData\\Local\\Temp\\arc-grounded-check-uu8WPa"
+      "profile": "./work/test-profile"
     },
     {
       "label": "quality-qualifier-red-02",
@@ -125,7 +125,7 @@
       "elapsedMs": 1716,
       "logSha256": "dc730171a7d06d896e64c8a2072f912a9decbf4ba682e3c4d9138fde0538910f",
       "nonLoopbackDenials": 0,
-      "profile": "C:\\Users\\XF\\AppData\\Local\\Temp\\arc-grounded-check-5WivVb"
+      "profile": "./work/test-profile"
     },
     {
       "label": "quality-qualifier-green",
@@ -136,7 +136,7 @@
       "elapsedMs": 1660,
       "logSha256": "f5d34c43ffb5d3dc95a1774a07b20121fc1ca4a485cda205da686fc66ccc23b3",
       "nonLoopbackDenials": 0,
-      "profile": "C:\\Users\\XF\\AppData\\Local\\Temp\\arc-grounded-check-NLlxoG"
+      "profile": "./work/test-profile"
     },
     {
       "label": "quality-qualifier-lint",
@@ -147,7 +147,7 @@
       "elapsedMs": 3391,
       "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "nonLoopbackDenials": 0,
-      "profile": "C:\\Users\\XF\\AppData\\Local\\Temp\\arc-grounded-check-2XVbI3"
+      "profile": "./work/test-profile"
     }
   ],
   "remaining": [

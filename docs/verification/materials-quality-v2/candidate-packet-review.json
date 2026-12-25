@@ -25,13 +25,13 @@
     "elapsedMs": 1773,
     "logSha256": "a8df9dcab3eb79fad76e3b271c948fc61630f278c364d3181f56ed967811b28d",
     "nonLoopbackDenials": 0,
-    "profile": "C:\\Users\\XF\\AppData\\Local\\Temp\\arc-grounded-check-t6N7rr"
+    "profile": "./work/test-profile"
   },
   "audit": {
     "schemaVersion": "candidate-v2-quality-whole-packet-audit-1",
     "passed": true,
     "proofPath": "docs/verification/materials-quality-v2/candidate-review-verification.json",
-    "proofSha256": "13c2a2276787653f8a53cb13e08ca09a07d0383c68ab28867dad71c7c5327dd9",
+    "proofSha256": "d98b6281bff0edd4876137ad747fa2192c02c3bdc2a4b04fc467949a4540dacb",
     "candidateCodeCommit": "5d9fa487a09c3747dc10c6e5e739390ef8e06df3",
     "candidateAssets": 12,
     "reviewedReferenceAssets": 9,
@@ -57,15 +57,15 @@
     "reviewedDocuments": [
       {
         "path": "docs/verification/2026-11-07-materials-course-candidate-evaluator.md",
-        "sha256": "c090a613ef1c841af91334010f98940aecdf3349f935276bdae6b88396d689bd"
+        "sha256": "6ef34d3bb01eac45e17a80689932fbee9690d5ec7ecbd61f3a947e2cd7d02ddd"
       },
       {
         "path": "docs/superpowers/plans/2026-11-07-materials-course-and-candidate-evaluator.md",
-        "sha256": "5c3682631a6415f31457ac99d9b2aed9f6a39273960cf36ccc2b47cd8cc8c60f"
+        "sha256": "5fafe9212a15f5133363e6096948e51c56bb33eb602b14a2759bd9233ca9c597"
       },
       {
         "path": "docs/superpowers/plans/2026-11-07-materials-assessment-scope-repair.md",
-        "sha256": "93adc46cf7c3a323474b1f64c3286ffcba6a6462d346f5485f93ad681f8cd967"
+        "sha256": "7199fc3e63a91925f677dc4cfd87313062bc0e064d80bb892ad5a4ae49a7a9ef"
       },
       {
         "path": "docs/verification/2026-11-04-materials-public-release-progress.md",
@@ -77,7 +77,7 @@
       },
       {
         "path": "docs/verification/2026-11-07-materials-assessment-scope-repair.md",
-        "sha256": "98239bd9b7bc1977f831cdc07ce816d096f97e1bed4bc1184737a7825066b5f0"
+        "sha256": "e3067a3d379214754710bdbf976cf5085cd5251f779691bc27f4677f04083a64"
       }
     ],
     "limits": [

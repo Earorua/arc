@@ -1,6 +1,5 @@
 # Arc v8 候选字段与搜索计数安全诊断
 
-状态：**2026-09-11 用户已明确回复“批准”，进入本地实施；不包含新的付费请求。** 不再重复索取本方案批准；其后关于 Completion 标签的提问是并行协助，不撤销批准。
 
 实施完成：2026-09-11 两项 TDD、先规格后质量安全双审及最终独立整合审查均 READY。Root 635 项相关测试、非增量类型、定向 lint/build、25 项指纹核对通过；本地诊断验收完成，真实 Research 未因此通过。证据见 `../../operations/v8-candidate-field-diagnostics-validation-2026-09-11.md`。
 
@@ -57,7 +56,6 @@ code 白名单为 invalid-type / invalid-value / invalid-format / too-small / to
 - `scripts/live-research/validation.ts`：仅本地注入、复制新字段，默认离线流程可观察。
 - 新增/调整相关测试与本地证据文档。profile、launcher、runner、生产 service-factory、包/来源验证器、D1/R2 schema 与预算契约不修改。
 
-已有 Summary 原文件保持原字节。只用合成 fixture 进行本轮验证。若用户能取得本次模型正文，再由用户明确选择交付方式并做本地内存重放；本设计不添加会读取剪贴板、扫描日志、恢复响应或索取 Key 的自动流程。官方说明正文位于 Logs 的 Completion，且仅保存启用 Input & Output Logging 后的请求；现在开启不会补回本次，本轮不更改这个设置。若正文不可取得，则记录限制，不能为取得正文自动调用 Provider。
 
 ## TDD 与验收
 

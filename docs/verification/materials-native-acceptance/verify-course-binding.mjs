@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const defaultRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const bindingPath = "docs/verification/materials-native-acceptance/course-binding.json";
-const bindingSha256 = "2c04bc8a15443703454b704102c6a9c3299d92c1fd198ceeebad6b750853ca67";
+const bindingSha256 = "788ed7935a1ecf3589bc57b293bc781f8820dc0f9cd00e4c0e061d296bf3ea11";
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const fail = (message) => { throw new Error(`course-binding-integrity: ${message}`); };
 

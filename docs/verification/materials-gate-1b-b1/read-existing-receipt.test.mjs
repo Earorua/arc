@@ -17,9 +17,9 @@ function input(t) {
     sourceResult:{mode:'authorized-single-receipt',postCount:1,pair:{chat:{id:sha(id)}}}};
 }
 const metadata = () => ({data:{id,model:'moonshotai/kimi-k3.1-pro-20261023',provider_name:'Moonshot AI',
-  native_tokens_prompt:553,native_tokens_completion:1840,native_tokens_reasoning:1745,total_cost:0.019506,
+  native_tokens_prompt:512,native_tokens_completion:1600,native_tokens_reasoning:1400,total_cost:0.014321,
   provider_responses:[{status:200,endpoint_id:'a3fafaac-f097-4ef1-86b3-842854dad5c6',provider_name:'Moonshot AI'}],
-  latency:2379,generation_time:62886,private_unneeded_field:key}});
+  latency:1500,generation_time:40000,private_unneeded_field:key}});
 
 test('reads only the bound existing generation once and keeps canonical model unchanged', async t => {
   const args=input(t); let calls=0;
@@ -29,7 +29,7 @@ test('reads only the bound existing generation once and keeps canonical model un
   const result=await readExistingReceipt({...args,fetch});
   assert.equal(result.status,'captured'); assert.equal(result.httpStatus,200); assert.equal(result.inferenceRequests,0);
   assert.equal(result.generation.data.model,'moonshotai/kimi-k3.1-pro-20261023');
-  assert.equal(result.generation.data.id,sha(id)); assert.equal(result.generation.data.total_cost,0.019506);
+  assert.equal(result.generation.data.id,sha(id)); assert.equal(result.generation.data.total_cost,0.014321);
   assert(!readFileSync(join(args.directory,'result.json'),'utf8').includes(key));
   await assert.rejects(readExistingReceipt({...args,fetch})); assert.equal(calls,1);
 });

@@ -1,0 +1,38 @@
+{
+  "chat": {
+    "id": "094a1d3acc1b2ab110a7e01334b9d3b73524d121f0ff54033b11d340113f69fa",
+    "model": "moonshotai/kimi-k3.1-pro",
+    "provider": "Moonshot AI",
+    "usage": {
+      "prompt_tokens": 512,
+      "completion_tokens": 1600,
+      "cost": 0.014321,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 1400
+      }
+    }
+  },
+  "generation": {
+    "data": {
+      "id": "094a1d3acc1b2ab110a7e01334b9d3b73524d121f0ff54033b11d340113f69fa",
+      "model": "moonshotai/kimi-k3.1-pro-20261023",
+      "provider_name": "Moonshot AI",
+      "provider_responses": [
+        {
+          "status": 200,
+          "endpoint_id": "a3fafaac-f097-4ef1-86b3-842854dad5c6",
+          "provider_name": "Moonshot AI"
+        }
+      ],
+      "native_tokens_prompt": 512,
+      "native_tokens_completion": 1600,
+      "native_tokens_reasoning": 1400,
+      "total_cost": 0.014321,
+      "latency": 1500,
+      "generation_time": 40000
+    }
+  }
+}

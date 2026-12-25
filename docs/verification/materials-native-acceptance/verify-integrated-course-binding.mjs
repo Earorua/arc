@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const defaultRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const bindingPath = "docs/verification/materials-native-acceptance/course-binding.integrated.json";
-const bindingSha256 = "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a";
+const bindingSha256 = "5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6";
 const hash = value => createHash("sha256").update(value).digest("hex");
 const fail = message => { throw new Error(`integrated-course-binding: ${message}`); };
 async function checked(root, descriptor, reason = "pinned bytes differ") {

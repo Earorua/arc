@@ -14,14 +14,14 @@
 
 - 日期：2026-11-04，Asia/Shanghai；本次按 v2.1 的 AI 优先要求修订。
 - 正常流程以 AI 预填为主，用户核对修改；人工填写仅作拒绝外发、失败、额度不足或服务不可用时的兜底。阶段 0 的假 Provider 验证不等于真实模型质量合格。
-- 依据：[v2.1 设计方案](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)，重点对应第 5–6、9–12、16.1、17–18 节。
-- 后续计划：[阶段 1：AI 分析与个性化规划闭环](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/plans/2026-11-04-arc-private-materials-phase-1.md)。
-- **状态：阶段 0 已完成；Gate 0 通过。**最终验证为 14 个测试文件、318 项通过，TypeScript 与本次改动的 ESLint 通过。详见 [验收结果](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-11-04-materials-phase-0-results.md)。
+- 依据：[v2.1 设计方案](../specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)，重点对应第 5–6、9–12、16.1、17–18 节。
+- 后续计划：[阶段 1：AI 分析与个性化规划闭环](2026-11-04-arc-private-materials-phase-1.md)。
+- **状态：阶段 0 已完成；Gate 0 通过。**最终验证为 14 个测试文件、318 项通过，TypeScript 与本次改动的 ESLint 通过。详见 [验收结果](../../verification/2026-11-04-materials-phase-0-results.md)。
 - 本计划中的阶段 0 Create / Modify 已落实为隔离契约和本地探针；阶段 1 未开始，未部署、未调用真实模型。
-- APP_ROOT：[ui-warm-precision](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision)。下文代码路径均相对此目录。
+- APP_ROOT：ui-warm-precision。下文代码路径均相对此目录。
 - 核对的分支：`codex/refine-home-copy-hierarchy-20261030`；HEAD：`63d7b2ee5533fe8e8a6e3077f30198f8cfd3d753`。
 - 实施分支：`codex/materials-phase-0-20261104`；沿用原应用工作树，本地保留供审阅。
-- 最近应用发布提交为 `b913e8182c293b11e473291adccff429ff99bbd6`；[10 月 30 日验收记录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-10-30-home-copy-hierarchy.md)是发布记录依据，不能替代执行当天的线上核对。
+- 最近应用发布提交为 `b913e8182c293b11e473291adccff429ff99bbd6`；[10 月 30 日验收记录](../../verification/2026-10-30-home-copy-hierarchy.md)是发布记录依据，不能替代执行当天的线上核对。
 - 应用迁移目前截至 `0013_learning_agents.sql`。新增迁移拟为 `0014_private_materials.sql`；若执行时编号已占用，先统一更新两份计划及测试引用，再生成迁移。
 - 原外层研究工作树不作为应用实施目录。现有未提交修改应保留；仅提交本任务明确列出的文件。
 
@@ -71,7 +71,7 @@
 | Create | `tests/db/materials-transaction-probe.test.ts`、`tests/fixtures/documents/transaction-probe.sql` | 独立 SQL 机制与故障回滚探针，不是正式迁移 |
 | Create | `tests/server/materials-fixture.test.ts` | 旧引擎基线和冻结规划样例合法性 |
 
-参考但本阶段不修改：[规划服务](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/planning/service.ts)、[D1 规划仓储](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/planning/d1-planning-repository.ts)、[路径构建器](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/lib/planning/path-builder.ts)、[事件归约器](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/lib/planning/event-reducer.ts)、[Setup 草稿](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/components/setup/setup-draft.ts)、[现有 Research Workflow](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/worker/research-executor/workflow.ts)。
+参考但本阶段不修改：[规划服务](../../../app/server/planning/service.ts)、[D1 规划仓储](../../../app/server/planning/d1-planning-repository.ts)、[路径构建器](../../../app/lib/planning/path-builder.ts)、[事件归约器](../../../app/lib/planning/event-reducer.ts)、[Setup 草稿](../../../app/components/setup/setup-draft.ts)、[现有 Research Workflow](../../../worker/research-executor/workflow.ts)。
 
 ## 4. 先冻结的实施决策
 

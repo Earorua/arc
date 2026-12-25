@@ -2,7 +2,7 @@ PASS — independent Task B specification and evidence-reuse review, 2026-11-19.
 
 The original fourteen cases remain usable as semantic evidence for their unchanged service and adoption boundaries, supplemented by the two newly collected cases for the changed course relations. The corrected checker accurately describes the recorded priority contract. No additional native case or probe is necessary for this bounded acceptance. This is not a claim that the fourteen cases ran again, that old and current serialization is identical, or that current live-model quality, the adapter binding, Gate authorization or release acceptance is complete.
 
-Reviewed the Task B plan, prior `planning-integration-reuse-review.md`, Task A initial/03/04 specification history and final quality review, actual application and harness diffs, original fourteen-case assertions and inputs, and both new raw traces/snapshots. Task A remains frozen at handoff `course-relations-20261119-handoff-04-source.json`, SHA-256 `1cb8c9732eb0f9303f0ffcb170c49b8e543c1921eebe9071e6534d330034009e`. The final Task A specification/quality memos hash to `28ac05bc48bbf502fc294d4d8b86baaaea39035be9fe4583ab09f4cd4d0f7197` and `692fa8933d31ad2afee986f77146ff208f5b98276ade4cb764e9a26fad285c2a` respectively.
+Reviewed the Task B plan, prior `planning-integration-reuse-review.md`, Task A initial/03/04 specification history and final quality review, actual application and harness diffs, original fourteen-case assertions and inputs, and both new raw traces/snapshots. Task A remains frozen at handoff `course-relations-20261119-handoff-04-source.json`, SHA-256 `a3ad4cf6d6bbb517ef5427cdbdf950ecb63398e4eda5092c5fae6d170d577f85`. The final Task A specification/quality memos hash to `166d6ff298d7f85e320f2d5166863829288d1a163e6ac58ce1c91b5fd6b106c0` and `8b51b1a1ae081087260483f5e63b1353d13cc129b588603ced175dd7602afc79` respectively.
 
 ### Exact source comparison
 
@@ -56,9 +56,9 @@ New raw artifacts are under `work/grounded-verification/course-relations-native-
 
 | Artifact/tool | SHA-256 |
 | --- | --- |
-| New `manifest.json` | `b3457d1329698e782a54cf34d2fe5dd2b85df5427420d5ed586ccd4c208f859f` |
+| New `manifest.json` | `7ad67e2468d3dc87a97affd1fae0306d687b1be8314b57d35b5302d6693c0fe8` |
 | New closure digest | `082a0c57898cc92af1d1264dea9632d124b0db5139422d230cc64ef649fb0212` |
-| New `collection.json` | `4484d5660fdd39a99fde3c6bc3323e68ec17641d8c5f68fde8a3b313f665aabe` |
+| New `collection.json` | `cac25cd47ba3dc063ec182fd4c74b7677a4d0ddd6bfb5400df6afeefd8e07408` |
 | Accepted-replacement raw case | `6c3aab9d459127341b302f7ad310cfd499b10c6926974a84d59ca8725b864032` |
 | Secondary-JD raw case | `8fd219e4ee68c9705237e1ae70eb39e19cd3eb670bcec63bb8f053a9ce37d37e` |
 | Bundled `worker.mjs` | `f8279606331b061e778691295229ce086d1dc17a3536e074d7ae3b587da3ec2f` |
@@ -66,14 +66,14 @@ New raw artifacts are under `work/grounded-verification/course-relations-native-
 | New `planning-worker.ts` | `09fcc107091944215394f6f041bd5abf116b0242dafc808e91c1be23a357d3ca` |
 | New `collect.mjs` | `c2faba2c738216dbad301f7432fb8d8c70d4df0e11d6cabf6a2bd59aaa2d48ca` |
 | Initial `check.mjs` | `0be6ac72c6fcb5d5d0e7e18a9f9f5a9f61055fa289936036841bdbe28c80c2e6` |
-| Initial failed `check.json` | `50ec4560eafeb722bdfdb1f52b49e0ad9922f20e5271fca8c47f698ab03efc37` |
+| Initial failed `check.json` | `26fa03735c8cbe473c7a9c21550d95c0d2792bef06944faab7d477668201f540` |
 | `check-revision-02.mjs` | `df2b741925f964374f0e2dd176ce33bc22fa6a56f1ca3f6238dc76e8e35ebacf` |
-| `check-revision-02.json` | `896e2e16db55e0b0390ab26c74f78bfe9f323e77428db48aa45e548d3fd2d1e0` |
+| `check-revision-02.json` | `3b350364387c6a50a0248125e946884f5ca0e3a068f36a1ec171909b44dceae7` |
 | Collector wrapper raw log | `d9ae04e08ccf9367387d1661505e27a350c7117ba65d7618325de82aef3c9896` |
-| Initial failed-check wrapper raw log | `fccda646ca62af6c103086e459aba9242484e8e0a8bd8c00a94cb911251368ec` |
-| Revised-check wrapper raw log | `ed900a2034d2cba566734f8365d72bfc750dba8e663fd588dde2807952c81319` |
+| Initial failed-check wrapper raw log | `a715318b89b4c7f5d2b75ccfdaf0c27fc1be982c8ffb8386a385553ef7bce245` |
+| Revised-check wrapper raw log | `62a4a90da6fa3cdd17dcad3e976d71f44a65816346999b4a92553dc94b28250b` |
 
-The three wrapper exits are 0, 1 and 0 respectively; every raw-log hash matches its wrapper receipt. The old manifest remains `c65d84b1048dbad28f0eea7e21e81c77c4c577b43c0bb67ab77fb978fd1b6d4d`, closure digest `c82c4fb905f089c9f62ddd3280be5e51d1bd355d5bc756fd3823b8fb31a993a3`, collection `59dd39a5589d626cbc2074f58b1be9ee07df529495088090971a0535aa72401b`, check result `d9026957497342116e47e7c77071839fe669119b33958adf89c304fc216461de`, and checker `51ce03f02fceefb4fac44c1fe7b2f7f4176177760fc6442904fdd3b0a62ce124`. Its input and worker hashes remain `1dc54a3f857cf2d03940005e48bbe7e5a6993d83e6b659638e28eeb936c40064` and `7d82e3e0ac65c21bd8934b7d0f7e63e995849512371b0b08540c94dd9c72e201`.
+The three wrapper exits are 0, 1 and 0 respectively; every raw-log hash matches its wrapper receipt. The old manifest remains `c65d84b1048dbad28f0eea7e21e81c77c4c577b43c0bb67ab77fb978fd1b6d4d`, closure digest `c82c4fb905f089c9f62ddd3280be5e51d1bd355d5bc756fd3823b8fb31a993a3`, collection `59dd39a5589d626cbc2074f58b1be9ee07df529495088090971a0535aa72401b`, check result `cbe124e51dfe0bc0e619b70a7c5f6fe0c0078d4da5a36ac3b876593f6586e87d`, and checker `51ce03f02fceefb4fac44c1fe7b2f7f4176177760fc6442904fdd3b0a62ce124`. Its input and worker hashes remain `1dc54a3f857cf2d03940005e48bbe7e5a6993d83e6b659638e28eeb936c40064` and `7d82e3e0ac65c21bd8934b7d0f7e63e995849512371b0b08540c94dd9c72e201`.
 
 The reused 50-test and 128-test raw logs independently match `9bc93564fecdc09e7b6a57ed1978e754ded21257ff84b6bc5b69d242f3619c10` and `5f456b627d18fd49756cec05e6ae0769652fac75fa49e4291d087c9728e53a48`. Later delimiter-only Task A corrections retain their separately reviewed targeted evidence; those counts are not presented as fresh runs on handoff 04.
 

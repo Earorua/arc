@@ -26,8 +26,8 @@ The collector notes distinguish direct tool output for types/lint/syntax from sa
 | `planning-worker.ts` | `7d82e3e0ac65c21bd8934b7d0f7e63e995849512371b0b08540c94dd9c72e201` |
 | `collect-planning.mjs` | `ef747d47f4fc6305b0c3ccaa800c7e9eefb1d0fa15e8224b2b5a47ef3686b2d6` |
 | `check-planning.mjs` | `51ce03f02fceefb4fac44c1fe7b2f7f4176177760fc6442904fdd3b0a62ce124` |
-| Recorded native check | `d9026957497342116e47e7c77071839fe669119b33958adf89c304fc216461de` |
-| UI supplement manifest | `79c7bef78ecae875dbbfad70fa99a1c4e2314af37a726024c65a22c28f095675` |
-| Lossless native ZIP | `e2729128e5dad7f09f16b2955ce4daf8c7ddf2a53a34efcafc34a2cb293627ae` |
+| Recorded native check | `cbe124e51dfe0bc0e619b70a7c5f6fe0c0078d4da5a36ac3b876593f6586e87d` |
+| UI supplement manifest | `fa8546a120419b160e2078b84e1e0ced389632f5d2f63f38c017c1eaed90f807` |
+| Lossless native ZIP | `2bec4137c78732ac708023091b65015d859b966966a97dadfeb37b74bd3554ed` |
 
 Only this review memo was written. Product code, collector/checker, frozen inputs, original results and prior reviews were not edited.

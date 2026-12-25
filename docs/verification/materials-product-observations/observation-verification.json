@@ -18,17 +18,17 @@
     },
     {
       "path": "docs/verification/materials-product-observations/collector-protocol.md",
-      "sha256": "90007da618ee8c070bb657acd78a6b1688ae83c98b22c9ef554109bd647d9238"
+      "sha256": "789d0ed73c7c546ad2c1087b4c636b9d9bc8eac67416426ee692ea9353b02658"
     }
   ],
   "immutableReferences": [
     {
       "path": "docs/verification/materials-quality-v2/candidate-review-verification.json",
-      "sha256": "13c2a2276787653f8a53cb13e08ca09a07d0383c68ab28867dad71c7c5327dd9"
+      "sha256": "d98b6281bff0edd4876137ad747fa2192c02c3bdc2a4b04fc467949a4540dacb"
     },
     {
       "path": "docs/verification/materials-quality-v2/candidate-packet-review.json",
-      "sha256": "ee28292e3a11daede42630c5c9db757ea9aeb7b247aabffd875b7e8339f33a9d"
+      "sha256": "a7e4a7e224daec5cedee117eb9a9a3d2956d0de6fae0a7a14360d037a71835ff"
     },
     {
       "path": "docs/verification/materials-assessment-scope/source-manifest.json",

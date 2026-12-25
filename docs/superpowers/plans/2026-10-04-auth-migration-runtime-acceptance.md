@@ -12,7 +12,7 @@
 
 ## Authority, working directory, and execution rules
 
-Work only in `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-cloudflare-migration`, branch `codex/v8-cloudflare-migration`. The drafting baseline is `f37b3f210cb1d16ace7ab4a03420486523216c63`. Parent requirements are `docs/superpowers/specs/2026-10-04-auth-migration-rehearsal-design.md` and `docs/superpowers/specs/2026-09-22-arc-cloudflare-migration-design.md`; C1/C2 evidence and source audit are in `docs/superpowers/plans/2026-10-04-auth-migration-rehearsal.md`.
+Work only in `.`, branch `codex/v8-cloudflare-migration`. The drafting baseline is `f37b3f210cb1d16ace7ab4a03420486523216c63`. Parent requirements are `docs/superpowers/specs/2026-10-04-auth-migration-rehearsal-design.md` and `docs/superpowers/specs/2026-09-22-arc-cloudflare-migration-design.md`; C1/C2 evidence and source audit are in `docs/superpowers/plans/2026-10-04-auth-migration-rehearsal.md`.
 
 This refines approved tests, not product design. Do not change production source, migrations, dependencies, engines, auth settings, public routes, or actual resources. Do not read `.env`, private/Wrangler auth files, secrets, or real user data. Do not build, deploy, call a provider, use an HTTP listener, push, or perform cloud writes. Five Dashboard secrets and live-login verification remain user/external prerequisites. Tests contain explicit synthetic credentials, explicit secret rotation configuration, disabled telemetry, a fixed Date clock, and a deny-and-assert global fetch guard. SQLite experimental warnings are acceptable; unexpected network use is a failure.
 

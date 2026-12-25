@@ -19,7 +19,7 @@ O = `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261013-gua
 - O `no-start-r1/linkage.json`, SHA `14ab663b759a689a20e3983959c27fb38c3e03d8265263e8636247c24d0736e3`.
 - O `schema-expectations-r1.json`, SHA `9db59bb75e827322a98525df801cd5e2bdc614f53b956cac8afdb8f76717f7e8`. This is expected state only, not cloud evidence. Verify its schema/counts/seeds against its original pinned SQL oracle and all migration hashes/bytes, not just a result label.
 - Migration manifest `outputs/local-durable-executor-20261012/successor-preparation/migration-hashes.json`, SHA `66e8d032462102db9ce174d841ad2572b34ed6b36238c8538598e67ceecd1d60`. Site13, executor5; preserve existing role directories and ordered contiguous names. No copies or changes.
-- Actual Site D1 `eda666b8-6d49-4c3b-aa45-59eb9ff2bf74`, executor D1 `a480e7d5-c008-46da-99bf-ca2422c06621`; exact names/roles from accepted manifests. Refuse every old D1 target.
+- Actual Site D1 `REPLACE_WITH_RESOURCE_ID`, executor D1 `REPLACE_WITH_RESOURCE_ID`; exact names/roles from accepted manifests. Refuse every old D1 target.
 
 ## Task 1: Prepare bounded apply and readback tools
 

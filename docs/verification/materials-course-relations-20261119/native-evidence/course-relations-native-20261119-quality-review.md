@@ -1,6 +1,6 @@
 PASS — bounded Task B native evidence and reuse quality review, 2026-11-19.
 
-No actionable defect found in the reviewed collector, corrected checker, two captured native cases or stated historical reuse boundary. Reviewed actual tool source, checker revision, fixed inputs, raw traces/tables and hash bindings after specification PASS (`513705870630b314c9c894f6ebc42d90584772a2c76c8c6526231cd2c0726a9e`). Task A remains pinned to handoff 04 SHA-256 `1cb8c9732eb0f9303f0ffcb170c49b8e543c1921eebe9071e6534d330034009e` and its accepted quality review `692fa8933d31ad2afee986f77146ff208f5b98276ade4cb764e9a26fad285c2a`.
+No actionable defect found in the reviewed collector, corrected checker, two captured native cases or stated historical reuse boundary. Reviewed actual tool source, checker revision, fixed inputs, raw traces/tables and hash bindings after specification PASS (`95833b51df5ddb2152ce718c2537de251a710685eac5af34db6061a5854e6a90`). Task A remains pinned to handoff 04 SHA-256 `a3ad4cf6d6bbb517ef5427cdbdf950ecb63398e4eda5092c5fae6d170d577f85` and its accepted quality review `8b51b1a1ae081087260483f5e63b1353d13cc129b588603ced175dd7602afc79`.
 
 The collector creates fresh local D1/R2 instances, applies the sixteen recorded migrations, rejects outbound workerd requests, freezes the source before/after collection, uses exclusive artifact creation and stops after a failed case or outbound attempt. The actual collection contains the exact two distinct requested case IDs, both collected once, with no missing case, outbound attempt or source drift. Independently reconciled all 147 source hashes, infrastructure/migration/runtime-package hashes, bundle, two raw artifacts and closure/runtime digests. The derived worker is byte-identical to the accepted original after its provenance comment and exactly three declared v2-to-v3 policy-symbol substitutions.
 
@@ -26,9 +26,9 @@ New helper `app/lib/materials/course-relation-scope.ts`: `461093918e389e2c5ba5b9
 
 | New evidence/tool | SHA-256 |
 | --- | --- |
-| `manifest.json` | `b3457d1329698e782a54cf34d2fe5dd2b85df5427420d5ed586ccd4c208f859f` |
+| `manifest.json` | `7ad67e2468d3dc87a97affd1fae0306d687b1be8314b57d35b5302d6693c0fe8` |
 | Source closure digest | `082a0c57898cc92af1d1264dea9632d124b0db5139422d230cc64ef649fb0212` |
-| `collection.json` | `4484d5660fdd39a99fde3c6bc3323e68ec17641d8c5f68fde8a3b313f665aabe` |
+| `collection.json` | `cac25cd47ba3dc063ec182fd4c74b7677a4d0ddd6bfb5400df6afeefd8e07408` |
 | Accepted-replacement raw case | `6c3aab9d459127341b302f7ad310cfd499b10c6926974a84d59ca8725b864032` |
 | Secondary-JD raw case | `8fd219e4ee68c9705237e1ae70eb39e19cd3eb670bcec63bb8f053a9ce37d37e` |
 | `collect.mjs` | `c2faba2c738216dbad301f7432fb8d8c70d4df0e11d6cabf6a2bd59aaa2d48ca` |
@@ -36,10 +36,10 @@ New helper `app/lib/materials/course-relation-scope.ts`: `461093918e389e2c5ba5b9
 | `planning-worker.ts` | `09fcc107091944215394f6f041bd5abf116b0242dafc808e91c1be23a357d3ca` |
 | Bundled `worker.mjs` | `f8279606331b061e778691295229ce086d1dc17a3536e074d7ae3b587da3ec2f` |
 | Initial `check.mjs` | `0be6ac72c6fcb5d5d0e7e18a9f9f5a9f61055fa289936036841bdbe28c80c2e6` |
-| Initial failed `check.json` | `50ec4560eafeb722bdfdb1f52b49e0ad9922f20e5271fca8c47f698ab03efc37` |
+| Initial failed `check.json` | `26fa03735c8cbe473c7a9c21550d95c0d2792bef06944faab7d477668201f540` |
 | `check-revision-02.mjs` | `df2b741925f964374f0e2dd176ce33bc22fa6a56f1ca3f6238dc76e8e35ebacf` |
-| `check-revision-02.json` | `896e2e16db55e0b0390ab26c74f78bfe9f323e77428db48aa45e548d3fd2d1e0` |
+| `check-revision-02.json` | `3b350364387c6a50a0248125e946884f5ca0e3a068f36a1ec171909b44dceae7` |
 
-Collector, initial-check and revised-check wrapper exits are respectively 0/1/0. Their raw-log hashes independently match `d9ae04e08ccf9367387d1661505e27a350c7117ba65d7618325de82aef3c9896`, `fccda646ca62af6c103086e459aba9242484e8e0a8bd8c00a94cb911251368ec` and `ed900a2034d2cba566734f8365d72bfc750dba8e663fd588dde2807952c81319`.
+Collector, initial-check and revised-check wrapper exits are respectively 0/1/0. Their raw-log hashes independently match `d9ae04e08ccf9367387d1661505e27a350c7117ba65d7618325de82aef3c9896`, `a715318b89b4c7f5d2b75ccfdaf0c27fc1be982c8ffb8386a385553ef7bce245` and `62a4a90da6fa3cdd17dcad3e976d71f44a65816346999b4a92553dc94b28250b`.
 
 Reviewer activity was read-only source/hash/raw-record inspection and this memo. No checker, native collection, test suite, product probe, model/network call, source/test edit, staging or commit was performed. An explicitly reviewed current-loader/source-reuse binding and final application acceptance remain separate. This verdict does not grant model qualification, paid authorization, migration, deployment or release.

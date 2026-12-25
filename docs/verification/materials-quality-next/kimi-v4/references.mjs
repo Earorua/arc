@@ -15,18 +15,18 @@ const reviewedModules = [
 ];
 const reviewedCommit = "eb5f7f149be306f2e18e02e770146bb49ca4d953";
 const receiptFile = { path: native + "/v4-offline-20261204.json",
-  sha256: "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc" };
+  sha256: "c0f377b62ee0397e879f5f40e8d5196b13a2654bd24bfd1112f6d3a63bdb6501" };
 const currentFile = { path: native + "/v4-offline-20261213.json",
-  sha256: "f3b77f80e0f3ad3d66dedf0e0eb43744d77ec757aa4bb064e406edeae0f88389" };
+  sha256: "384a1cbd4a356613f6a934f86d9959f02902ec8726e8e97733c9e737e64dc548" };
 const mappingFiles = ["app/lib/materials/course-relation-scope.ts", "app/lib/materials/course-task-coverage.ts",
   "app/lib/materials/skill-mapper.ts"];
 const admissionFile = { path: "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json", sha256: "6b98ce69df708613785e0598b7c7ba796128f69b29b21782d23a8f02d6cb9a30" };
 const retryFile = { path: "docs/verification/materials-quality-next/kimi-v4/receipt-retry-review.json", sha256: "9e5f51316f62b6704f53168bb972b05fe0bf929c0b63ada62f87efc4249c53e2" };
-const nominationFile = { path: "docs/verification/materials-quality-next/kimi-v4/nomination-review.json", sha256: "bfdb185196e47544cff1400726d028c3918bbdc91e45b2eab65a09dfb7b3a484" };
-const taskPhraseFile = { path: "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json", sha256: "1242c2033c2fea36b7c3a5b260289ced4a45332fcb22882b2a7a80f898e518a7" };
-const clauseFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-coverage-review.json", sha256: "f6ecd94f0f513f351b9d18cefc19a513fb26990bb0980be25cc16d11a59caa38" };
-const decoderFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json", sha256: "944ff23acd31943b80a5eeaf5083d32345707fa0deb4bb68bfe0230d75a86c19" };
-const contributionFile = { path: "docs/verification/materials-quality-next/kimi-v4/contribution-scope-review.json", sha256: "0da462c7e22869d31f653e1cde081e32e07586972a6ba563deb325c8fd6dc33c" };
+const nominationFile = { path: "docs/verification/materials-quality-next/kimi-v4/nomination-review.json", sha256: "c853f9e683d9e18bccdbe979b6dd2fd1350b8452b9db0ecc72bdf7c82c159ad6" };
+const taskPhraseFile = { path: "docs/verification/materials-quality-next/kimi-v4/task-phrase-review.json", sha256: "91eb00c3ea9680cd7357bbf97dbab7799efbf5be0bc12104d2dd5b82bf0be7ec" };
+const clauseFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-coverage-review.json", sha256: "4831afef0b110b41cfb465ce620fe910ee0520798ed8bb73cc904e5e37f5e027" };
+const decoderFile = { path: "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json", sha256: "2c305673a42cd2b2ce8074a7cc794b3046e7f291d90b3098a5eca4d8a8343933" };
+const contributionFile = { path: "docs/verification/materials-quality-next/kimi-v4/contribution-scope-review.json", sha256: "4ab6f0a38a9269f68ebd733320c786836cba9cd11bc016d5e5d635b5d32fbcf9" };
 const verified = new WeakMap();
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 const git = args => execFileSync("git", ["--no-lazy-fetch", "--no-replace-objects", ...args], { cwd: defaultRoot, windowsHide: true,
@@ -118,7 +118,11 @@ function nativeObservations(receipt, archive, rechecked) {
   const manifest = json("manifest.json", result.manifestSha256);
   const collection = json("collection.json", result.indexSha256);
   const firstCheck = json("check.json", result.checkSha256);
-  const ui = json("english-ui.json", receipt.ui.resultSha256);
+  // Preserve the original UI identity embedded in the historical worker and its cases.
+  // A separately pinned report differs only in the machine-dependent Vitest filename.
+  const ui = json("english-ui.json", receipt.publicUiReportSha256);
+  assert.equal(ui.testResults.length, 1);
+  assert.equal(ui.testResults[0].name, receipt.ui.uiTestPath);
   assert.deepEqual(JSON.parse(byName.get("ui-binding.json")), receipt.ui);
   assert.ok(ui.success && ui.numTotalTests === 6 && ui.numPassedTests === 6);
   assert.deepEqual(manifest.inputDocument, json("planning-inputs.json", result.inputSha256));
@@ -205,7 +209,15 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
   // historical Git objects remain verifiable as subsequent run tools evolve.
   committed(historical.originalReceipt.commit, historical.originalReceipt);
   committed(receipt.harnessPreparer.sourceCommit, receipt.harnessPreparer);
-  committed(reviewedCommit, add(agreement.generator));
+  // Check the historical generator independently. The public generator must be
+  // identical except for the hash of the path-sanitized planning receipt.
+  const reviewedGenerator = committed(reviewedCommit, agreement.generator).toString("utf8");
+  const originalPin = "443ed4d3d35034c100487a9d5d6331e8caa3ec5835d9b087a649e6ef68c3fc3c";
+  assert.equal(reviewedGenerator.split(originalPin).length, 2);
+  const publicReceipt = await read({ path: native + "/planning-acceptance-receipt.json",
+    sha256: "4eccab2bcc6ba7bab3bc87862ddbd39d6eab5c3130b84101b43911c9cf855dea" });
+  const publicGenerator = reviewedGenerator.replace(originalPin, hash(publicReceipt));
+  await read({ path: agreement.generator.path, sha256: hash(publicGenerator) });
   committed(reviewedCommit, historical.regressionTests);
   add(agreement.verifier);
 

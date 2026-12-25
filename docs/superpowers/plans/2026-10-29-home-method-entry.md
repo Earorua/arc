@@ -1,6 +1,5 @@
 # Homepage Method Entry Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans. User authorized removing homepage duplicates; reuse the isolated checkout and established release workflow.
 
 **Goal:** 首页只保留一个学习方法页面入口，并清楚区分页面跳转和页内浏览。
 

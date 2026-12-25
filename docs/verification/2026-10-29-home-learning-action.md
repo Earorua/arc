@@ -41,7 +41,7 @@
 
 ## 本地证据
 
-发布和测试记录：`D:/CodexTemp/arc-home-entry-20261029/`。
+发布和测试记录：`.`。
 
 用户可查阅的报告、测试摘要与截图：项目根目录 `outputs/experience-home-entry-20261029/`。
 

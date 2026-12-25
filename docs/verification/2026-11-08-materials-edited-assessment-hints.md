@@ -1,6 +1,6 @@
 # 编辑后能力建议的离线验收
 
-本批离线验收已通过并归档，发布Gate仍未完成。源码为`113a9c5775433b8a07006c20b8ebab5809954f8c`；999文件源码摘要为`24bf6586f377e79cacf7f65b73a43bd70c514a7bbebb08229ece9a30ce0446fa`。306份原始证据已逐文件校验复制，[归档清单](materials-edited-assessment-hints/verification.json)摘要为`305395d3ff1953f6c4e6e708000897d51d6dfc51400ad72293f32af895804d19`。
+本批离线验收已通过并归档，发布Gate仍未完成。源码为`113a9c5775433b8a07006c20b8ebab5809954f8c`；999文件源码摘要为`24bf6586f377e79cacf7f65b73a43bd70c514a7bbebb08229ece9a30ce0446fa`。306份原始证据已逐文件校验复制，归档清单摘要为`305395d3ff1953f6c4e6e708000897d51d6dfc51400ad72293f32af895804d19`。
 
 ## 用户可见的变化
 
@@ -40,12 +40,10 @@
 
 上述新检查出站拦截均为0；本地合成提供方响应不是真实模型调用。最终全仓完成后再次核对，原工作树和新副本的999个文件均与已测摘要一致。26份冻结参考和已批准v2.1规格保持原字节，当前85个课程依赖与本批单独采集的依赖一致；课程内容未变，但新绑定仍未获批准，旧校验继续拒绝它。
 
-最终命令、四个明确排除后单独执行的Vitest套件、9份附加Node脚本，以及源码副本使用方式记录在[命令清单](materials-edited-assessment-hints/edited-assessment-final-commands-20261108.md)中。可从[证据入口](materials-edited-assessment-hints/README.md)查看原始失败、修复和审阅记录。
+最终命令、四个明确排除后单独执行的Vitest套件、9份附加Node脚本，以及源码副本使用方式记录在命令清单中。可从证据入口查看原始失败、修复和审阅记录。
 
-最终[规格复审](materials-edited-assessment-hints/edited-assessment-spec-20261108-recheck2-memo.md)摘要为`97c5816c241061033f13d5cd4f52ba43b1de04e1623ae6ed604ab995b099c064`，[质量复审](materials-edited-assessment-hints/edited-assessment-quality-20261108-recheck-memo.md)摘要为`9f3785c3cdb2c8bc612bfe7c2673fe9b74aa5e447b8aa4463418725b47fc236c`，[最终集成审阅](materials-edited-assessment-hints/edited-assessment-final-review-20261108-memo.md)摘要为`95920dfbd81f35915d289d8fd6479ccb811a8259a6eb358ad355738c66822af1`。最终证据审阅的首次检查器误用了共享原生结果的状态字段，已保留该失败并按真实结果契约修正后通过；没有修改产品、结果或预期观察来迁就检查器。
+最终规格复审摘要为`97c5816c241061033f13d5cd4f52ba43b1de04e1623ae6ed604ab995b099c064`，质量复审摘要为`9f3785c3cdb2c8bc612bfe7c2673fe9b74aa5e447b8aa4463418725b47fc236c`，最终集成审阅摘要为`95920dfbd81f35915d289d8fd6479ccb811a8259a6eb358ad355738c66822af1`。最终证据审阅的首次检查器误用了共享原生结果的状态字段，已保留该失败并按真实结果契约修正后通过；没有修改产品、结果或预期观察来迁就检查器。
 
 ## 未包含的验收
 
 个人经历是否足以参与实践优先级仍是[下一批工作](../superpowers/plans/2026-11-08-materials-experience-attribution.md)。本批不接通新的mention提取投影，不完成课程任务覆盖、独立能力采用持久化或完整14场景原生验收，也不批准新的课程依赖绑定。
-
-仍需新的具体授权下的真实Kimi质量验证、获准环境的B3/B4/B5与公开发布后验证。原26份参考和旧评分器、R2/P1失败结论保持不变。本批真实模型、费用、部署、远程迁移和GitHub推送均为0；历史累计30次推理、0.547151 USD、未决0。

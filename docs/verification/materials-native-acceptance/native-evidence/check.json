@@ -2,7 +2,7 @@
   "schemaVersion": "materials-native-planning-check-v1",
   "bindingId": "materials-native-planning-20261119-v1",
   "checkedAt": "2026-11-19T06:01:38.697Z",
-  "collectionDirectory": "C:\\Users\\XF\\.codex\\worktrees\\materials-replan-recovery\\ui-warm-precision\\work\\grounded-verification\\native-planning-20261119-matrix-01",
+  "collectionDirectory": "work/grounded-verification/native-planning-20261119-matrix-01",
   "manifestSha256": "c65d84b1048dbad28f0eea7e21e81c77c4c577b43c0bb67ab77fb978fd1b6d4d",
   "checkerSha256": "51ce03f02fceefb4fac44c1fe7b2f7f4176177760fc6442904fdd3b0a62ce124",
   "status": "passed",

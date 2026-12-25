@@ -8,11 +8,9 @@
 
 **Tech Stack:** Existing TypeScript, Vitest, PowerShell, Node and isolated in-memory SQLite. No new dependencies or migrations.
 
-**Current result — 2026-09-08:** The user executed the authorized complete Kimi Research once. Key and Research HTTP status are 200, but the result is **incomplete/research-failed**, with no complete response/usage/Ready/planning evidence. Its permit is consumed; the handoff command below is historical and must not be rerun. Details are recorded at the end of this plan and in the latest checkpoint. Local preparation remains verified; full live acceptance remains incomplete.
 
 ## Context, decision and scope
 
-The user asked “api的问题是不是解决了？那么继续剩余的功能搭建” after the Kimi minimal request succeeded. This resumes the approved Arc v8 implementation and validation path; Tasks 1–12 and the accepted local main-flow UAT are complete. A minimal OK response proves neither source-backed Research nor final production readiness. Continue local preparation now; do not repeat completed feature work or wait for the earlier GPT-model support case before making useful progress.
 
 Three approaches were considered: continue waiting for the GPT-model investigation; replace the provider architecture; or use the successful Kimi model through the existing generic adapter. The third is the smallest change supported by current evidence and preserves all accepted contracts. The earlier GPT 403 cause remains unknown. This is a continuation of the approved Research design, not a new chat feature or redesign.
 
@@ -133,7 +131,7 @@ The user creates a dedicated unused inference Key capped at USD 5 with no period
 Run once from the user's interactive PowerShell (absolute path works outside the worktree):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\XF\Documents\Codex\2026-07-26\sites-plugin-sites-openai-bundled-2\.worktrees\v8-openrouter-research-beta\scripts\live-research\run.ps1" -ExecuteOne
+powershell -NoProfile -ExecutionPolicy Bypass -File "./scripts/live-research/run.ps1" -ExecuteOne
 ```
 
 First line must begin `One live Research request: moonshotai/kimi-k3`. Enter the new Key only at the masked prompt and let the command finish. This mode performs at most one Key GET followed by one Research POST, no Repair or automatic retry. Do not run `-ProbeMinimal` or `-CheckAccountOnly` as part of this permit.
@@ -142,8 +140,6 @@ After any outcome, including missing output or timeout, stop and report “已�
 
 ## Authorized attempt result
 
-User reported “已运行”. Safe report `summary-2026-09-08T13-52-03-953Z.json`, 989 bytes, SHA256 `4969ecaff86d720a54a99fe658afc1b4622655784d66e8ca1d90729fecf4a62b`: start UTC13:52:03.953 / Beijing21:52:03, file written UTC13:54:04.8135985 (approximately120.861 seconds later). Key200/complete/814ms, Research200, mode live-one, requested Kimi; outcome incomplete/research-failed, Failed run, actualModel/usage/diagnostic null, citations/skills/planning0, activation false, one audit, owner/repeat rejection true, database disposed. Exactly one Key GET and one Research POST, zero Repair. The temporary ledger recorded conservative-hold with maximum5,000,000 micros and settled0 before disposal; missing provider usage means cost unknown, not zero.
 
-All reviewed runtime hashes matched before reading the report. Timing is consistent with the Research deadline after key preflight, but the original summary omitted the existing application failure classification, so timeout is an inference only. Subsequent user-provided Activity details identify two children under the same parent: first native completion12000/reasoning11334/native length, 94.864seconds and USD0.1581398; second Exa10results, 232.585seconds, cancelledtrue, USD0.11268125 including web0.014. These are real inference/search observations, not complete parent output, aggregate billing or the missing client receipt. Sanitized details and interpretation are in `2026-09-08-arc-v8-research-failure-summary.md`; the full account/Key metadata was not copied to the repository. No more Activity exports are required to prepare the next local design around reasoning allocation and coordinated multi-stage timing/cancellation.
 
 The offline diagnostic projection repair is complete: root498/498 tests, nonincremental types/lint/diff and sequential independent spec/quality reviews passed. Current validation.ts SHA256 is `a49a276e736e425d30b066266670d3339dfe15d6f00e357d3abb70e9a752d696`, superseding the preparation hash only for future source state; this attempt's historical baseline and JSON remain unchanged. No new request or permissive parameter change is authorized; no full Goal2 success, production activation or deployment follows from HTTP200, search results or child costs alone.

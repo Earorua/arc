@@ -243,8 +243,8 @@ node node_modules/eslint/bin/eslint.js @task14LintFiles --format json --output-f
 - [x] Full local Site build belongs to Root as Site owner. At Task14 start Root reads the existing Site with `get_site`, then runs the following absolute scripts as **separate calls** in this checkout (build after final sources are frozen):
 
 ```text
-node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.65/scripts/configure-execution-profile.mjs
-node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.65/scripts/build-site.mjs
+node ./scripts/configure-execution-profile.mjs
+node ./scripts/build-site.mjs
 ```
 
 `build-site.mjs` invokes the existing package build script, which is `node scripts/run-vinext.mjs build`; do not run both redundantly. Preserve `.openai` identity, lockfile, dependencies, scripts and checkout. Only the ignored execution profile may be refreshed; if unsupported, keep existing configuration. Root has read the Sites building skill (reported Root call ee15c0). Its default asset-only delegation is superseded by the user's explicit approved code-subagent workflow; no repeat permission question. Root alone performs Sites/tool/lifecycle actions. Local Task14 scope and deferred Task15/17 publication supersede the skill's default immediate-publish flow. No create/save/deploy, resource or credential mutation in this stage.

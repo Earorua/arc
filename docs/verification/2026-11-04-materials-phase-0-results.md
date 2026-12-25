@@ -2,7 +2,7 @@
 
 日期：2026-11-04。**结论：阶段 0 已完成，Gate 0 通过。AI 主路径契约和离线机制就绪；真实质量、端点、预算及产品体验仍待阶段 1 验证。本次在此停止。**
 
-执行分支：`codex/materials-phase-0-20261104`。工作区和起始状态见 [执行基线](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-11-04-materials-phase-0-baseline.md)。详细接口、存储及状态交接见 [冻结契约](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/specs/2026-11-04-private-materials-contracts.md)。
+执行分支：`codex/materials-phase-0-20261104`。工作区和起始状态见 执行基线。详细接口、存储及状态交接见 [冻结契约](../superpowers/specs/2026-11-04-private-materials-contracts.md)。
 
 ## 1. 完成的交付物
 

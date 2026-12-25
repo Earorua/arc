@@ -12,7 +12,7 @@
 
 ### 本次修订摘要
 
-本次按用户明确偏好调整为“导入文本 → 明确允许外部处理 → AI 自动提取简历/JD → 用户核对修改 → 确定性规划”。正常流程直接展示预填结果，用户不需要从空白表单整理岗位要求或经历。人工填写用于用户拒绝外部分析、分析失败、额度不足或服务不可用时继续完成操作。
+导入后由 AI 分析资料，学习者核对和修正结果。分析不可用时保留人工填写入口。
 
 | 原 v2.0 及实施计划中的安排 | v2.1 调整 |
 | --- | --- |
@@ -46,7 +46,6 @@
 
 ### 1.1 设计默认值
 
-“AI 自动分析为主、用户核对修改、人工填写兜底”是用户本次明确要求。其余数量、配额和实现细节作为设计默认值，在阶段 0 固定：
 
 - 正常路径优先展示“保存并 AI 分析”；人工表单放在“改为手动整理”的次级入口，发生失败时再明确提供。
 - AI 成功后预填简历经历、JD 必备/加分要求和技能线索；用户核对、修改、忽略候选，并明确确认能力建议。
@@ -75,19 +74,19 @@
 
 本次实际读取的最新应用源码位于：
 
-[ui-warm-precision 源码目录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision)
+ui-warm-precision 源码目录
 
 | 项目 | 本次核对结果 |
 | --- | --- |
 | 本地分支与 HEAD | `codex/refine-home-copy-hierarchy-20261030`，`63d7b2e`；当前已有方案/计划文档改动，应用源码未因本次修订变更 |
 | 最近应用发布提交 | `b913e8182c293b11e473291adccff429ff99bbd6`；HEAD 的后续提交用于保存验收记录 |
-| 最新可核对发布记录 | 2026-10-30 首页文案层级调整，Site `411c0b46-98e9-4c61-afd1-9d63db8e6004`，记录为 100% 流量 |
+| 最新可核对发布记录 | 2026-10-30 首页文案层级调整，Site `REPLACE_WITH_RESOURCE_ID`，记录为 100% 流量 |
 | 私有 Research Executor | 最近记录为 `60b176c2-be13-4df2-8743-c899b596f6d4`，10 月 30 日没有重发执行器 |
 | 正式入口与托管 | [arcmaps.net](https://arcmaps.net)，自有 Cloudflare Workers / D1 / R2 / Workflows；旧 Sites 地址负责跳转 |
 | 本地开发基线 | 最新 package 要求 Node.js `>=24.14.1`；验证沿用当前仓库工具链 |
 | 数据迁移基线 | 最新应用目录已有 `0012_account_recovery.sql`、`0013_learning_agents.sql`；资料功能应在当前迁移序列后增量设计，不能按旧目录号直接生成迁移 |
 
-依据：[10 月 30 日发布及验收记录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-10-30-home-copy-hierarchy.md)。部分 README/恢复指针仍停留在 10 月 28–29 日，因此具体应用版本以更新的发布记录和 Git 提交相互核对，不能只读取旧指针第一段。
+依据：[10 月 30 日发布及验收记录](../../verification/2026-10-30-home-copy-hierarchy.md)。部分 README/恢复指针仍停留在 10 月 28–29 日，因此具体应用版本以更新的发布记录和 Git 提交相互核对，不能只读取旧指针第一段。
 
 ### 2.2 已有能力与真正新增的部分
 
@@ -167,10 +166,8 @@
 | --- | --- | --- |
 | 选择目标 | 粘贴/选择主 JD，允许后由 AI 预填公司、岗位、必备项和加分项，用户核对修改 | Research 仍由用户明确触发；仅发送确认的岗位名称和语言 |
 | 当前基础 | 粘贴/选择简历及补充材料，AI 预填经历、技能线索和自评建议，用户核对修改 | 能力建议经明确采用才成为自评；独立掌握必须单项明确选择 |
-| 每周时间 | 展示资料中提到的时间约束供参考 | 每日预算、时区和例外以用户本次确认输入为准 |
 | 确认路线 | 展示采用的资料版本、差距、未覆盖项及调整依据 | 预览、范围选择、保存和失败恢复沿用当前交互 |
 
-每个资料面板采用“粘贴/检查文本 → 保存并 AI 分析 → 核对预填结果”的短流程。主操作在明确展示处理方、用途和实际发送文本版本后，执行用户同意、任务创建与后台分析；客户端不需要让用户逐个点击技术接口对应的按钮。用户可选择仅保存或“改为手动整理”，未允许时不调用模型。
 
 JD 与简历各自分析、各自保存核对进度。每份资料的一次明确提交即可开始或进入持久待发队列；前一份结束后由服务端推进下一份，页面刷新不要求重复点击分析。跳过资料不增加必填项；文件能力完成后在同一面板增加上传入口，不引入第五个强制步骤。
 
@@ -261,7 +258,6 @@ JD 中提取的岗位名只是候选，不能自动点击 Research，也不能�
 | --- | --- |
 | 文件未提到某技能 | 标记缺少信息，保留当前自评；不判定用户不会 |
 | 提及工具但未说明职责 | 只生成使用经历线索，不赋予独立掌握等级 |
-| 简历与用户当前自评冲突 | 展示冲突，采用用户本次明确确认的自评 |
 | 用户自评与现有 Proof 不一致 | 分别展示来源与时间，不删除 Proof，不自动升级或降级验证状态 |
 | 多版简历时间或职责不同 | 不以最新上传时间判定真实性，要求选择当前适用版本 |
 | 同一 JD 同时出现矛盾要求 | 标记冲突，确认前不将该条目作为硬性规划约束 |
@@ -296,7 +292,7 @@ JD 中提取的岗位名只是候选，不能自动点击 Research，也不能�
 | --- | --- | --- |
 | 已有相关经历，待校准 | 有经历线索但未确认独立能力 | 完成自评或短校准 |
 | 已确认需要学习 | 用户明确不熟悉或已有有效校准发现缺口 | 安排学习与实践 |
-| 信息不足 | 无足够资料或自评 | 保留已有自评；用户明确选择“不确定”后走现有 uncertain 校准加学习路径 |
+| 信息不足 | 无足够资料或自评 | 保留已有自评；学习者选择“不确定”后走现有 uncertain 校准加学习路径 |
 | 需要成果补强 | 知识相关，但缺少可展示任务成果 | 选择已有合适作品任务 |
 | 当前路线未覆盖 | JD 要求未映射到完整可执行技能轨道 | 展示限制，后续研究补齐 |
 | 非学习型要求 | 学历、工作年限、地点等 | 单独展示，不虚构为学习任务 |
@@ -311,7 +307,6 @@ JD 中提取的岗位名只是候选，不能自动点击 Research，也不能�
 
 - 已验证的岗位蓝图和学习单元注册表。
 - 当前目标采用的资料版本、确认版本和技能映射版本。
-- 用户明确确认的技能自评，以及按现有语义可用的 Proof 引用。
 - 主 JD 中确认采用的要求、重要性和未覆盖清单。
 - 时间安排、目标期限、已完成单元与相关学习事件。
 - 规划策略、映射策略和解释模板的版本。
@@ -336,8 +331,8 @@ JD 中提取的岗位名只是候选，不能自动点击 Research，也不能�
 | 信息 | 规划行为 |
 | --- | --- |
 | 只有简历中的使用经历 | 预填经历说明、建议用户确认自评，不自动跳过学习 |
-| 用户明确选择 independent | 按现有规划语义选择校准任务；不因模型建议自动设置此等级 |
-| 用户明确选择 uncertain | 先校准并保留学习任务；完成校准不自动删掉后续内容 |
+| 学习者选择 independent | 按现有规划语义选择校准任务；不因模型建议自动设置此等级 |
+| 学习者选择 uncertain | 先校准并保留学习任务；完成校准不自动删掉后续内容 |
 | 用户通过反馈确认需要补强 | 优先展示已有可执行任务；新增任务需要后续契约扩展 |
 | 用户明确缺少岗位必备技能 | 在依赖允许时提高对应学习任务优先级 |
 | 已有知识但希望增加作品 | 在已验证注册表中选择目标相关任务 |
@@ -581,7 +576,6 @@ Cloudflare Workflows 支持持久化多步骤执行及重试，与项目当前�
 
 规划师只接收当前目标已确认的技能/要求摘要；答疑只接收与当前任务相关且用户允许的少量信息。每次发送前服务端按用途重新检查账号、目标、contextVersionId 和删除状态。沿用当前 prompt 字节上限（规划 85,000、答疑 22,000），新增摘要必须在其中预算，不能默认加倍或截掉来源标记。
 
-当前学习伙伴会保存请求上下文及回答，因此资料接入必须包含运行依赖登记、历史正文清理和迟到回答拒绝。阶段 1–2 不向伙伴新增注入资料原文或事实摘要；用户明确确认的自评、任务和时间仍按现有伙伴规则在明确发送请求时使用，不能把原文或经历摘要藏进这些普通字段来绕过用途限制。若用户自行把资料粘贴进普通对话，这属于当前对话数据，不能声称删除某个文件会自动识别并清除所有手动粘贴的副本。
 
 ### 13.2 外部处理与提示注入
 
@@ -611,7 +605,6 @@ Markdown、文本及提取结果按安全文本渲染，不直接执行原始 HT
 
 资料版本与上下文在正常生命周期内不可变，但彻底删除优先于重现能力。包含已删除资料的上下文标记失效并清理个人派生内容，保留不含原文的删除墓碑，不能为了回放永久保留简历摘要。
 
-对使用过资料的 Agent 运行，第三阶段采用保守清理：清空对应 context、answer、advice 及该运行中可能含资料的 message，撤销未应用候选，保留不含正文的运行状态和费用审计字段。无法可靠区分生成回答中的哪些词来自资料时，清理整份相关回答，不用简单字符串替换假装完成删除。用户已明确确认的独立自评和学习完成记录不因原文件删除被倒退，原文片段及文件专属解释仍须移除。
 
 若用户选择保留已有计划，则保留其可执行日程作为私人派生内容，同时清理嵌入的资料原文、个人经历解释和失效引用。界面说明该计划仍可能反映此前选择的学习目标；要移除这些派生结果，需要一并删除计划。此类计划不再支持按旧资料快照重现，下一次重排必须使用有效输入。
 
@@ -892,21 +885,21 @@ Markdown、文本及提取结果按安全文本渲染，不直接执行原始 HT
 
 | 依据 | 支持的设计判断 |
 | --- | --- |
-| [10 月 30 日应用发布记录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-10-30-home-copy-hierarchy.md) | 最新可核对应用提交、Site 版本及执行器未重发的记录 |
-| [入口精简验收](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/2026-10-29-workspace-control-simplification.md) | 资料入口不重新增加重复按钮；保留返回上下文和草稿 |
-| [四步导航](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/components/setup/setup-navigation.ts) | goal/foundation/time/confirm 四步结构 |
-| [设置草稿](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/components/setup/setup-draft.ts) | 账号与来源隔离，私人正文需要服务端保存 |
-| [最新规划 API](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/contracts/planning-api.ts) | newGoal/Ready Research 门槛及旧输入兼容 |
-| [路径构建](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/lib/planning/path-builder.ts) | independent 与 uncertain 的不同任务选择语义 |
-| [规划事件归约](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/lib/planning/event-reducer.ts) | agent_replanned 的未完成任务集合与依赖限制 |
-| [历史计划页面](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/components/workspace/plan-history.tsx) | 历史只读，不具备恢复为当前计划的入口 |
-| [Research Workflow](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/worker/research-executor/workflow.ts) 与 [付费步骤策略](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/worker/research-executor/workflow-policy.ts) | 已有持久任务技术基础与付费步骤不自动重试模式 |
-| [服务绑定桥接](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/research/executor/service-binding-transport.ts) 与 [任务契约](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/research/executor/job.ts) | Research 路由及 role/locale 输入严格限定；资料需要独立协议 |
-| [课程来源规则](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/research/source-authority.ts) | 私人 JD 不能替代课程发布方、地址范围与来源校验 |
-| [伙伴上下文](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/agents/context.ts) | 当前任务、来源验证、课程元数据边界与 prompt 字节限制 |
-| [伙伴服务](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/agents/service.ts) 与 [运行仓库](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/app/server/agents/repository.ts) | 请求生命周期、context/answer 持久化及历史清理扩展需求 |
-| [伙伴迁移](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/drizzle/0013_learning_agents.sql) 与 [最新数据库定义](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/db/schema.ts) | 增量迁移、私有派生数据和预算审计边界 |
-| [伙伴发布记录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/operations/learning-companion-release-2026-10-28.md) | 伙伴与 Research 的配置/预算分离及真实调用验证范围 |
-| [Research 兼容修复记录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/operations/research-response-recovery-2026-10-29.md) | 最新引用标题与 JSON 预检修复必须保留，未把历史失败伪装成功 |
+| [10 月 30 日应用发布记录](../../verification/2026-10-30-home-copy-hierarchy.md) | 最新可核对应用提交、Site 版本及执行器未重发的记录 |
+| [入口精简验收](../../verification/2026-10-29-workspace-control-simplification.md) | 资料入口不重新增加重复按钮；保留返回上下文和草稿 |
+| [四步导航](../../../app/components/setup/setup-navigation.ts) | goal/foundation/time/confirm 四步结构 |
+| [设置草稿](../../../app/components/setup/setup-draft.ts) | 账号与来源隔离，私人正文需要服务端保存 |
+| [最新规划 API](../../../app/contracts/planning-api.ts) | newGoal/Ready Research 门槛及旧输入兼容 |
+| [路径构建](../../../app/lib/planning/path-builder.ts) | independent 与 uncertain 的不同任务选择语义 |
+| [规划事件归约](../../../app/lib/planning/event-reducer.ts) | agent_replanned 的未完成任务集合与依赖限制 |
+| [历史计划页面](../../../app/components/workspace/plan-history.tsx) | 历史只读，不具备恢复为当前计划的入口 |
+| [Research Workflow](../../../worker/research-executor/workflow.ts) 与 [付费步骤策略](../../../worker/research-executor/workflow-policy.ts) | 已有持久任务技术基础与付费步骤不自动重试模式 |
+| [服务绑定桥接](../../../app/server/research/executor/service-binding-transport.ts) 与 [任务契约](../../../app/server/research/executor/job.ts) | Research 路由及 role/locale 输入严格限定；资料需要独立协议 |
+| [课程来源规则](../../../app/server/research/source-authority.ts) | 私人 JD 不能替代课程发布方、地址范围与来源校验 |
+| [伙伴上下文](../../../app/server/agents/context.ts) | 当前任务、来源验证、课程元数据边界与 prompt 字节限制 |
+| [伙伴服务](../../../app/server/agents/service.ts) 与 [运行仓库](../../../app/server/agents/repository.ts) | 请求生命周期、context/answer 持久化及历史清理扩展需求 |
+| [伙伴迁移](../../../drizzle/0013_learning_agents.sql) 与 最新数据库定义 | 增量迁移、私有派生数据和预算审计边界 |
+| 伙伴发布记录 | 伙伴与 Research 的配置/预算分离及真实调用验证范围 |
+| [Research 兼容修复记录](../../operations/research-response-recovery-2026-10-29.md) | 最新引用标题与 JSON 预检修复必须保留，未把历史失败伪装成功 |
 
 平台相关链接在后台任务与隐私章节就近引用，核对日期为 2026-11-04。发布记录反映记录当日的验证范围，模型可用性、余额、生产配置和新增文件处理能力仍需在实施时重新核对。

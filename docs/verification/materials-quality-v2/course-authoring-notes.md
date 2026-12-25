@@ -10,12 +10,12 @@ Node 捕获、账目序列化、验证和 ESLint 均经 `work/grounded-verificat
 
 | 固定输入 | SHA-256 |
 | --- | --- |
-| `annotations.draft.json` | `e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9` |
+| `annotations.draft.json` | `ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708` |
 | `tests/fixtures/documents/quality-corpus.json` | `69e5ddd1005f12abf24483e10dd235629ef309ba3a84e922166963ccd9aed750` |
 | `tests/fixtures/documents/supplement-quality-corpus.json` | `9775b595f4b44563beb9e3b7f9249b171e731658b454e0f26279d2b46db213d7` |
 | `tests/helpers/document-quality-evaluation.ts`，仅校验字节 | `6297b7bdd112833cbd8a58b3bd63f6cbaf46d86b77cbab760744fe66babec351` |
-| 批准 v2.1 设计 | `5d978e38d1c3b4a85eb83327e800df2c561aef598a63edc6c61c433acba21822` |
-| v2 契约 proposal | `d428b2ffefb184b8578102e639120407dcdc432d6fb78623bc753961d2e127a1` |
+| 批准 v2.1 设计 | `c04a1e62bd8fcc9ea478a79a41c2ed3a12b2cf903b3cbfc8e653625fb42c65d7` |
+| v2 契约 proposal | `8448521ed04c010ffafbc545ca8db28d5fac89439288d5921a9d568d5a79f2e8` |
 
 上述文件未修改。完整路径见原文标注的 `inputHashes` 与 `basis`，CLI 检查全部三份原输入和两份依据文档。
 
@@ -137,9 +137,9 @@ node work/grounded-verification/run.mjs course-v2-new-validation-label docs/veri
 | 资产 | SHA-256 |
 | --- | --- |
 | `course-reference.snapshot.json` | `bf458308b5811f60b61f6e5fa24f6910642a7276615f0b212d930d04868d9676` |
-| `course-annotations.draft.json` | `c602035d36fba77a36287149891b775c2ed9420d64612f0cbd76309fc02d6bcf` |
+| `course-annotations.draft.json` | `fa7f7ef5825ef1289211edbe08414ce2127a9e1e56984aa6ebac305e1472deef` |
 | `capture-course-reference.mjs` | `3735c41c91d7d5dbaaf9ebf5b0037dd8a4b3c09f225fdac6d3d734a000db4423` |
-| `validate-course-annotations.mjs` | `f03741ca32f54e73163d07c0a353c9491513274214f8d058e5304b8469f30886` |
+| `validate-course-annotations.mjs` | `58dbe613a3bef38a9f3d59a777bf04ab3b7f9aec2c78f74c542cefe749a6199c` |
 | `course-annotations.test.mjs` | `ede46489ed7f46ee51437692e30a5704fbde361b68da8971a15c4a4231c99789` |
 
 本说明自身的摘要由根任务的最终资产清单登记，避免自引用摘要。作者只新增上述课程资产及本说明，未提交、未修改产品行为或原文层。

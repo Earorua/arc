@@ -7,7 +7,7 @@
   "filesSha256": {
     "candidate-common.mjs": "e823515667fec92f788c7ee1801633c066f0013b43c9b33262fab6403a0213a9",
     "candidate-input.mjs": "16ab9f3d0c3c6a13c5de0f9cb2b86125754467127fc489a2febc6a283d43e432",
-    "candidate-references.mjs": "9786c8d9247680ae9827db73e3530fd62d50abd5b07d9e1bf28f94a4306e6c86",
+    "candidate-references.mjs": "a6b8f7315956d0f0a2a4f15234e3780630d0dd52af28223ee42c3046d47b5d8e",
     "candidate-source.mjs": "9c7955b3497b121f034813c9f8676b733585ded21a83dbe0ee6d8cbe31a0c5db",
     "candidate-course.mjs": "18c0be3efe195d984422effbe5c97d1e8109d66afe784af02fd17509a0bdbb45",
     "candidate-planning.mjs": "9c91f1ba3b219e04cea03013f4429288b7c77070362c1020d35c9d457bc1d443",
@@ -19,15 +19,15 @@
     "planning-reference-cases.json": "b4980e489b40857514e85afb1fafad15efa8a8976bfd388d0af378430e9a2c51"
   },
   "reviewedReferenceHashes": {
-    "annotations.draft.json": "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9",
-    "source-review-verification.json": "8e2fc2715be731a8dda200b581914920751a50ab16a88f222e3efcd308bebd3b",
+    "annotations.draft.json": "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708",
+    "source-review-verification.json": "757998852d1eac198eb3b396bae2316c71e74412f9fd25d8a61c04fb8f85d98f",
     "course-reference.snapshot.json": "bf458308b5811f60b61f6e5fa24f6910642a7276615f0b212d930d04868d9676",
-    "course-annotations.draft.json": "c602035d36fba77a36287149891b775c2ed9420d64612f0cbd76309fc02d6bcf",
+    "course-annotations.draft.json": "fa7f7ef5825ef1289211edbe08414ce2127a9e1e56984aa6ebac305e1472deef",
     "capture-course-reference.mjs": "3735c41c91d7d5dbaaf9ebf5b0037dd8a4b3c09f225fdac6d3d734a000db4423",
-    "validate-course-annotations.mjs": "f03741ca32f54e73163d07c0a353c9491513274214f8d058e5304b8469f30886",
+    "validate-course-annotations.mjs": "58dbe613a3bef38a9f3d59a777bf04ab3b7f9aec2c78f74c542cefe749a6199c",
     "course-annotations.test.mjs": "ede46489ed7f46ee51437692e30a5704fbde361b68da8971a15c4a4231c99789",
-    "course-authoring-notes.md": "fc2c0bca859ed44504879916951190d2e119ac89c7a2228172287e06a30a39bd",
-    "course-review-verification.json": "3cde20901af973bb446c931aab64b57f66dae9683c6d78277dec1cec1c4598dc"
+    "course-authoring-notes.md": "ff136d0ac693d97b1b1474529633b48b5917dd2dc921221dd7248a6982663d94",
+    "course-review-verification.json": "70643877e957535c82d214da73188a2997268b75941899bace160fd2147c70b9"
   },
   "frozenInputs": [
     {
@@ -44,11 +44,11 @@
     },
     {
       "path": "docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md",
-      "sha256": "5d978e38d1c3b4a85eb83327e800df2c561aef598a63edc6c61c433acba21822"
+      "sha256": "c04a1e62bd8fcc9ea478a79a41c2ed3a12b2cf903b3cbfc8e653625fb42c65d7"
     },
     {
       "path": "docs/superpowers/specs/2026-11-07-materials-quality-contract-v2.md",
-      "sha256": "d428b2ffefb184b8578102e639120407dcdc432d6fb78623bc753961d2e127a1"
+      "sha256": "8448521ed04c010ffafbc545ca8db28d5fac89439288d5921a9d568d5a79f2e8"
     }
   ],
   "courseObjectHashes": {
@@ -83,7 +83,7 @@
       "reviewedFilesSha256": {
         "candidate-common.mjs": "e823515667fec92f788c7ee1801633c066f0013b43c9b33262fab6403a0213a9",
         "candidate-input.mjs": "16ab9f3d0c3c6a13c5de0f9cb2b86125754467127fc489a2febc6a283d43e432",
-        "candidate-references.mjs": "9786c8d9247680ae9827db73e3530fd62d50abd5b07d9e1bf28f94a4306e6c86",
+        "candidate-references.mjs": "a6b8f7315956d0f0a2a4f15234e3780630d0dd52af28223ee42c3046d47b5d8e",
         "candidate-source.mjs": "9c7955b3497b121f034813c9f8676b733585ded21a83dbe0ee6d8cbe31a0c5db",
         "candidate-course.mjs": "18c0be3efe195d984422effbe5c97d1e8109d66afe784af02fd17509a0bdbb45",
         "candidate-planning.mjs": "9c91f1ba3b219e04cea03013f4429288b7c77070362c1020d35c9d457bc1d443",
@@ -152,7 +152,7 @@
         },
         {
           "path": "docs/verification/materials-quality-v2/candidate-references.mjs",
-          "sha256": "9786c8d9247680ae9827db73e3530fd62d50abd5b07d9e1bf28f94a4306e6c86"
+          "sha256": "a6b8f7315956d0f0a2a4f15234e3780630d0dd52af28223ee42c3046d47b5d8e"
         },
         {
           "path": "docs/verification/materials-quality-v2/candidate-source.mjs",
@@ -529,7 +529,6 @@
   },
   "historicalResultsUnchanged": {
     "realInferences": 30,
-    "settledCostMicroUsd": 547151,
     "unsettledCostMicroUsd": 0,
     "r2": {
       "normalPassed": 0,
@@ -543,7 +542,8 @@
       "edgePassed": 0,
       "edgeTotal": 1
     },
-    "previousPaidAuthorizationsReusable": false
+    "previousPaidAuthorizationsReusable": false,
+    "accountingOmitted": true
   },
   "remaining": [
     "Collect genuine product observations for the fixed course and adoption/planning cases; no test controls as observation substitutes.",

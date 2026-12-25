@@ -12,9 +12,7 @@
 
 ---
 
-用户已批准原设计并要求提高token上限、质量与稳定完成优先。最终规范为 `../specs/2026-09-11-arc-v8-kimi-output-budget-design.md`，当前32k/20分钟调整属于用户批准范围，不再问执行模式或重复设计批准。金额仍为此前USD5；第十二次许可消耗，无新的真实GET/POST/Probe/Repair许可。只读公开文档不属于推理请求。
 
-使用当前权威linked worktree，分支codex/v8-openrouter-research-beta、HEAD7090153b4acad7b12df6a7ee4d675b46c41871dc；不建新工作树、不读Key/env/原始正文，不进行生产/Git写入/Sites保存部署。依赖仅允许新增Task3明确列出的已安装版本直接声明，不安装/下载/更新包。用户明确子代理实施覆盖Sites默认不让子代理改文件的建议；Root独占构建与生命周期。技能默认commit步骤用本地快照和哈希替代。
 
 ## File ownership and baseline
 
@@ -168,7 +166,7 @@ Ownership: `scripts/live-research/runner.mjs`, new `scripts/live-research/native
 ## Root integration and handoff
 
 - [x] Verify protected hashes, union of Task1/Task2 tests plus orchestrator/routes/source/registry/planning/environment tests, final type and touched-file lint. Full command uses local node_modules binaries, no dependency download. Expand only for a new failure or concrete concern.
-- [x] Read current Sites skill/environment instructions, execute local `node C:/Users/XF/.codex/plugins/cache/openai-curated-remote/sites/0.1.62/scripts/build-site.mjs`, verify Worker/default fetch/client/hosting/migration artifacts. Build is local, no Sites save/deploy.
+- [x] Read current Sites skill/environment instructions, execute local `node ./scripts/build-site.mjs`, verify Worker/default fetch/client/hosting/migration artifacts. Build is local, no Sites save/deploy.
 - [x] Fresh default offline PowerShell rehearsal: no modes, exit0, passed, realRequestCount0, ready/planning/isolation/disposed verified. Summary 2026-09-12T03-54-48-534Z.
 - [x] Final independent integration review against approved32k design and actual frozen candidate. Source/quality/fee checks must remain intact; no success claim from synthetic output alone.
 - [x] Save operational validation record/checkpoint/goal/gates, exact final fingerprints and offline output. Prepare one concrete real validation candidate only after all local checks; ask for a new explicit single Research permission before providing a new execute command. Do not automatically execute or reuse consumed Key/authorization.

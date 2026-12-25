@@ -4,7 +4,7 @@ Use subagent-driven development with independent specification then quality revi
 
 ## Actual diagnosis
 
-Executor deployment succeeded once, version `05004949-828b-4231-894a-2be9463b46c2`. Its r1 result SHA is `2ef7d1a6c9f67f1ce7d0bb2ed39afb9be8e040e54eefb0b593ba0f1506b0f02b`. The mixed read's four Workflow descriptions each exited 0 but failed local projection. All remaining reads succeeded. Preserve the failed full collection and gate; do not reuse its fragments.
+Executor deployment succeeded once, version `REPLACE_WITH_RESOURCE_ID`. Its r1 result SHA is `2ef7d1a6c9f67f1ce7d0bb2ed39afb9be8e040e54eefb0b593ba0f1506b0f02b`. The mixed read's four Workflow descriptions each exited 0 but failed local projection. All remaining reads succeeded. Preserve the failed full collection and gate; do not reuse its fragments.
 
 Wrangler 4.92's pinned CLI source at lines 301038–301064 prints six top-level Workflow fields, followed by `Latest Version:` and three version fields. The accepted C5 native evidence also contains nine matching labels. r1 incorrectly demanded exactly six labels across both sections. The repeated `Id` is the latest version ID, not the Workflow ID. This is a local parser defect, with no evidence that the cloud definitions failed.
 

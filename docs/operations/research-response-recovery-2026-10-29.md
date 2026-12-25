@@ -2,7 +2,6 @@
 
 ## Scope and evidence
 
-The production AI工程师 run `1ee7d357-e629-447d-b028-1e13166fb9b6` was rejected by the provider adapter because citation index 27 of 50 had a blank title. Its settled cost was USD 0.248966. Research remains enabled. The rejected original model body was not retained.
 
 The v1 preflight also reported `json-syntax`, but inspected raw content. The Site already applies `extractResearchJson` before parsing: one complete outer JSON code fence is supported. Therefore the old preflight does **not** prove an independent irreparable JSON defect. No original-response recovery or successful production retry is claimed.
 
@@ -49,5 +48,5 @@ Released on 2026-10-29; final native readback completed at 16:31 China Standard 
 - Both deployment dry runs passed. After publication, all 44 Site bindings and 14 executor bindings, plus runtime configuration, matched the pre-release state. No database/schema, secret, budget, access or source-authority setting changed.
 - In the authenticated in-app browser, refreshed `/setup?step=goal`, minimized the overlapping learning companion, entered the previous role `AI工程师`, and verified the enabled “研究这个岗位” button. Recent captured browser errors: 0. Did not click Research or a learning-partner send action.
 - The historical failed run remains failed and has no recoverable candidate. A new paid end-to-end Research has **not** been run. The repair is verified with local synthetic provider/import tests, production build, native deployment readback and UI availability; it does not guarantee every future model response will pass quality checks.
-- Evidence and screenshot: `D:/CodexTemp/arc-research-diagnostic-20261029`; sealed candidate: `D:/CodexTemp/arc-research-candidates/response-recovery-20261029-r1`. Do not replay the consumed deployment scripts.
+- Evidence and screenshot: `.`; sealed candidate: `.`. Do not replay the consumed deployment scripts.
 - Previous versions for deliberate rollback assessment: Site `34170daa-a865-410c-91de-125edac48956`; executor `58ce29e7-80df-4d78-8a28-c7dcdf614555`. These contain the old citation handling. No automatic rollback or paid retry is scheduled.

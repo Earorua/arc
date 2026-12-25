@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.json",
-  "compilerOptions": { "incremental": false },
-  "include": [
-    "../../docs/verification/materials-quality-next/current-adapter.ts",
-    "../../docs/verification/materials-quality-next/current-captures.ts"
-  ],
-  "exclude": ["../../node_modules"]
-}

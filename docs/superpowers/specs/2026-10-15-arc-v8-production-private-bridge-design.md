@@ -4,7 +4,7 @@ Status: local implementation within the user's existing implementation/migration
 
 ## Evidence and scope
 
-Work in the retained integration candidate `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta` (C). The accepted 2026-10-14 manifest's 268 files were rechecked before edits; 18 relevant source files were copied byte-for-byte into `C/outputs/release-private-bridge-20261015/baseline/`, indexed by `baseline.json`. The previous acceptance remains a historical baseline, not acceptance of the changed candidate.
+Work in the retained integration candidate `.` (C). The accepted 2026-10-14 manifest's 268 files were rechecked before edits; 18 relevant source files were copied byte-for-byte into `C/outputs/release-private-bridge-20261015/baseline/`, indexed by `baseline.json`. The previous acceptance remains a historical baseline, not acceptance of the changed candidate.
 
 The production Site service factory, Site bridge handler and Executor runtime currently default to global HTTPS fetch. The isolated smoke adapter explicitly supplies service-binding fetch to the same protocol. Therefore the smoke configuration's private Worker (`workers_dev:false`, no routes) cannot be copied to production while leaving the production transport unchanged. Existing public HTTPS mode is not proven broken by this finding.
 

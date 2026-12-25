@@ -126,7 +126,7 @@
 
 **Research 并行稳定性仍需追踪。** 首次全仓并行运行中，两个既有 Research 套件分别遇到 Miniflare 同步代理的本地 HTTP 连接被对端关闭，以及桥接 `temporary` 错误。前者在签名接收流程成功后发生，缺少后续请求级 trace，日志没有对应 workerd 退出证据，根因尚未证实。并行运行是已知条件，不能据此断定是负载造成。两套件的生产代码和夹具没有修改；相同冻结源码独占复核 99/99 通过，再执行互补的全部 360 个文件通过。这证明上述分组调度下的验证结果，不能宣称默认并行稳定性已修复。
 
-首次失败、修复前红例，以及因标题修正而停止的旧候选运行均保留摘要，没有把中断运行记为通过。相关日志的 SHA-256、退出码、完整文件清单与分组方式见[机器验证记录](materials-quality-contract/candidate-verification.json)。同时归档[源码清单](materials-quality-contract/source-manifest.json)、[逐字段对照](materials-quality-contract/field-audit.json)和[原生运行时对照](materials-quality-contract/native-runtime.json)。三个原冻结文件的 SHA-256 保持不变。
+首次失败、修复前红例，以及因标题修正而停止的旧候选运行均保留摘要，没有把中断运行记为通过。相关日志的 SHA-256、退出码、完整文件清单与分组方式见机器验证记录。同时归档源码清单、逐字段对照和原生运行时对照。三个原冻结文件的 SHA-256 保持不变。
 
 最终 Vitest 分组命令如下；Node、类型、Lint、构建和页面命令与[前一批报告](2026-11-07-materials-grounded-repair.md)相同。验证采用隔离临时目录、凭据剥离和出站拦截；构建使用 `tests/fixtures/build/materials-acceptance.json`，不连接远端资源。
 
@@ -138,7 +138,6 @@ node --import tsx docs/verification/materials-quality-contract/audit.mjs
 node --import tsx docs/verification/materials-gate-1b-b2/grounded-terms/worker-check.mjs
 ```
 
-本轮新增真实模型推理、模型费用、部署与远程迁移均为 0。历史累计 30 次推理、0.547151 USD，未决费用为零。旧 B1/B2/P1 授权均不能用于下一轮调用。
 
 ## 下一轮验收建议（尚未生效）
 

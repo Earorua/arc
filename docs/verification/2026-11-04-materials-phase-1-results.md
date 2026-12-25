@@ -5,9 +5,9 @@
 执行分支：`codex/materials-phase-1-offline-20261104`  
 起始基线：`2caa51d`
 
-**阶段 1 离线实现已交付 AI 主路径、用户核对修改和人工兜底。** 下文的运行时间、测试数和产物记录对应当次离线候选。后续 Gate 1B 已完成 B0，B1 正在核验 Kimi 标准路由。专用工作区与普通 key 已建立，实付推理仍为 0 次，B2 尚未启动。阶段 1 的真实准入和公开发布仍待完成。[B0 结果](2026-11-04-materials-gate-1b-b0-results.md) · [B1 核验](2026-11-04-materials-gate-1b-b1-review.md) · [当前发布进度](2026-11-04-materials-public-release-progress.md)
+**阶段 1 离线实现已交付 AI 主路径、用户核对修改和人工兜底。** 下文的运行时间、测试数和产物记录对应当次离线候选。后续 Gate 1B 已完成 B0，B1 正在核验 Kimi 标准路由。专用工作区与普通 key 已建立，实付推理仍为 0 次，B2 尚未启动。阶段 1 的真实准入和公开发布仍待完成。[B0 结果](2026-11-04-materials-gate-1b-b0-results.md) · B1 核验 · 当前发布进度
 
-**最新离线集成候选**　`fa9c9ae3a3e9` 增加了同岗位更换 JD、补充资料参与规划、从目标取消关联以及专用合成服务的验证。全仓 Vitest 348 个文件、7,424 项通过，另行复核 Research 严格基线 131/131。附加 Node 用例最终 290/290，构建后页面 5/5，类型检查和两种模式的本地打包通过。首次 Node 演练的本机端口冲突和原样重跑记录一并留存。[集成回归](materials-release-integration-candidate/verification.json) · [隔离合成构建](materials-release-integration-candidate/synthetic-verification.json)
+**最新离线集成候选**　`fa9c9ae3a3e9` 增加了同岗位更换 JD、补充资料参与规划、从目标取消关联以及专用合成服务的验证。全仓 Vitest 348 个文件、7,424 项通过，另行复核 Research 严格基线 131/131。附加 Node 用例最终 290/290，构建后页面 5/5，类型检查和两种模式的本地打包通过。首次 Node 演练的本机端口冲突和原样重跑记录一并留存。集成回归 · 隔离合成构建
 
 ## 1. 本地已实现的用户功能
 
@@ -97,9 +97,9 @@ d0c962c1ba0bcaf2e87119e40b982e0ebe6560d67ddcc662530b21db4ed7c54d
 
 刷新、过期、并发、跨账户迟到响应、额度、失败等更完整矩阵由自动化组件与服务测试覆盖；浏览器外壳不替代真实登录或云端双 Worker 验收。
 
-![资料影响预览](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/materials-phase-1/context-preview.png)
+![资料影响预览](materials-phase-1/context-preview.png)
 
-[查看窄屏截图](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/materials-phase-1/mobile-preview.png) · [查看保存路线及依据](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/verification/materials-phase-1/saved-route.png)
+[查看窄屏截图](materials-phase-1/mobile-preview.png) · [查看保存路线及依据](materials-phase-1/saved-route.png)
 
 ## 4. 剩余验证项
 
@@ -115,10 +115,10 @@ d0c962c1ba0bcaf2e87119e40b982e0ebe6560d67ddcc662530b21db4ed7c54d
 
 ## 5. 交接文件
 
-- [阶段 1 实施计划](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/plans/2026-11-04-arc-private-materials-phase-1.md)
-- [资格与运行手册](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/runbooks/2026-11-04-private-materials-phase-1.md)
-- [真实模型逐文档资格记录（NOT RUN）](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/reports/2026-11-04-private-materials-model-qualification.md)
-- [阶段 0 契约与阶段 1 字段增补](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/specs/2026-11-04-private-materials-contracts.md)
+- [阶段 1 实施计划](../superpowers/plans/2026-11-04-arc-private-materials-phase-1.md)
+- [资格与运行手册](../superpowers/runbooks/2026-11-04-private-materials-phase-1.md)
+- [真实模型逐文档资格记录（NOT RUN）](../superpowers/reports/2026-11-04-private-materials-model-qualification.md)
+- [阶段 0 契约与阶段 1 字段增补](../superpowers/specs/2026-11-04-private-materials-contracts.md)
 
 功能默认关闭；构建产物没有测试 harness、真实 Provider key 或已认证模型配置。保留已有 v2.1 设计文档的用户修改。本轮实现留在本地分支，未合并、推送或部署。
 
@@ -128,7 +128,7 @@ d0c962c1ba0bcaf2e87119e40b982e0ebe6560d67ddcc662530b21db4ed7c54d
 - **Gate 1B：NOT RUN。阶段 1 整体准入未完成，尚不能作为真实 AI 已可上线的结论。**
 - 最新全仓回归于本地 13:34:34 开始，215.73 秒结束：335 个文件、7,273 项通过，退出码 0，无排除项。
 - 构建后页面渲染 5/5 通过；最终 TypeScript 退出码 0；最终 ESLint 退出码 0（4 个既有 warning）。
-- 构建、迁移产物哈希见 [artifact-hashes.json](materials-phase-1/artifact-hashes.json)；浏览器记录见 [browser-verification.json](materials-phase-1/browser-verification.json)。
+- 构建、迁移产物哈希见 artifact-hashes.json；浏览器记录见 browser-verification.json。
 - 临时浏览器标签和本地 UAT 服务均已关闭。实现未提交，保留在本地工作树；未合并、推送或部署。
 
 主要复现命令（APP_ROOT 下执行；没有任何真实模型命令）：
@@ -141,4 +141,3 @@ npm test # 执行生产构建与构建后页面渲染测试
 ```
 
 最新本地原始输出保存在 Git 忽略的 `work/research-hash-all-unit.log`、`work/research-hash-focused.log`、`work/research-hash-typecheck.log`、`work/research-hash-all-lint.log` 和 `work/research-hash-build-rendered.log`。修复前复现与新增拒绝测试的失败记录分别为 `work/research-hash-before.log`、`work/research-hash-guard-red.log`。此前 `work/materials-phase-1-*.log` 保留作历史记录。
-

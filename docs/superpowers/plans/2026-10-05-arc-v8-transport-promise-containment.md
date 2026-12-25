@@ -38,7 +38,7 @@ it("contains nonce rejection when public cancellation precedes the transport wai
   const db = { prepare: rawPrepare } as unknown as D1Database;
   const guard = vi.fn(() => { mono = 4500; scope.ensure(); });
   const nonces = new D1BridgeNonceStore(createGuardedD1(db, guard));
-  const jobId = "00000000-0000-4000-8000-000000000001";
+  const jobId = "REPLACE_WITH_RESOURCE_ID";
   const body = encoder.encode("{}");
   const decode = vi.fn(() => "unexpected");
   const fetch = vi.fn(async (request: Request) => {

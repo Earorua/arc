@@ -1,6 +1,5 @@
 # Arc · Discovery Loop 风格调整
 
-用户要求：以 https://www.discoveryloop.com/ 的动画、色调、字体和字号调整 Arc；沿用已发布完整源码 5858891 / fc9be49。实现分支 codex/ui-discovery-20261028。
 
 ## 视觉方向
 

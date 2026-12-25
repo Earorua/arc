@@ -35,7 +35,7 @@
 
 ## 本地证据
 
-发布和测试日志：`D:/CodexTemp/arc-home-copy-20261030/`。
+发布和测试日志：`.`。
 
 报告、截图及验收摘要：项目根目录 `outputs/experience-home-copy-20261030/`。
 

@@ -9,13 +9,13 @@ const assetDirectory = "docs/verification/materials-quality-v2";
 const defaultRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const verified = new WeakSet();
 export const REFERENCE_HASHES = Object.freeze({
-  "annotations.draft.json": "e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9",
-  "source-review-verification.json": "8e2fc2715be731a8dda200b581914920751a50ab16a88f222e3efcd308bebd3b",
-  "course-annotations.draft.json": "c602035d36fba77a36287149891b775c2ed9420d64612f0cbd76309fc02d6bcf",
+  "annotations.draft.json": "ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708",
+  "source-review-verification.json": "757998852d1eac198eb3b396bae2316c71e74412f9fd25d8a61c04fb8f85d98f",
+  "course-annotations.draft.json": "fa7f7ef5825ef1289211edbe08414ce2127a9e1e56984aa6ebac305e1472deef",
   "course-reference.snapshot.json": "bf458308b5811f60b61f6e5fa24f6910642a7276615f0b212d930d04868d9676",
-  "course-review-verification.json": "3cde20901af973bb446c931aab64b57f66dae9683c6d78277dec1cec1c4598dc",
+  "course-review-verification.json": "70643877e957535c82d214da73188a2997268b75941899bace160fd2147c70b9",
   "capture-course-reference.mjs": "3735c41c91d7d5dbaaf9ebf5b0037dd8a4b3c09f225fdac6d3d734a000db4423",
-  "validate-course-annotations.mjs": "f03741ca32f54e73163d07c0a353c9491513274214f8d058e5304b8469f30886",
+  "validate-course-annotations.mjs": "58dbe613a3bef38a9f3d59a777bf04ab3b7f9aec2c78f74c542cefe749a6199c",
   "planning-reference-cases.json": "b4980e489b40857514e85afb1fafad15efa8a8976bfd388d0af378430e9a2c51",
 });
 

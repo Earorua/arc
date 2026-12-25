@@ -123,7 +123,7 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/receipt-retry-review.json"))?.sha256, refs.digests.receiptRetry);
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
   assert.equal(clauses.changes[0].beforeSha256, admission.change.afterSha256);
-  assert.equal(refs.digests.v4OfflineReceipt, "d3a80f0361d6b2dc83c369f94efd62da458e7a756ad4aaec6d905b5cba03d9cc");
+  assert.equal(refs.digests.v4OfflineReceipt, "c0f377b62ee0397e879f5f40e8d5196b13a2654bd24bfd1112f6d3a63bdb6501");
   assert.equal(refs.integrityFiles.find(file => file.path === currentPath)?.sha256, refs.digests.currentNativeReceipt);
   assert.equal(refs.digests.nativeArchive, current.archive.sha256);
   assert.equal(refs.digests.nativeManifest, current.native.manifestSha256);

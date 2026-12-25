@@ -1,6 +1,6 @@
 # B2 贡献范围提取候选 · 2026 年 12 月 25 日
 
-**当前仅供审阅。没有新授权，没有启动时间或真实响应。** 本轮使用 `contribution-scope-v1` 在本机生成了 30 份请求摘要，模拟采集与评分通过。原来的 [12 月 25 日实测](result-20261225-r1.md)和[原响应回放](offline-20261225.md)保留各自的结果。B2 仍未通过。
+**当前仅供审阅。没有新授权，没有启动时间或真实响应。** 本轮使用 `contribution-scope-v1` 在本机生成了 30 份请求摘要，模拟采集与评分通过。原来的 12 月 25 日实测和[原响应回放](offline-20261225.md)保留各自的结果。B2 仍未通过。
 
 [未签发方案](proposal-20261225-contributions.json) · [源码清单](source-manifest-20261225-contributions.json) · [请求清单](contribution-request-bindings.json) · [应用变更核验](contribution-scope-review.json)
 
@@ -22,9 +22,3 @@
 ```powershell
 node --import tsx docs/verification/materials-quality-next/kimi-v4/verify-clause-proposal.mjs --contribution
 ```
-
-## 下一次实测之前
-
-本草稿仅保留上一轮的 Kimi K3.1 Pro 经 OpenRouter → Modal 的比较配置，未将历史端点、价格和账户余额当作下一次放行证据。需要只读核对当前 Kimi 候选、报价、严格零数据保留路由、工作区设置及专用 key 余额，核实未公布最长时限的上游隐式缓存、筛查和法定保留条款。重新核对源码后才能提出新授权。密钥仅由持有人在本机隐藏输入。
-
-预算草案仍为 24 份合成简历及 JD 最多 2.00 美元，6 份合成补充资料最多 0.45 美元。单份上限 0.075 美元，合计上限 2.45 美元，按历史配置预留合计 2.1888 美元。是否需要调额以新只读证据为准。此次未改额度、未发起推理、未操作真人资料、未部署、未迁移。不得复用此前授权或已使用的启动名额。

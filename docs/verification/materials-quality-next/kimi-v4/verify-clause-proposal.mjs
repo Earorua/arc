@@ -17,8 +17,8 @@ assert.ok(!args.length || (args.length === 1 && args[0] === "--contribution"));
 const contribution = args.length === 1;
 const proposal = contribution ? "./proposal-20261225-contributions.json" : "./proposal-20261217-clauses.json";
 const raw = await readFile(new URL(proposal, import.meta.url), "utf8");
-const packetHash = contribution ? "720d1476ca618e9f4a98b6424b3cc71e2d725676cbdbf6895d99734977cbb1dc"
-  : "61ef9ba91e59ee18b76db6afbb4d0ebc3be795d4e3ea52971e6609e15ded3c1d";
+const packetHash = contribution ? "c81a7635dfdf9071f1cc178314484d3ffdc0cb2ab49640b41342ca26995574ce"
+  : "f701b35a5c6d5ee842ff333db9d045ff8404358bf2070855a8da48fd8dc4a107";
 assert.equal(hash(raw), packetHash);
 const plan = JSON.parse(raw);
 assert.equal(plan.status, "NOT_AUTHORIZED");

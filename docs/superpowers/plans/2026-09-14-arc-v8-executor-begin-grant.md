@@ -31,7 +31,7 @@ import { matchBridgeBeginReply, assertBridgeProviderBudget } from "../../app/ser
 
 const job = parseBridgeJob({
   protocol: "arc-research-bridge-v1", executor: "cloudflare-workflow-v1",
-  jobId: "11111111-1111-4111-8111-111111111111", runId: "research-run-1",
+  jobId: "REPLACE_WITH_RESOURCE_ID", runId: "research-run-1",
   requestId: "request-1", inputFingerprint: "p2-" + "1".repeat(32),
   configFingerprint: "p2-" + "2".repeat(32), policyId: "kimi-low-output32k-v3",
   role: "Frontend Engineer", locale: "en-US", createdAt: 1_800_000_000_000,

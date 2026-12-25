@@ -1,2 +1,13 @@
-# The operator checks the exact reviewed JSON bytes on Windows.
-docs/verification/materials-quality-next/modal-*.json text eol=lf
+# Preserve deterministic fixture hashes across operating systems.
+*.mjs text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mts text eol=lf
+*.json text eol=lf
+*.sql text eol=lf
+*.md whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+docs/verification/**/*.md text eol=lf
+docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md text eol=lf
+docs/superpowers/specs/2026-11-07-materials-quality-contract-v2.md text eol=lf
+*.txt text eol=lf
+*.zip binary

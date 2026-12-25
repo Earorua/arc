@@ -34,7 +34,7 @@ Fresh validation: targeted worker TypeScript check passed; both Node scripts pas
 
 ## Direct validation command observations
 
-These commands were direct `exec_command` tool invocations from `C:/Users/XF/.codex/worktrees/materials-replan-recovery/ui-warm-precision`. Their console output and exit codes were observed in the conversation; no separate raw command-log file was saved. This section transcribes those existing observations without rerunning checks.
+Run these checks from the repository root in a clean, isolated checkout.
 
 The targeted TypeScript command returned exit code **0**, with no diagnostics, after correcting two collector-only type errors (the earlier invocation of this same command returned **1** for an unavailable `DocumentKind` export and the JSON case-choice type).
 

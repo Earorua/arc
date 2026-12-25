@@ -8,20 +8,20 @@
 
 ## Fixed inputs and paths
 
-W is `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
+W is `.`.
 O is W`/outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261017-snapshot`.
 N is O`/no-start-ops-r1`, exclusively new files.
 S is W`/outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261013-guarded/scenario-ops-r9`.
 
-Account `54eaadb89014252836694203c1e22546`. Worker names are `arc-v8-smoke-site-20260921` and `arc-v8-smoke-executor-20260921`.
+Account `REPLACE_WITH_RESOURCE_ID`. Worker names are `arc-v8-smoke-site-20260921` and `arc-v8-smoke-executor-20260921`.
 
 Current accepted versions before any deployment:
 - Site `1b4b751d-36fb-4e92-9997-885fbbc810d5`.
-- Executor `5717d119-0ee9-4c96-9725-1dec323d7733`.
+- Executor `REPLACE_WITH_RESOURCE_ID`.
 
 Actual fresh resources, already created once and never recreated:
-- Site D1 `arc-v8-smoke-site-db-20261017-snapshot`, ID `ab1c37a2-dd68-482d-8cbf-4175cfd4480b`.
-- Executor D1 `arc-v8-smoke-executor-db-20261017-snapshot`, ID `ea89c802-37ba-496d-960f-b4e1403c3afe`.
+- Site D1 `arc-v8-smoke-site-db-20261017-snapshot`, ID `REPLACE_WITH_RESOURCE_ID`.
+- Executor D1 `arc-v8-smoke-executor-db-20261017-snapshot`, ID `REPLACE_WITH_RESOURCE_ID`.
 - R2 `arc-v8-smoke-receipts-20261017-snapshot`.
 - Proposed new Workflow `arc-v8-smoke-workflow-20261017-snapshot`; its native ID is unknown until observed after deployment.
 

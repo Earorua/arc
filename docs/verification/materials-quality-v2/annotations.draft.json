@@ -28,7 +28,7 @@
         "7.1",
         "8"
       ],
-      "sha256": "5d978e38d1c3b4a85eb83327e800df2c561aef598a63edc6c61c433acba21822"
+      "sha256": "c04a1e62bd8fcc9ea478a79a41c2ed3a12b2cf903b3cbfc8e653625fb42c65d7"
     },
     {
       "path": "docs/superpowers/specs/2026-11-07-materials-quality-contract-v2.md",
@@ -37,7 +37,7 @@
         "明确的提醒变更",
         "冻结前必须补齐的验收资产"
       ],
-      "sha256": "d428b2ffefb184b8578102e639120407dcdc432d6fb78623bc753961d2e127a1",
+      "sha256": "8448521ed04c010ffafbc545ca8db28d5fac89439288d5921a9d568d5a79f2e8",
       "status": "proposal-not-gate-approval"
     }
   ],

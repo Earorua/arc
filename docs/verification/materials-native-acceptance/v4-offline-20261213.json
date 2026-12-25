@@ -28,7 +28,7 @@
   "course": {
     "binding": {
       "path": "docs/verification/materials-native-acceptance/course-binding.integrated.json",
-      "sha256": "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a"
+      "sha256": "5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6"
     },
     "snapshot": {
       "path": "docs/verification/materials-native-acceptance/course-reference.integrated.snapshot.json",
@@ -36,7 +36,7 @@
     },
     "review": {
       "path": "docs/verification/materials-native-acceptance/integrated-course-review-receipt.json",
-      "sha256": "e18eae6e138179ba87c7e4d2a3f765948422aa4285f72d55908f8a0a0e7a1779"
+      "sha256": "b5c3bf82a13f21ff8b0686704a15f5523e17f7ff337a9c969ada0c81e4ed9ef4"
     },
     "teachingUnits": 48,
     "dependencies": 85,
@@ -58,7 +58,7 @@
     "runtimeSha256": "93b256a65d98efdfcf7485fbc6f55cb5c936bb546a9ecbfcd25d844747ddb168",
     "manifestSha256": "d66773daf1e4ddd9b9c63dfdc12e28552d0d8ffd17f306c9b05c2fd31328b623",
     "indexSha256": "2831669aba947c014f429c4bdc5053689f519502b8244ba8b4d60a7ffd8001c2",
-    "checkSha256": "1e250a252c697685f9e63aa1cea134108fd80688a6b10c2e86ea66eddb13a1e7",
+    "checkSha256": "56eae937ec05e52e395eea6bb6a21c58d3b748c6d426c9a0b614f4b1e14d99da",
     "inputSha256": "b0c4b72d069a0fc06a5491f62fa122f8bc3b49c3c5e1bee234a020af4303dec4",
     "checkerSha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d",
     "startedAt": "2026-12-13T12:05:01.652Z",
@@ -168,7 +168,7 @@
   },
   "archive": {
     "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261213-v4.zip",
-    "sha256": "6adba14c8d0939d9dc38372b4f4e214d74303e2d391fd556dc2363f93fba50e9",
+    "sha256": "156af3c18654a6cff372e20d79c0354fd20adff130cd42003c5c1e606e41f576",
     "entries": [
       {
         "path": "english-ui-v4-20261213-nominations-01/check-planning.mjs",
@@ -182,8 +182,8 @@
       },
       {
         "path": "english-ui-v4-20261213-nominations-01/english-ui.json",
-        "bytes": 3200,
-        "sha256": "385242e8f54aa7829e024d9c032e7ebf302ac0aebb54600b54701ab19cb337b0"
+        "bytes": 3127,
+        "sha256": "de504d4180f286eb34960d7967a6798fb9d53061ddbbe15ccdb4bfc9987af75a"
       },
       {
         "path": "english-ui-v4-20261213-nominations-01/planning-inputs.json",
@@ -222,8 +222,8 @@
       },
       {
         "path": "native-planning-20261119-v4-20261213-nominations-01/check.json",
-        "bytes": 12279,
-        "sha256": "1e250a252c697685f9e63aa1cea134108fd80688a6b10c2e86ea66eddb13a1e7"
+        "bytes": 12197,
+        "sha256": "56eae937ec05e52e395eea6bb6a21c58d3b748c6d426c9a0b614f4b1e14d99da"
       },
       {
         "path": "native-planning-20261119-v4-20261213-nominations-01/collection.json",
@@ -336,5 +336,6 @@
       "sha256": "d80b2ca78b7a68a50e065992f5086d0d61ab1bbae910ece25be3f9324684141c"
     },
     "recheckedCheckerSha256": "efd8bf10d9041d06fb3df0080c5c4bf7bc2554053b779d7f46caff6788e7d06d"
-  }
+  },
+  "publicUiReportSha256": "de504d4180f286eb34960d7967a6798fb9d53061ddbbe15ccdb4bfc9987af75a"
 }

@@ -12,9 +12,8 @@
 
 ## Approved scope and current facts
 
-This plan is **approved scope, ready for local execution**. It is not an implementation-complete claim. The governing specification is `docs/superpowers/specs/2026-09-21-arc-v8-cloud-smoke-replay-design.md`, independently reviewed PASS, SHA-256 `fa5e7c81fb575a94d03a314d260f521f15b05d484210fcc5c491b30264e858aa`. Its opening candidate/Paid-pending wording records the earlier state; the current user instruction authorizes this local implementation and lifts the earlier deferrals. Do not ask for the same design approval again.
 
-Work in `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`, branch `codex/v8-openrouter-research-beta`. The roughly 311 existing dirty files belong to earlier work. Do not stage, commit, reset, clean, or rewrite unrelated changes. The skill's generic commit checkpoints are replaced here with saved local evidence and review checkpoints.
+Work in `.`, branch `codex/v8-openrouter-research-beta`. The roughly 311 existing dirty files belong to earlier work. Do not stage, commit, reset, clean, or rewrite unrelated changes. The skill's generic commit checkpoints are replaced here with saved local evidence and review checkpoints.
 
 Fresh native evidence on October 5 establishes that the original long/151 and after-r2/152 packages expired at **2026-10-05T00:00:00.000Z**. Original after-d1/153 is failed/interrupted, legally settled and cleaned up. Current Paid status does not make those runs eligible. This implementation must reject expired packages and unsuccessful runs before bridge/reader activity; it must never change original timestamps, grant, deadline, state, IDs, or retention records to manufacture success. A later successful replay needs a separately inventoried fresh resource epoch and that epoch's own evidence. The same three scenario names remain the compile-time closed set; no arbitrary scenario/job/owner configuration is added.
 

@@ -49,7 +49,7 @@ const modalApproval = () => ({
   firstReceiptDocumentId: "resume-01" as const, implicitCacheAccepted: true as const, screeningAndLegalPreservationAccepted: true as const,
 });
 const verbatimApproval = () => ({ ...modalApproval(), version: "materials-current-quality-modal-verbatim-v4" as const,
-  requestDraftSha256: "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981" as const,
+  requestDraftSha256: "632c34684c5da494e7cdc841364f3539a1e0e0f9b130af6a61cb47b0ab882bdd" as const,
   approvedKeyLimitMicroUsd: 3_750_000, attachments: [...verbatimRuntimeFiles, "docs/verification/materials-quality-next/kimi-v4/provider-admission-review.json"]
     .map(path => ({ path, sha256: digest })) });
 const budget = () => ({ scope: "key_limit", guardrail_id: null, budget_id: null, limit_usd: 3,

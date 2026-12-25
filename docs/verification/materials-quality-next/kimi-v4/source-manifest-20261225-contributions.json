@@ -9,15 +9,15 @@
     },
     {
       "path": ".gitattributes",
-      "sha256": "8a1eed3ded7cb0287d385298789b1ad9a2d1ea5c656acc2b65f2f21b0d89826e"
+      "sha256": "dfda0f6c296aca57877be85464147d30203def0c0150349dca4aca1881864f05"
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8215d1e9238c448e98dcdacfe3e534684cde8f3c8965bc7bd3f2ee24a379acb4"
+      "sha256": "ce6da91cff9da3a9e9199969b521560d8127fd8380023022836cae554640b726"
     },
     {
       "path": ".gitignore",
-      "sha256": "d8cd5569eef8cb21a362e876240f77bd48228e3b74654a335d791fca2cd027bb"
+      "sha256": "80cbe162694516584298c38c8e4e912eb4a11e00805eda6a535764967418432a"
     },
     {
       "path": ".openai/hosting.json",
@@ -25,23 +25,23 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "574774efabe390d5f492fff8fb356f74a02f21cbd18ed177d674371fabb83c66"
+      "sha256": "d9bee870056d2bb2d0c60d234b85630eedced42ccf0ea281bf356cd7a222b04e"
     },
     {
       "path": "README.md",
-      "sha256": "e2e9a6c03fec6c871e650f8127a91efce7654e00752ecf2ca58ccf0f95097564"
+      "sha256": "22862c69755fa4b72f0e53047f702cdd2a84d498a41fc2ae1a9ae1d3ad63807e"
     },
     {
       "path": "README.zh-CN.md",
-      "sha256": "f77e5630a84d0e56f61e1604b67dfbfbeb1607f0b0e6bea830de0a39e35cb991"
+      "sha256": "f2e9060989947484e79197456c06d8f86e2f6c6fc1eef3327f7c228ef24b5926"
     },
     {
       "path": "SOURCE-SNAPSHOT.md",
-      "sha256": "6fdad49ee9e54c0da1ad1f9e8943763e5c302d72531d3748cf4aa019dfa4d383"
+      "sha256": "59e03ceedbcc0913c97bf1f1310092168f7c8775f7e932791f524e84a252ecc0"
     },
     {
       "path": "SOURCE_INDEX.md",
-      "sha256": "405803ef7f296a8431dbccee992db328ad90dc0798e92913fc6f6a1534dc2b4c"
+      "sha256": "994832316f186487f5088d3d5eb62c840b99d84330153d728e71a2f3813ea8c8"
     },
     {
       "path": "app/admin/page.tsx",
@@ -1889,7 +1889,7 @@
     },
     {
       "path": "scripts/materials-verbatim-bindings.ts",
-      "sha256": "173d0e59b299bf20ff70bd22faedb375510e3c83fa80916f0745173c0d888086"
+      "sha256": "a3f0ad8bbc67758a883e47f36fba9b985533bab23c8d2d6809368221a840d075"
     },
     {
       "path": "scripts/prepare-materials-production-package.mjs",
@@ -3189,7 +3189,7 @@
     },
     {
       "path": "tests/server/document-generation-model-identity.test.ts",
-      "sha256": "c40f750b2226c3ed110d9739bacdfd922ee4c8008f941d7eab691fbdeb1cafd8"
+      "sha256": "51f2ee7c8535827d9fe87f3e9ddd8f32df28076edf2731a48186f1bb171271bd"
     },
     {
       "path": "tests/server/document-job-state.test.ts",
@@ -3481,7 +3481,7 @@
     },
     {
       "path": "tests/server/materials-current-quality-operator.test.ts",
-      "sha256": "ee534cc8665f236e2df60c45ba5d8009b17c99f90b375de98fe875388071a729"
+      "sha256": "ff1224d800c9a74d2b3bb4152e947d45b5f94c32af4652d954a278212edbfbb8"
     },
     {
       "path": "tests/server/materials-e2e.test.ts",

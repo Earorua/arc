@@ -4,14 +4,14 @@
 
 ## 如何处理两个已知漏项
 
-[旧提示的实测](materials-quality-next/kimi-v4/result-20261225-r1.md)有 15/30 份通过原文检查。[修复后的离线回放](materials-quality-next/kimi-v4/offline-20261225.md)是 28/30。两份失败样本都报告 `missing-term-group`，这个错误码本身无法区分风险。
+旧提示的实测有 15/30 份通过原文检查。[修复后的离线回放](materials-quality-next/kimi-v4/offline-20261225.md)是 28/30。两份失败样本都报告 `missing-term-group`，这个错误码本身无法区分风险。
 
 | 合成样本 | 旧响应回放中的差异 | Beta 处理方式 |
 | --- | --- | --- |
 | `resume-11` | 原句提到本人审阅清单和做会议记录，漏标后一个动作 | 如果仍能看到完整原文，团队成果没有归给个人，未推断独立实施能力，漏标也没有改变课程或顺序，则可列为上线后优化 |
 | `resume-12` | 原句提到导师提供 SQL、本人只改日期参数。遗漏 SQL 标签 | 核对实际呈现的归属、未决提示、自评和规划。若出现独立编写、自动提高等级或误改任务，阻止上线。只漏标签且证实无上述影响时才可延期 |
 
-[本机浏览器验证](materials-contribution-browser-preparation/browser/README.md)已证明可以从原句补录 SQL，切换主 JD 后简历仍保留，第一版计划的历史展示相同。没有验证第二次正式保存，也没有测量新提示的真实表现。新版 `contribution-scope-v1` 暂无真实响应。两份历史差异仅用来说明审阅方法，不预先豁免任何样本。
+本机浏览器验证已证明可以从原句补录 SQL，切换主 JD 后简历仍保留，第一版计划的历史展示相同。没有验证第二次正式保存，也没有测量新提示的真实表现。新版 `contribution-scope-v1` 暂无真实响应。两份历史差异仅用来说明审阅方法，不预先豁免任何样本。
 
 ## 生产配置为何还不能直接开放
 
@@ -25,7 +25,7 @@
 
 - [HTTP 适配器](../../worker/document-executor/provider-http.ts#L64)目前只允许该 V4 策略进入专用质量评测。生产侧须有独立用途和授权。保留 B2 凭据、登记和预算不能进入生产的反例。
 - [生产策略](../../worker/document-executor/production-policy.ts#L43)限定旧 Moonshot 端点。新配置需要将实际处理方、端点、模型、提示版本、价格和额度一起核对。[站点](../../app/server/documents/runtime-policy.ts)与[执行器](../../worker/document-executor/runtime.ts)都依赖这些校验。
-- [浏览器候选](materials-contribution-browser-preparation/README.md)用于隔离验收，未合入应用。[生产包](../../scripts/lib/materials-production-package.mjs#L143)的关闭模式会同时关闭资料、分析与规划。须独立核实仅停分析时手工路径仍可用。不能把关闭全部功能的回退当作手工兜底验证。
+- 浏览器候选用于隔离验收，未合入应用。[生产包](../../scripts/lib/materials-production-package.mjs#L143)的关闭模式会同时关闭资料、分析与规划。须独立核实仅停分析时手工路径仍可用。不能把关闭全部功能的回退当作手工兜底验证。
 
 ## 离线复核
 
@@ -47,7 +47,7 @@ const { productionFixtureSettings }=await load('./tests/helpers/document-product
 const { documentAcceptanceConfigurationDigest }=await load('./worker/document-executor/acceptance-policy.ts')
 const dir='docs/verification/materials-quality-next/kimi-v4/'
 const raw=read(dir+"contribution-request-bindings.json")
-assert.equal(createHash("sha256").update(raw).digest("hex"),"dbb3cc70b68908a4ec5df835c33b193eff201d7d53abffd491edbb0259697ba4")
+assert.equal(createHash("sha256").update(raw).digest("hex"),"1671d924e1fa2aaccfee93e0e9f0fd7ceefd618c2398927d3f29c6c27f2bb15a")
 const bindings=JSON.parse(raw)
 const fixture=await productionFixtureSettings()
 const {analysis:oldConfig}=readDocumentSitePolicy(fixture.environment)

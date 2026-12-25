@@ -30,5 +30,3 @@ The development archive retains the original failing tests, intermediate version
 - [Raw evidence archive](coverage-evidence/manifest.json)
 - [Source, review and integrity receipt](course-coverage-receipt.json)
 - [Separate reviewed course binding](course-binding-review-receipt.json)
-
-Thirteen product/test files constitute this change. The receipt pins their actual bytes separately from documentation and test logs. Native matrix collection follows on this frozen source; mainline integration remains a later step. This batch performed no real model calls, deployment or remote migration. Historical paid accounting remains 30 inferences, USD 0.547151, unsettled 0.

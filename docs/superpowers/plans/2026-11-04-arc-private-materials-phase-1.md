@@ -13,9 +13,9 @@
 ## 1. 文档状态、依据和实施边界
 
 - 日期：2026-11-04，Asia/Shanghai。**已执行阶段 1 离线开发与测试；真实模型、远程迁移和部署未执行。阶段 1 整体准入仍未完成。**
-- 总体依据：[v2.1 方案](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)。
-- 前置：[阶段 0 计划与 Gate 0](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision/docs/superpowers/plans/2026-11-04-arc-private-materials-phase-0.md)。P0 冻结的配额、字段、错误码和状态机适用于本文。
-- APP_ROOT：[最新 ui-warm-precision 应用目录](C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta/.worktrees/ui-warm-precision)。所有相对文件路径均以此为根。
+- 总体依据：[v2.1 方案](../specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)。
+- 前置：[阶段 0 计划与 Gate 0](2026-11-04-arc-private-materials-phase-0.md)。P0 冻结的配额、字段、错误码和状态机适用于本文。
+- APP_ROOT：最新 ui-warm-precision 应用目录。所有相对文件路径均以此为根。
 - 设计核对基线：`63d7b2ee5533fe8e8a6e3077f30198f8cfd3d753`；本轮执行基线为已完成阶段 0 的 `2caa51d`，分支 `codex/materials-phase-1-offline-20261104`，改动位于上述 APP_ROOT。
 - 下文保留原实施任务、建议命令和拆分提交安排作为设计依据；实际文件组织、已执行命令、测试数量及限制以[本轮结果报告](../../verification/2026-11-04-materials-phase-1-results.md)为准。离线 SQLite/Miniflare 已执行迁移验证，未运行远程迁移。
 - v2.1 本身仍是设计草案；本文补充的配额、状态、具体路径和任务顺序作为实施默认决策，执行前由阶段 0 固化。
@@ -169,7 +169,6 @@ AI 质量验证另建 `vitest.materials-qualification.config.ts`、`tests/qualif
 
 - 每个任务先补行为测试，确认因缺少目标行为失败，再实现，再跑同组测试；禁止只断言内部函数被调用。
 - 所有新服务接收 ownerId 作为**已认证服务上下文**，不从 request body 提取 owner；DTO strict。
-- 日常测试只用合成简历、JD、固定日期和假 Provider。真实资格套件仅在单独明确启用且模型/预算范围已获授权时运行，仍只用合成资料。统一敏感标记：`PRIVATE-MATERIAL-SENTINEL-7f91`。
 - 使用真实 SQLite 验证外键、唯一约束、事务回滚和并发条件，参考 `tests/helpers/sqlite-d1.ts`；Mock D1 只能补充调用边界测试。
 - `node:sqlite` / Miniflare 测试标注 `// @vitest-environment node`。新资料数据库测试 helper 要应用 0000–0014；现有 `createResearchD1` 目前只到 0012，不可误认为其已包含 0013。
 - 增加 `tests/helpers/materials-d1.ts`：复用 `SqliteD1`，顺序应用应用迁移，注入固定时钟，并在 afterEach 关闭数据库。
@@ -562,7 +561,7 @@ it("pulls mandatory work forward without bypassing prerequisites", () => {
 
 **必须满足：**
 
-- 首次生成可以依据用户明确采用的自评选择已有 learn/calibrate；independent 不由提取器自动赋值。
+- 首次生成可以依据自评选择已有 learn/calibrate；independent 不由提取器自动赋值。
 - uncertain 的 calibrate + learn 都保留，完成 calibrate 不删 learn。
 - 未覆盖项只显示说明，不新增伪任务和资源。
 - 截止期不够时保留完整路线与不可行提示，不缩短任务工时、不压缩每日预算。
@@ -896,5 +895,3 @@ npx vitest run --config vitest.materials-qualification.config.ts
 6. 明确列出的剩余限制：文件导入、伙伴资料投影、任务集合变更、更多资料格式仍按 v2.1 后续阶段实施。
 
 **完成标准是 AI 主路径可用并产生可验证的规划变化：**用户提供简历/JD，明确允许后由 AI 自动预填，用户核对修改即可完成规划；真实模型质量和来源门槛通过，至少一个固定样例改变合法任务类型、顺序或范围。人工兜底和旧功能继续可用，删除及版本竞争不破坏已有进度。仅完成人工表单、接通假 Provider 或展示分析文案，均不算阶段 1 完成。
-
-

@@ -10,7 +10,6 @@
 
 ## 依据、选型与范围
 
-已获准执行的v2.1要求用户核对有影响的能力建议，不让资料事实自动等同个人能力。11月8日只读诊断用实际ReviewService保存／重载确认：把 `I tested SQL under supervision.` 改为 `My colleague tested SQL under supervision.`，原guided SQL建议仍保留，尽管已有worker语义函数会返回null。当前保留函数只检查kind与label，导致真实引用和建议身份虽未伪造，建议却已不适用。
 
 采用共享既有语义逻辑，而不是仅检查技能名或在UI另写一份简化正则。前者不能处理动作否定，后者会使客户端与服务端再次分歧。worker的文档位置定位、JD要求冲突与review-point生成继续留在worker；共享模块不依赖server、worker、D1、环境变量或网络。
 
@@ -89,7 +88,7 @@ return retainsOriginalMembership && (!needsEvidence || supportsMaterialSelfLevel
 
 本批源码`113a9c5775433b8a07006c20b8ebab5809954f8c`已通过规格复审、质量复审和最终集成审阅。全仓374文件9,325项、附加Node290项、页面5项及类型／Lint／构建通过；原生服务24项、Node/workerd对照81项和根任务927项专项通过。999文件源码摘要`24bf6586f377e79cacf7f65b73a43bd70c514a7bbebb08229ece9a30ce0446fa`与两个目录一致；26份旧参考、批准规格和课程依赖核对通过，新课程绑定仍未批准。
 
-306份原始证据保存在[归档入口](../../verification/materials-edited-assessment-hints/README.md)，清单摘要`305395d3ff1953f6c4e6e708000897d51d6dfc51400ad72293f32af895804d19`。所有中间失败和修复前后结果保留；下方记录为执行过程，不覆盖此最终结论。下一批执行[个人经历归因计划](2026-11-08-materials-experience-attribution.md)。本批模型调用、费用、部署、远程迁移和推送均为0，持续目标仍active。
+306份原始证据保存在归档入口，清单摘要`305395d3ff1953f6c4e6e708000897d51d6dfc51400ad72293f32af895804d19`。所有中间失败和修复前后结果保留；下方记录为执行过程，不覆盖此最终结论。下一批执行[个人经历归因计划](2026-11-08-materials-experience-attribution.md)。本批模型调用、费用、部署、远程迁移和推送均为0，持续目标仍active。
 
 ## 执行记录（历史）
 

@@ -437,7 +437,6 @@ type StackBrowserProps = {
 - [ ] At both widths, manually verify `/proof`: create link proof, see `Demonstrated`, revise it, inspect immutable history, withdraw it, confirm downgrade, and toggle public/private. If the local preview has authenticated D1/R2 bindings, also upload a valid `arc.test-report.v1` JSON report and confirm `Verified`; otherwise record that verified upload is covered by the automated service/API suites.
 - [ ] At both widths, manually verify `/stack`: status, strongest Proof, latest use, and next action agree with Proof after each mutation.
 - [ ] Verify keyboard-only operation, screen-reader labels, visible focus, zoom at 200%, and no horizontal scroll.
-- [ ] Record each case, expected result, observed result, and screenshot filename in `docs/operations/v8-goal-1-uat.md`; leave the user acceptance result as `Pending user decision` until the user explicitly accepts.
 - [ ] Stage with `git add app/globals.css tests/components/accessibility-contracts.test.tsx tests/pages/workspace-state.test.tsx docs/operations/v8-goal-1-uat.md`.
 - [ ] Commit with `git commit -m "test: add proof backed stack acceptance guide"`.
 

@@ -67,8 +67,8 @@
     {
       "source": "work/grounded-verification/native-planning-20261119-bulk-ui-02.json",
       "file": "native-planning-20261119-bulk-ui-02.json",
-      "sha256": "73003bc26d33a0cd680b73342335213ae13bc8665f9c0a51339f0f2d5e52d8db",
-      "bytes": 275
+      "sha256": "8eb8cacd89beee720efdda96c5009a35fa9c816f060dc33cbe53da158718d924",
+      "bytes": 232
     }
   ],
   "priorAttempt": "Interrupted wrong-scope configuration, not an acceptance result",

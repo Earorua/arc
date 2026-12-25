@@ -14,7 +14,6 @@
 4. **新旧策略在服务端隔离。** 仅实际运行作业保存的 `provider_policy_id` 等于 `materials-openrouter-kimi-k31-pro-mxfp4-zdr-extractive-v2` 时，才能使用新的核对规则。投递事务再次检查该策略，客户端或模型输出不能选择规则。旧 v1 包封与历史无包封数据保留各自行为。
 5. **补齐人工修词的正常入口。** 用户可在核对界面从原文补充 AI 漏掉的词；服务端验证原文、当前事实、条目身份和修订后保存。重新打开、确认并创建计划均使用这次修正。普通保存不能恢复已删除词，不能跨来源或版本补词，也不能把约束主题转为个人能力。每条最多八个词，能力自评仍需单独采用。
 
-完整界面集成用例从空白资料开始，经过用户同意、固定模拟 AI 回复、真实应用服务与本机数据库、补词、重新打开、确认和计划生成。另用可选 PostgreSQL 的 JD 验证：补词后只有加分优先级，没有必备保护。以上均为本机合成输入，未调用真实模型。
 
 ## 验证与可复核依据
 
@@ -32,7 +31,7 @@
 
 暂停时的 9 项失败已重新复现。后续修复保留先失败、后通过的记录，没有修改原冻结语料、评分器、费用校验或 Research 哈希门槛。首轮全仓运行包含仍在修复的 5 个技能列表回归；最终以冻结源码再次验证。另一次权限夹具运行在 D 盘临时目录因 `SetAccessControl` 抛出 `UnauthorizedAccessException` 而失败；相同最小程序在 C 盘成功，原测试与权限校验未改动，迁回 C 盘临时目录后两套件 49/49 通过。
 
-已归档 [机器验证记录](materials-grounded-repair/verification.json)、[985 项源码清单](materials-grounded-repair/source-manifest.json)、[标注兼容性结果](materials-grounded-repair/annotation-compatibility.json)、[原生运行时结果](materials-grounded-repair/native-runtime.json) 和 [Worker 复审闭环](materials-grounded-repair/worker-review-closure.json)。源码提交后再次校验工作树及干净副本，均与清单一致。
+已归档 机器验证记录、985 项源码清单、标注兼容性结果、原生运行时结果 和 Worker 复审闭环。源码提交后再次校验工作树及干净副本，均与清单一致。
 
 可重跑程序为 [标注兼容性对照](materials-gate-1b-b2/grounded-terms/replay.mjs) 和 [Node／Worker 对照](materials-gate-1b-b2/grounded-terms/worker-check.mjs)。主要命令如下；原验证在上述隔离环境中执行，构建与类型检查使用干净源码副本。
 
@@ -72,5 +71,3 @@ node --import tsx docs/verification/materials-gate-1b-b2/grounded-terms/worker-c
 1. 逐条区分真实实现缺口、可审阅等价表达，以及应在课程映射阶段判断的内容，完成下一版质量验收契约。不得删除困难样例或追溯修改旧成绩。
 2. 契约确定后冻结候选、配置、合成资料、价格和预算，再申请独立真实评测授权。旧 P1 一次性授权已消耗。
 3. 质量通过后继续 B3/B4 隔离环境与页面验收、B5 发布准备及正式上线验证，分别遵守相应授权范围。
-
-本次离线工作新增真实推理、部署和远程迁移均为 0，新增模型费用为 0。历史累计 30 次推理、0.547151 USD，未决费用为零。当前分支和工作树保留，公开发布目标尚未完成。

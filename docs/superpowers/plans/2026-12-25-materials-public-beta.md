@@ -10,7 +10,7 @@
 
 ---
 
-2026 年 12 月 25 日生效。本文更新[原方案](../specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)的交付优先级。保留[原验收计划](2026-11-04-private-materials-gate-1b-acceptance.md)与[独立质量契约](../specs/2026-11-07-materials-quality-contract-v2.md)用于逐项追溯。[当前差距](../../verification/2026-12-25-materials-beta-readiness.md)和[进度](../../verification/2026-11-04-materials-public-release-progress.md)记录实际状态。制定目标不产生费用授权、生产资格或发布许可。
+2026 年 12 月 25 日生效。本文更新[原方案](../specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md)的交付优先级。保留[原验收计划](2026-11-04-private-materials-gate-1b-acceptance.md)与[独立质量契约](../specs/2026-11-07-materials-quality-contract-v2.md)用于逐项追溯。[当前差距](../../verification/2026-12-25-materials-beta-readiness.md)和进度记录实际状态。制定目标不产生费用授权、生产资格或发布许可。
 
 ## Beta 的上线判断
 
@@ -24,15 +24,14 @@
 
 ## 第一步　用一次新版实测确认提取质量
 
-- [x] 冻结[候选与请求](../../verification/materials-quality-next/kimi-v4/contribution-scope-20261225.md)，完成[只读预审](../../verification/materials-quality-next/kimi-v4/read-only-preflight-20261225-contributions.md)。旧回执只作诊断。新提示实测 0/30。
-- [ ] 单独确认 `kimi-v4-contributions-modal-quality-20261225-r1` 的费用、调额和隐私范围。批准后按预审单刷新路由、账户、预算、来源及隐私证据，任何不一致先停止。调额与真实推理均须在获准范围内进行。
+- [x] 冻结[候选与请求](../../verification/materials-quality-next/kimi-v4/contribution-scope-20261225.md)，完成只读预审。旧回执只作诊断。新提示实测 0/30。
 - [ ] 主组 12 份简历、12 份 JD，另有 6 份补充资料。首份已计入主组。只运行获准的一轮，逐笔核对配对回执、费用及重复发送。保留用户修改前的独立原文和课程评分。
-- [ ] 在[发布进度](../../verification/2026-11-04-materials-public-release-progress.md)记录阻塞项、可延期项和依据。先回放已结算结果定位问题。仅在请求实际改变或现有证据不足时提出补测范围和费用，不因次要漏标自动重跑整轮。
+- [ ] 在发布进度记录阻塞项、可延期项和依据。先回放已结算结果定位问题。仅在请求实际改变或现有证据不足时提出补测范围和费用，不因次要漏标自动重跑整轮。
 
 ## 第二步　准备生产配置与隔离环境
 
 - [x] 确认[当前生产路径拒绝两组 B2 配置](../../verification/2026-12-25-materials-beta-readiness.md)。保留这项隔离，不把测试授权改为生产授权。
-- [ ] 在不影响 B2 的独立副本中可先准备适配。按验收结果选择一份[对应浏览器补丁](../../verification/materials-contribution-browser-preparation/README.md)，核对迁移顺序。生产改动须与冻结 B2 源码分离，核对请求内容、提取规则及课程行为是否仍适用。
+- [ ] 在不影响 B2 的独立副本中可先准备适配。按验收结果选择一份对应浏览器补丁，核对迁移顺序。生产改动须与冻结 B2 源码分离，核对请求内容、提取规则及课程行为是否仍适用。
 - [ ] 在 [provider-http.ts](../../../worker/document-executor/provider-http.ts)、[生产策略](../../../worker/document-executor/production-policy.ts)和[生产打包](../../../scripts/lib/materials-production-package.mjs)中明确区分生产与合成验收。只接受获批的生产配置、精确端点、提示版本、费率、有效期及限额。站点与执行器必须双向核对。错误接收方、过期授权、回退路由和验收凭据均应在外发前拒绝。
 - [ ] [站点能力](../../../app/server/documents/runtime.ts)与[用户核对页](../../../app/components/materials/material-text-panel.tsx)一致显示英文 Beta 标识、实际接收方、缓存和筛查例外。原文及改动可核对，未经勾选不外发。分别演练只停分析后仍能人工继续、完整回退后仍能查看或删除已有资料。
 - [ ] 仅在对应改动就绪后运行下列定向检查。预期批准范围内的模拟作业只发送一次，错误或超额请求零发送，人工兜底可用。保留失败与修复证据。
@@ -52,7 +51,6 @@ npm run test:unit -- tests/build/materials-production-package.test.ts tests/serv
 
 ## 第四步　公开发布与发布后验证
 
-- [ ] 按[生产操作单](../runbooks/2026-11-04-materials-production-package.md)核对当日站点版本、域名、原有服务绑定和生产资源。取得对真实用户资料处理、生产费用、备份、迁移及发布的明确批准。冻结单次、用户每日、全站每日、总额和授权截止时间。
 - [ ] 完成备份、恢复演练和关闭状态核验后，才向普通登录用户开放 Beta。使用专用测试账号和合成文本验证分析、手工修改、采用、计划差异、换 JD、删除、限额和原有学习路径。记录实际版本、时间及结果。
 - [ ] 出现泄露、错误归属影响计划、重复扣费或无法对账时立即停发，按风险关闭相关入口并回退。保留已有学习数据、删除状态和最小核账记录。复核通过后按批准范围恢复。
 - [ ] 发布后优先跟踪用户纠错、人工兜底、分析失败与每次费用。只用获准的汇总数据和合成复现样例，避免留存正文。先处理会误导规划的问题，再优化次要标签、重复说明和体验。扩大评测集、PDF、Word、OCR 与多目标比较另行安排。

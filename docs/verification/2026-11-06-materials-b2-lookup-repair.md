@@ -1,10 +1,10 @@
 # B2 回执查询的离线修复与验收
 
-**11 月 6 日，后继候选 `88d07bf921a4` 已通过离线验收。** 在模拟回执第 15 秒可见时，新候选能在第 20 秒核验同一笔推理，并把三次读取的结果写入账本。R2 真实质量评测仍为 **0/24**。[源码与可还原包](materials-gate-1b-b2/r2-candidate/candidate.json) · [机器验证记录](materials-gate-1b-b2/r2-candidate/verification.json)
+**11 月 6 日，后继候选 `88d07bf921a4` 已通过离线验收。** 在模拟回执第 15 秒可见时，新候选能在第 20 秒核验同一笔推理，并把三次读取的结果写入账本。R2 真实质量评测仍为 **0/24**。源码与可还原包 · 机器验证记录
 
 ## R1 揭示的问题
 
-R1 首份聊天返回后 4.858 秒内用完 3 次 generation GET。旧代码在两次可重试响应后分别等待 1 秒和 2 秒，快速 HTTP 响应会让三次机会集中在窗口开头。账本只保留尝试次数和最终 `metadata-unavailable`。具体状态码、上游原因和当时的回执可用时刻仍缺乏证据。OpenRouter 文档列出了 404、429 等多种响应，本次查询策略按本地 30 秒时限设计。[封存的 R1 结果](2026-11-06-materials-b2-r1-result.md) · [OpenRouter generation API](https://openrouter.ai/docs/api/api-reference/generations/get-generation)
+R1 首份聊天返回后 4.858 秒内用完 3 次 generation GET。旧代码在两次可重试响应后分别等待 1 秒和 2 秒，快速 HTTP 响应会让三次机会集中在窗口开头。账本只保留尝试次数和最终 `metadata-unavailable`。具体状态码、上游原因和当时的回执可用时刻仍缺乏证据。OpenRouter 文档列出了 404、429 等多种响应，本次查询策略按本地 30 秒时限设计。封存的 R1 结果 · [OpenRouter generation API](https://openrouter.ai/docs/api/api-reference/generations/get-generation)
 
 ## 改动与边界
 
@@ -21,9 +21,7 @@ R1 首份聊天返回后 4.858 秒内用完 3 次 generation GET。旧代码在�
 | 专项 | 审计、资格运行、补充资料、模型身份、生产与验收准入 **6 套 170/170**。包含 404 后延迟可见、429 后遵循等待、逾窗停止、迟到成功和拒绝、输入取消、受限 GET 及下一份停发。 |
 | 审查整改 | HTTP 200 的字符串/数组信封、两种旧式 HTTP 日期和超时后的异步拒绝均先复现再修复。中间回归有 4 项失败，最终固定源码全仓通过。独立审查无剩余重要问题。 |
 | 全仓与静态检查 | **355 套、7,566/7,566**。附加 Node **290/290**，构建后页面 **5/5**。干净源目录类型检查退出 0，lint 0 错误、4 条既有 Research 警告。 |
-| 实证兼容 | 使用 B1 的真实脱敏配对数据做离线回放，第一次模拟 GET 即 `verified`，网络请求和推理均为 0。[回放输出](materials-gate-1b-b2/r2-candidate/paired-replay.json) |
-| 发布准备 | 关闭态构建 **390** 个文件，逐个复核哈希。另使用历史站点绑定与虚构资源在本机验证关闭态和模拟生产态打包，两端合计 4 次 Wrangler dry-run。真实时钟拒绝过期的测试授权，云部署、远程迁移和模型调用均为 0。[打包与 dry-run](materials-gate-1b-b2/r2-candidate/public-package-proof.json) |
+| 实证兼容 | 使用 B1 的真实脱敏配对数据做离线回放，第一次模拟 GET 即 `verified`，网络请求和推理均为 0。回放输出 |
+| 发布准备 | 关闭态构建 **390** 个文件，逐个复核哈希。另使用历史站点绑定与虚构资源在本机验证关闭态和模拟生产态打包，两端合计 4 次 Wrangler dry-run。真实时钟拒绝过期的测试授权，云部署、远程迁移和模型调用均为 0。打包与 dry-run |
 
 源码包从 `2bcff0964d12` 基础提交在独立空库还原，严格 Git 完整性检查通过。干净构建的 915 个产品/测试/配置文件与新提交逐一匹配。产物树 SHA-256 为 `ed3f018c4cd972af6eeea4e0da60508ffc19ca52d8b44db4abc2818b0137c7a9`。
-
-R1 私有封存账本与结果的摘要再次与原报告相符。本轮新增真实推理、已有回执的真实 GET 及推理费用均为 0。R1 和 B1 累计已结算 **0.055168 USD**。下一轮仍需实际验证该端点是否能在 30 秒内提供可核验元数据，并取得完整质量评分。[R2 授权单](../superpowers/runbooks/2026-11-06-materials-b2-r2-authorization.md)

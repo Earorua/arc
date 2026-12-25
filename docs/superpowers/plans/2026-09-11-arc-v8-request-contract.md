@@ -10,9 +10,8 @@
 
 ---
 
-已批准设计：`../specs/2026-09-11-arc-v8-request-contract-design.md`。权威 worktree 为 `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`，分支 `codex/v8-openrouter-research-beta`，HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc`。保留 57 份已有成果，不创建新 worktree，不重做旧任务。
+已批准设计：`../specs/2026-09-11-arc-v8-request-contract-design.md`。权威 worktree 为 `.`，分支 `codex/v8-openrouter-research-beta`，HEAD `7090153b4acad7b12df6a7ee4d675b46c41871dc`。保留 57 份已有成果，不创建新 worktree，不重做旧任务。
 
-禁止真实 Provider/Key/原始正文读取、Repair/重试、生产配置/D1/R2、Git 暂存/提交/推送/合并、Sites 保存或部署。技能默认 commit/执行方式询问由这些已明确授权边界覆盖；直接采用已批准的子代理流程。
 
 ## 文件与保护
 
@@ -92,13 +91,8 @@ it.each([2, 4])("keeps reported search count %s and honest settlement", async (c
 });
 ```
 
-上述2/4测试仅验证Task1中间候选的原有计数逻辑；最终用户要求由Task2改为10次/50结果，届时4次合法候选必须通过，不能保留旧期望作为最终要求。用缺失role和字符串role两类fixture验证原invalid-type拒绝；unknown keys、错误技能枚举、缺教学/来源信息仍拒绝。Task1不修改候选/usage/schema/质量/最终次数门槛。
 
 - [x] **定向验证与自审。** Run: `node node_modules/vitest/vitest.mjs run tests/server/research-request-contract.test.ts tests/server/openrouter-response-compatibility.test.ts tests/server/openrouter-provider.test.ts tests/server/kimi-local-validation.test.ts tests/server/live-research-validation.test.ts tests/server/fake-research-provider.test.ts tests/api/research-routes.test.ts tests/server/d1-research-repository.test.ts`；追加实际改过的测试文件。全部通过后运行 `node node_modules/typescript/bin/tsc --noEmit --incremental false` 及 `node node_modules/eslint/bin/eslint.js` 后接实际改过的 TS 文件。报告 RED/GREEN、字节增量、缓存/计数证据、文件列表、疑虑；Root 后续独立审查，不提交 Git。
-
-### Task 2：用户追加的10次搜索/50结果统一策略
-
-仅在Task1的独立规格和质量/安全审查通过后派新实现者。用户已明确选择本任务，无需再次询问。模型、low、600/660/720秒、12000输出token、USD5、一个客户端Research POST及Repair0保持不变。
 
 - [x] **RED：** 新增 `tests/server/research-search-policy.test.ts`，使用Task1相同注入fetch/完整fixture捕获标准和Kimi body，期望 `max_tool_calls:10`、`max_uses:10`、`max_results:5`、`max_total_results:50`、`max_characters:2000`，并要求系统提示包含最大10次且不要求用满。现有2/10参数必须失败。合成完整SQLite的合法count4期望passed，旧最终门槛必须失败。记录确切RED，不改旧真实Summary。
 
@@ -138,7 +132,5 @@ tools: [{ type: "openrouter:web_search", parameters: {
 
 - [x] Root分别核对Task1的20项与Task2的18项保护指纹；每项独立规格审查通过后才派独立质量/安全审查，实质问题修复并复审。
 - [x] 独立最终整合审查；Root 运行上面定向文件和 provider-result-diagnostic、live-result-diagnostics、research-orchestrator、research-candidate-diagnostic、source-audit、research-planning-integration 的回归，非增量类型及受影响文件 lint。
-- [x] Root 独立运行 `node C:/Users/XF/.codex/plugins/cache/openai-bundled/sites/0.1.66/scripts/build-site.mjs`；只本地 build，核对 Worker/客户端产物/迁移元数据/hosting 保护不变，不保存或发布。
+- [x] Root 独立运行 `node ./scripts/build-site.mjs`；只本地 build，核对 Worker/客户端产物/迁移元数据/hosting 保护不变，不保存或发布。
 - [x] 保存本轮证据与最终指纹到 `docs/operations/v8-request-contract-validation-2026-09-11.md`，更新checkpoint/goal/gates。明确新范围由用户选择10/50/USD5，历史第十次仍失败，新候选未实测、无第十一次许可和完整公开发布未完成；本次不交付付费执行命令。
-
-Root计划自审：原七项行为映射Task1；用户追加10/50由Task2统一提示/请求/缓存/验收，Task1中间cap2不是最终要求。两项实现顺序执行并分别双审，未增加部署或真实网络范围。

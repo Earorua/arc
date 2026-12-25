@@ -10,7 +10,6 @@
 
 ## Scope and actual inputs
 
-Worktree root is `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta` (W below). Do not commit/stage or modify product code. Only write the new operation directory and its local reports.
 
 New directory O: `outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20261013-guarded`.
 
@@ -104,7 +103,7 @@ The new gate validation is at script start. Immediately before recording a mutat
 {
   schemaVersion: 'arc-fresh-resource-preparation-v1',
   preparedAt: new Date().toISOString(),
-  accountId: '54eaadb89014252836694203c1e22546',
+  accountId: 'REPLACE_WITH_RESOURCE_ID',
   proposedOnly: {
     siteD1Name: 'arc-v8-smoke-site-db-20261013-guarded',
     executorD1Name: 'arc-v8-smoke-executor-db-20261013-guarded',

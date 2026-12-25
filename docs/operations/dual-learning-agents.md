@@ -4,13 +4,12 @@
 
 正式站 `https://arcmaps.net` 已于 2026-10-27 迁至用户自有 Cloudflare Worker、D1 和 R2；原 Sites 地址仅负责跳转。`0013_learning_agents.sql` 已随迁移应用，后续学习伙伴更新不应重复迁移或覆盖数据库。本文末尾的 Sites 发布记录属于历史。
 
-Research 与学习伙伴独立：Research 在私有 Executor 中运行并已对登录用户开放；学习伙伴与规划师通过网站 Worker 的 `/api/agents/*` 调用 OpenRouter。Research 可用不代表网站 Worker 已配置学习伙伴。2026-10-28 本次更新已在 Cloudflare 发布并启用，登录后的工作区返回 `enabled: true`、`availability: ready`；详见[发布记录](learning-companion-release-2026-10-28.md)。
+Research 与学习伙伴独立：Research 在私有 Executor 中运行并已对登录用户开放；学习伙伴与规划师通过网站 Worker 的 `/api/agents/*` 调用 OpenRouter。Research 可用不代表网站 Worker 已配置学习伙伴。2026-10-28 本次更新已在 Cloudflare 发布并启用，登录后的工作区返回 `enabled: true`、`availability: ready`；详见发布记录。
 
 本次兼容更新读取当前活动路线的来源、用户时区和真实完成事件，参考尚未完成且已到日期的任务；没有当天任务时明确显示，并允许针对现有路线提问。聊天中展示的资料来自已经保存的课程目录，链接并不表示助手读过课程全文。新 Research 路线不能在来源缺失时退回内置全栈课程。
 
 启用配置应放在 Cloudflare 网站 Worker `arc-v8-migration-shadow-20260922` 上。按下表配置网站专用 `OPENROUTER_API_KEY` Secret 和显式开关，保留现有登录、DB/R2、Research service binding、域名和额度。不要将研究执行器的密钥当作网站已经拥有的密钥，不要在旧 Sites 设置中配置新功能。实际密钥由所有者通过安全入口填写，不进入源码、聊天或普通变量。
 
-用户本轮已选择同时启用，并自行填写独立密钥。当前线上使用显式全站日/月预留上限各 5 美元、每用户每天 2 美元、规划每次 2 美元、答疑每次 0.5 美元。这里是应用侧预留额度，不是实际计费；即使生成失败，已发生的预留仍保留。OpenRouter 账户余额和密钥限额另行约束，不会自动充值或扩大 Research 额度。本轮未提交真实付费模型请求，首条回答及密钥的实际模型权限仍由用户发起问题验证。
 
 ## 使用流程
 
@@ -95,31 +94,3 @@ npm run build
 真实服务验收需要已配置登录和 D1 的测试环境、具有对应模型权限及余额的 OpenRouter 密钥。检查：保持页面打开完成一次规划、生成中离开后的中断处理、完成后再次查看、候选采用/放弃、连续两轮答疑、取消回复、目标/账户切换、服务不可用时保留当前计划。下面的开发验证未调用真实付费模型；公开站点集成范围见末节。
 
 模型参数依据：[OpenRouter GPT-6 Astra](https://openrouter.ai/openai/gpt-6-astra)、[无状态 Responses](https://openrouter.ai/docs/api_reference/responses/overview)、[价格路由](https://openrouter.ai/docs/guides/routing/provider-selection)。
-
-## 首版开发验证记录（2026-10-14，OpenRouter 迁移前）
-
-- 相关回归测试：25 个文件、407 项全部通过，包含原有规划、D1、账户切换、计划差异和新 Agent 测试。
-- TypeScript 全项目检查通过；变更涉及的 TS/TSX 文件 ESLint 通过；生产构建通过。
-- 前后端分别经独立审查并复审通过；修复了终态拒答恢复、历史窗口遗漏任务、隔天结果恢复、计费档位、取消时覆盖草稿、候选刷新失败时的重试入口。
-- 浏览器验证：规划页和路线页；桌面及 390 × 844 手机视口；展开、最小化、隐藏、重新显示；跨页面草稿保留；未配置时禁用；手机无横向溢出，桌宠避开底部导航。
-- 独立分支：`codex/dual-learning-agents`。本地预览：`http://localhost:3000/coach`。新数据库迁移已在本地 SQLite 测试库执行验证，线上迁移和真实付费模型联调留待配置后的环境验收。
-
-## OpenRouter 迁移验证（2026-10-14）
-
-- 30 个相关 Vitest 文件、451 项测试通过，包含规划、预算/去重、取消、心跳、客户端流读取、Research 配置及候选审阅。
-- 4 项服务端渲染/构建产物检查通过，包含 OpenRouter 密钥标识不出现在客户端包；TypeScript、ESLint、生产构建通过。
-- 独立审查未发现阻塞项；依据当前公开 [OpenAPI](https://openrouter.ai/openapi.json) 和 [模型元数据](https://openrouter.ai/api/v1/models) 核实 max 推理及 Responses 事件类型。旧版 basic-usage 教程中的 response.done 示例不作为当前事件契约。
-- 浏览器已确认即时规划提示；`/coach` HTTP 200。当前本地登录未配置，助手接口按预期返回 503。没有使用真实密钥发起模型调用；需配置后的登录/D1 环境完成真实验收。
-
-## 登录限制验证（2026-10-14）
-
-- 所有助手接口统一校验登录，覆盖访客直接请求及会话过期后的再次读取；客户端覆盖确认中、未登录、登录错误、退出及账户切换。
-- 浏览器确认 `/coach` 未登录时只显示登录入口，桌宠和个人输入框不出现。修复登录状态提前返回导致的首次渲染不一致，并用实际 SSR/hydration 回归测试验证。
-- 10 个相关测试文件、112 项测试及 4 项构建产物检查通过；TypeScript、ESLint、生产构建通过；独立审查未发现阻塞项。
-
-## 公开站点集成（2026-10-14）
-
-- 以 Sites v12 源码 `d4c636e9409cf90e4c2d3c81b910bb383f121806` 为基线，仅集成双 Agent 变更；保留既有账号恢复、登录和 Continue learning 入口。独立 Research / Cloudflare 分支未合入。
-- 原公开站迁移为 `0008_learning_agents`；本 Research 迁移候选追加 `0013_learning_agents`，只创建助手记录表及索引，快照衔接 `0012_account_recovery`。当前旧 SQL、快照和已有 journal 条目保持不变。
-- 最终全量回归为 150 个文件、2745 项通过；4 项构建产物检查、TypeScript、变更代码 lint 和生产构建通过。独立审查发现登录刷新会重置整页表单，已将重置范围缩到助手私有状态，并补充访客会话刷新、跨账号草稿清理回归，复审无剩余阻塞项。
-- 发布前的运行配置未包含 OpenRouter 密钥或助手启用开关。默认关闭模型调用；配置服务端 `OPENROUTER_API_KEY` 和 `ARC_LEARNING_AGENTS_ENABLED=true` 后再验收真实规划和答疑。此次集成未发起付费模型请求。

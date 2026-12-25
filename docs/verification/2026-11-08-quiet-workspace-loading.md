@@ -34,6 +34,6 @@
 | Research 执行器 | 未部署，仍为 `60b176c2-be13-4df2-8743-c899b596f6d4` |
 | 数据迁移 / 模型调用 | 0 / 0 |
 
-发布目录：`D:/CodexTemp/arc-loading-20261108`。生效配置：`site.quiet-loading.active.json`。构建候选：`D:/CodexTemp/arc-research-candidates/quiet-loading-20261108-r1`。从干净提交构建，发布前后核对来源、产物、配置和全量流量；本次部署一次成功。
+发布目录：`.`。生效配置：`site.quiet-loading.active.json`。构建候选：`.`。从干净提交构建，发布前后核对来源、产物、配置和全量流量；本次部署一次成功。
 
 截图：发布目录下 `loading-desktop.jpg` 与 `loading-mobile.jpg`，均为本地合成数据慢速加载验收。

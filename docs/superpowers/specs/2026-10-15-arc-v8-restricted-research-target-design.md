@@ -21,7 +21,7 @@ Required top-level fields only:
 | Field | Contract |
 | --- | --- |
 | stage | literal `research-acceptance` |
-| accountId | existing account `54eaadb89014252836694203c1e22546` |
+| accountId | existing account `REPLACE_WITH_RESOURCE_ID` |
 | state | `closed`, `active`, or `draining`; no implicit default |
 | site | workerName, runtimeOrigin, d1 {databaseId,databaseName}, r2 {bucketName,public:false} |
 | executor | workerName, runtimeOrigin, d1 {databaseId,databaseName}, r2 {bucketName,public:false}, workflowName |

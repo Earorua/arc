@@ -39,7 +39,7 @@ node docs/verification/materials-quality-v2/validate-annotation-mutations.mjs
 
 以上 actor 修订轮次的历史证据保存于 `work/grounded-verification/<标签>.json` 与 `.log`；当前复现入口为上文两份持久脚本。修订仍保留 30 文档、84 唯一旧字段、2 增补项、137 引用、223 字面替代、62 合并短语及原提醒数量，三份冻结输入 SHA 未变。
 
-当前修订 SHA-256：`e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9`。原独立审阅者已增量复审为 **SOURCE PASS（30 文档 / 84 旧字段 + 2 增补项）**，确认 JSON 仅两处 actor 变化。复审记录为 `source-review-quality-v2-20261107-c.log`，退出 0，SHA-256 `42199be91600e908490227980ca409a57df79800cbfe3a8eb344da4319e044d8`。`draft-not-approved` 与课程审阅、机器评分器 pending 保持不变，未冻结新 Gate 或评分器。
+当前修订 SHA-256：`ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708`。原独立审阅者已增量复审为 **SOURCE PASS（30 文档 / 84 旧字段 + 2 增补项）**，确认 JSON 仅两处 actor 变化。复审记录为 `source-review-quality-v2-20261107-c.log`，退出 0，SHA-256 `42199be91600e908490227980ca409a57df79800cbfe3a8eb344da4319e044d8`。`draft-not-approved` 与课程审阅、机器评分器 pending 保持不变，未冻结新 Gate 或评分器。
 
 持久脚本保存后通过唯一离线 wrapper 标签验证；调用形式为 `node work/grounded-verification/run.mjs <标签> <Node 脚本及参数>`：
 
@@ -62,6 +62,6 @@ node docs/verification/materials-quality-v2/validate-annotation-mutations.mjs
 | `quality-v2-counts-negative` | 退出 0，26 个坏例全部被拒绝且唯一临时文件已清理 | `fb1b84a3bca6d3b68c4318e9d6381897bc2717926a991828340a16063710414b` |
 | `quality-v2-counts-lint` | 两份 mjs 的 ESLint 退出 0，`--max-warnings=0` | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 
-当前脚本 SHA-256：`validate-annotations.mjs` 为 `6611b36facf987a7f6c1c3c0bad739d04d6c216c621ca34b5bd5e76e6e82a34b`；`validate-annotation-mutations.mjs` 为 `5fe16d4c7448df00bb3c2ba7220ebf8ee0aaed5b65a7184092abd01b8195083d`。这轮只修改两份持久 mjs 和本说明，标注 JSON 仍为 `e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9`，原三份冻结输入 SHA 也未变。没有扩展为候选或课程评分器。
+当前脚本 SHA-256：`validate-annotations.mjs` 为 `6611b36facf987a7f6c1c3c0bad739d04d6c216c621ca34b5bd5e76e6e82a34b`；`validate-annotation-mutations.mjs` 为 `5fe16d4c7448df00bb3c2ba7220ebf8ee0aaed5b65a7184092abd01b8195083d`。这轮只修改两份持久 mjs 和本说明，标注 JSON 仍为 `ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708`，原三份冻结输入 SHA 也未变。没有扩展为候选或课程评分器。
 
 最终工具质量增量复审已 PASS。原审阅者重新执行正向、26 个坏例，以及此前实际错误放行的 12 个副本；全部按预期拒绝，且错误原因对应。证据标签为 `quality-v2-tools-rereview-structure-20261107-b27dc4`、`quality-v2-tools-rereview-negative-20261107-b27dc4` 与 `quality-v2-tools-rereview-prior-repros-20261107-b27dc4`，最后一项日志 SHA 为 `321cb476e1423bdcb6e6b9dc15c98d19b1a35575993b2b97a07c3b8e7e3b137e`。根任务另以 `quality-v2-final-structure`、`quality-v2-final-negative`、`quality-v2-final-lint` 从持久路径复验，均退出 0，出站计数为 0。[归档证据](source-review-verification.json)记录最终文件摘要、原始冻结输入、红绿及两阶段复审记录。本结论仅覆盖已审原文标注和结构工具；课程层、独立候选评分器、完整冻结及新 Gate 均仍待完成。

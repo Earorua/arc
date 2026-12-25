@@ -10,10 +10,9 @@
 
 ## Context and authority
 
-The user resumed r62 and requested continuation of local preparation. Previous local implementation/deployment authorization remains; no additional approval is needed for this bounded local code. No cloud operations, credentials, cohort writes, DNS changes, real model requests, r6 operational template generation or user-facing run commands belong here. Reuse the retained integration candidate; do not commit, reset, archive, install dependencies or overwrite historical builds.
 
-- Main documents: `C:/Users/XF/Documents/Codex/2026-07-26/sites-plugin-sites-openai-bundled-2/.worktrees/v8-openrouter-research-beta`.
-- Code candidate: `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`.
+- Main documents: `.`.
+- Code candidate: `.`.
 - Design: main documents `docs/superpowers/specs/2026-10-15-arc-v8-restricted-research-target-design.md`.
 - Evidence: candidate `outputs/restricted-research-configuration-20261015`.
 - The private bridge's nine accepted source hashes and historical acceptance are prerequisites. Snapshot the current baseline before editing; snapshots use `.source`, not `.ts`.
@@ -42,18 +41,18 @@ Write the synthetic fixture under `tests/fixtures/build`, with:
 ```json
 {
   "stage": "research-acceptance",
-  "accountId": "54eaadb89014252836694203c1e22546",
+  "accountId": "REPLACE_WITH_RESOURCE_ID",
   "state": "closed",
   "site": {
     "workerName": "arc-v8-migration-research-test-site",
     "runtimeOrigin": "https://arc-v8-migration-research-test-site.23711031.workers.dev",
-    "d1": {"databaseId":"12345678-1234-4123-8123-123456789abc","databaseName":"arc-v8-migration-research-test-site-db"},
+    "d1": {"databaseId":"REPLACE_WITH_RESOURCE_ID","databaseName":"arc-v8-migration-research-test-site-db"},
     "r2": {"bucketName":"arc-v8-migration-research-test-proofs","public":false}
   },
   "executor": {
     "workerName": "arc-v8-migration-research-test-executor",
     "runtimeOrigin": "https://arc-v8-migration-research-test-executor.23711031.workers.dev",
-    "d1": {"databaseId":"87654321-4321-4321-8321-cba987654321","databaseName":"arc-v8-migration-research-test-executor-db"},
+    "d1": {"databaseId":"REPLACE_WITH_RESOURCE_ID","databaseName":"arc-v8-migration-research-test-executor-db"},
     "r2": {"bucketName":"arc-v8-migration-research-test-receipts","public":false},
     "workflowName": "arc-v8-migration-research-test-workflow"
   },

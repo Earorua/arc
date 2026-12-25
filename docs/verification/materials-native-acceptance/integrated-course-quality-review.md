@@ -1,6 +1,6 @@
 PASS — independent code-quality review of the four integrated course-binding files, 2026-11-19. No actionable correctness, maintainability, or fail-closed findings.
 
-Reviewed artifact digests: binding `0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a`; complete capture `bf5a670ac1be78c4e8000a895384b2eb5366b1534b19c5571b051115f37c132b`; verifier `4949812876d6f2b26e13aa7c1e199fe5105f6ea78fb9ec5a57d56a117d6fb19b`; tests `07eac320b9a77ede81cc4a002a6a609b49ce7f3cd4683dfdcdc6c14a2b50ec9d`.
+Reviewed artifact digests: binding `5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6`; complete capture `bf5a670ac1be78c4e8000a895384b2eb5366b1534b19c5571b051115f37c132b`; verifier `2396b7db9c4b8c3a0f7fb85ceed1842c7ed45bf52e33fb45187d5da26f543f40`; tests `07eac320b9a77ede81cc4a002a6a609b49ce7f3cd4683dfdcdc6c14a2b50ec9d`.
 
 Read the applicable source-routing instructions and local/source-index copies, fetched origin, and confirmed the materials branch is integrating mainline `60e7cb6`. The unfinished merge and unrelated working-tree changes remain untouched. A read-only digest/diff audit checked that the review still refers to the current files during this merge: the prior binding/capture/review receipt, 26 frozen assets, five frozen inputs, and all 85 current dependencies match their pins. The historical binding, capture, verifier, tests, receipt, and frozen-assets directory have no diff from HEAD.
 

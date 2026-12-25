@@ -4,11 +4,11 @@ import { CLAUSE_COVERAGE_REVISION, CONTRIBUTION_SCOPE_REVISION, type VERBATIM_RE
 
 const directory = "docs/verification/materials-quality-next/kimi-v4/";
 export const originalRequests = { path: directory + "request-bindings.json",
-  sha256: "01b782ce9e6a306bf8df9cf07bf919a0ce12a743d8d492626340cba526d18981" } as const;
+  sha256: "632c34684c5da494e7cdc841364f3539a1e0e0f9b130af6a61cb47b0ab882bdd" } as const;
 export const clauseRequests = { path: directory + "clause-request-bindings.json",
-  sha256: "5952a7527738549526c4e0d38a8213d240db499204ee920fde7289d8ff511ad7" } as const;
+  sha256: "e4c929e1507f51a7a6948e34d61f00f7fdd0d7298d5cc46999d505eb39e6fc8c" } as const;
 export const contributionRequests = { path: directory + "contribution-request-bindings.json",
-  sha256: "dbb3cc70b68908a4ec5df835c33b193eff201d7d53abffd491edbb0259697ba4" } as const;
+  sha256: "1671d924e1fa2aaccfee93e0e9f0fd7ceefd618c2398927d3f29c6c27f2bb15a" } as const;
 type Revision = typeof VERBATIM_REVISIONS[number];
 export type VerbatimManifest = typeof import("../docs/verification/materials-quality-next/kimi-v4/request-bindings.json")
   | typeof import("../docs/verification/materials-quality-next/kimi-v4/clause-request-bindings.json")

@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "course-binding.integrated.json",
-      "sha256": "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a"
+      "sha256": "5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6"
     },
     {
       "path": "course-reference.integrated.snapshot.json",
@@ -14,7 +14,7 @@
     },
     {
       "path": "verify-integrated-course-binding.mjs",
-      "sha256": "4949812876d6f2b26e13aa7c1e199fe5105f6ea78fb9ec5a57d56a117d6fb19b"
+      "sha256": "2396b7db9c4b8c3a0f7fb85ceed1842c7ed45bf52e33fb45187d5da26f543f40"
     },
     {
       "path": "verify-integrated-course-binding.test.mjs",
@@ -22,11 +22,11 @@
     },
     {
       "path": "integrated-course-spec-review.md",
-      "sha256": "72b69079dd35953f17b1f66c50eab60d89e9ed64a93aeeeff0d56be28234d168"
+      "sha256": "4798b32d440682fcbe1f896fd676928512be80583e6152725d8fa8dea3612a7a"
     },
     {
       "path": "integrated-course-quality-review.md",
-      "sha256": "d5ad55405d29dcc085ed9d589744202e38a3bfde4990e8aeac1b1d14e69ebd43"
+      "sha256": "5cab01b1505fe68ced2ad5c033604359ad6a24d7fbb02c647cceca4062d03ce0"
     },
     {
       "path": "integrated-binding-evidence/manifest.json",

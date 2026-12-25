@@ -14,9 +14,9 @@ const readPinned = (name, expected) => {
 };
 if (process.argv.length !== 2) throw new Error("This replay accepts no arguments or credentials");
 const settingsSha256 = "e77ac7703652018d0d1c6247a75f7cdfd5b3ab1780cdf94c9b8ef0d3ab863c72";
-const pairSha256 = "cff27e802557257c95146e112a4addf363887a6c1e24dd1e68e4675f6d0b0748";
+const pairSha256 = "8cc1e3eb4ce0f468206d8d210e57d56f3d99db7cf7104ad4ea444d57c5199055";
 const settings = readPinned("./b2-settings.canonical-model.review.json", settingsSha256);
-const pair = readPinned("./2026-11-05-receipt-pair.redacted.json", pairSha256);
+const pair = readPinned("./synthetic-receipt-pair.json", pairSha256);
 if (settings.qualification.qualified !== false || settings.authorization.approvedAt !== null) throw new Error("Review must remain unissued");
 const config = documentAnalysisConfigurationSchema.parse({ ...settings.config, apiKey: "offline-replay-placeholder" });
 // This in-memory flag is used only to validate the offline configuration; it issues no live qualification.

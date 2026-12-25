@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import review from "../../docs/verification/materials-gate-1b-b1/b2-settings.review.json";
-import pair from "../../docs/verification/materials-gate-1b-b1/2026-11-05-receipt-pair.redacted.json";
+import pair from "../../docs/verification/materials-gate-1b-b1/synthetic-receipt-pair.json";
 import { auditDocumentGeneration, readChatReceipt } from "../../worker/document-executor/generation-receipt";
 import { documentProviderQualificationSchema, type DocumentFetch, type DocumentProviderQualification } from "../../worker/document-executor/provider-http";
 import { documentAnalysisConfigurationSchema } from "../../app/server/documents/policy";
@@ -28,11 +28,11 @@ async function replay(receipts = pair, route: DocumentProviderQualification["rec
 }
 
 describe("exact request and generation model identities", () => {
-  it("verifies the real pair only with the explicitly pinned canonical generation model", async () => {
+  it("verifies the synthetic pair only with the explicitly pinned canonical generation model", async () => {
     expect(await replay()).toMatchObject({ status: "verified", actualModel: generationModel,
       actualProvider: "Moonshot AI", actualEndpointId: qualification.receiptRoute.endpointId,
-      metadataInputTokens: 553, metadataOutputTokens: 1840, metadataMicroUsd: 19506,
-      providerLatencyMs: 2379, providerGenerationMs: 62886 });
+      metadataInputTokens: 512, metadataOutputTokens: 1600, metadataMicroUsd: 14321,
+      providerLatencyMs: 1500, providerGenerationMs: 40000 });
   });
   it("preserves the former model-mismatch when no mapping is configured", async () => {
     const route = { ...qualification.receiptRoute, generationModel: undefined };

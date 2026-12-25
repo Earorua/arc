@@ -3,8 +3,8 @@
   "recordedAt": "2026-11-19T06:04:42.0440054Z",
   "source": "work/grounded-verification/native-planning-20261119-matrix-01",
   "archive": "native-planning-20261119-matrix-01.zip",
-  "archiveSha256": "e2729128e5dad7f09f16b2955ce4daf8c7ddf2a53a34efcafc34a2cb293627ae",
-  "archiveBytes": 2970118,
+  "archiveSha256": "2bec4137c78732ac708023091b65015d859b966966a97dadfeb37b74bd3554ed",
+  "archiveBytes": 2863940,
   "entriesVerified": 18,
   "entries": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "entry": "check.json",
-      "bytes": 12262,
-      "sha256": "d9026957497342116e47e7c77071839fe669119b33958adf89c304fc216461de"
+      "bytes": 12180,
+      "sha256": "cbe124e51dfe0bc0e619b70a7c5f6fe0c0078d4da5a36ac3b876593f6586e87d"
     },
     {
       "entry": "collection.json",

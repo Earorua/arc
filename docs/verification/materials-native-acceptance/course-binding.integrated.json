@@ -5,7 +5,7 @@
   "previous": {
     "binding": {
       "path": "docs/verification/materials-native-acceptance/course-binding.json",
-      "sha256": "2c04bc8a15443703454b704102c6a9c3299d92c1fd198ceeebad6b750853ca67",
+      "sha256": "788ed7935a1ecf3589bc57b293bc781f8820dc0f9cd00e4c0e061d296bf3ea11",
       "byteLength": 7164
     },
     "capture": {
@@ -15,7 +15,7 @@
     },
     "review": {
       "path": "docs/verification/materials-native-acceptance/course-binding-review-receipt.json",
-      "sha256": "366aa2e12f4a331f3e926a51961068feaa69adae0192793b829f80f9305d1a1a",
+      "sha256": "eb7ed3620f3c11856a05e784d46ede72dfec3812eff1adcde747c83613628291",
       "byteLength": 1185
     }
   },

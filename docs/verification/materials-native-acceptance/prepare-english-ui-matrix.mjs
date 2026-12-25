@@ -22,7 +22,7 @@ const git = (...args) => execFileSync("git", args, { cwd: root, windowsHide: tru
 const save = (name, value) => writeFileSync(path.join(harness, name), value, { flag: "wx" });
 const json = value => JSON.stringify(value, null, 2) + "\n";
 const accepted = readFileSync(path.join(original, "planning-acceptance-receipt.json"));
-assert.equal(digest(accepted), "443ed4d3d35034c100487a9d5d6331e8caa3ec5835d9b087a649e6ef68c3fc3c");
+assert.equal(digest(accepted), "4eccab2bcc6ba7bab3bc87862ddbd39d6eab5c3130b84101b43911c9cf855dea");
 const reviewedFiles = JSON.parse(accepted).files;
 function reviewedBytes(name) {
   const bytes = readFileSync(path.join(original, name));

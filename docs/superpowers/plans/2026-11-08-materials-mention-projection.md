@@ -1,6 +1,5 @@
 # 将原文主题保留接入新的提取与核对版本
 
-**2026-11-09 恢复状态：** 用户已恢复持续目标。前置个人实践接入已完成独立规格、质量和全仓验收，保存于 `8cba14ddabc3de6a72af10fe6490f51293559acc`。本计划开始离线实施，逐项完成规格与质量审阅；不启用真实模型、远程迁移或部署。11 月 8 日保存时尚未开始实现、前置修复未复测的状态保留在 Git 历史。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
@@ -135,7 +134,7 @@ Task 3 于 2026-11-09 完成：七文件冻结，作者 338 项及专项类型�
 - [x] 完成独立规格→质量审阅并冻结新源码；旧 1,007 文件副本 `b56f6d79a300d2cdd85113b79265cd053bdde27a125cca742065208c23d2dbfa` 与旧 sealed 资产不改。两变更文件不属于 Worker 的构建输入清单，无须改受保护的基线摘要。
 - [x] 使用新的源码副本和新标签完成全仓分组、独占附加 Node、类型／Lint、构建／页面、完整性和集成复核，再归档。第一轮结果继续按原来源和状态保留，不能冒充新源码的全量结果。
 
-截止时间修复的独立规格 10 项、独立质量 2 项回归与 14 项边界探针以及专项 Lint 均通过，无审阅发现；1,007 文件冻结身份核对一致。源码保存为 `d9a021907cc679e8b7b8960f3f4a167a7304c18b`。全新副本 `D:/CodexTemp/arc-mention-projection-repaired-LiqTIV/source` 的摘要为 `12b789509f1fcee928f0e97c5cfcf055cca470c6f41db38b47dad475f94314c0`，正在使用 `*-20261109-b` 标签执行最终全仓，不复用旧源码的通过结论。
+截止时间修复的独立规格 10 项、独立质量 2 项回归与 14 项边界探针以及专项 Lint 均通过，无审阅发现；1,007 文件冻结身份核对一致。源码保存为 `d9a021907cc679e8b7b8960f3f4a167a7304c18b`。全新副本 `.` 的摘要为 `12b789509f1fcee928f0e97c5cfcf055cca470c6f41db38b47dad475f94314c0`，正在使用 `*-20261109-b` 标签执行最终全仓，不复用旧源码的通过结论。
 
 ### Task 4 附加 Node B 轮的启动计时排查
 
@@ -150,7 +149,7 @@ Task 3 于 2026-11-09 完成：七文件冻结，作者 338 项及专项类型�
 
 根任务据此批准最小两文件修复：`tests/offline-uat/server.mjs` 在完整服务器配置中显式保留 `watch:null`；`tests/offline-uat/entry.test.mjs` 在真实 harness 启动后检查有效设置及空监听集合。先用旧服务器得到新断言的 RED，再修复，运行入口／私有兼容恢复／公共持久恢复及相关 Lint，完成两阶段审阅。原 45 秒、所有 HTTP／来源／断言均保留，不把启动工作移到计时器外。
 
-作者 21 项和相关 Lint 通过；独立规格另跑 21 项与 Lint 通过，质量审阅核对实际配置、清理、安全边界和全部冻结源码后 PASS。最小修复保存为 `2107109f4453c5d5bb19c9bd7609915b77ef9f6a`；C 副本为 `D:/CodexTemp/arc-mention-projection-watcher-6F7Kb3/source`，1,007 文件摘要 `88b472fd3c2421f3d89d5de6a21bd2b5f0b6cb9f9d2b021a90b0c60998221d5a`。最终 C 轮正在执行，旧 B 失败及诊断 A/B/A 均不覆盖。
+作者 21 项和相关 Lint 通过；独立规格另跑 21 项与 Lint 通过，质量审阅核对实际配置、清理、安全边界和全部冻结源码后 PASS。最小修复保存为 `2107109f4453c5d5bb19c9bd7609915b77ef9f6a`；C 副本为 `.`，1,007 文件摘要 `88b472fd3c2421f3d89d5de6a21bd2b5f0b6cb9f9d2b021a90b0c60998221d5a`。最终 C 轮正在执行，旧 B 失败及诊断 A/B/A 均不覆盖。
 
 
 Task 4 最终 C 轮已完成：379 个 Vitest 文件 9,833 项、附加 Node 290 项、页面 5 项及类型／Lint／构建通过；4 项既有 Lint 警告保留。25 项原生与 Node 完整对照、3 项实际上下文组件、170 项旧行为、6 份旧记录、26 份参考及 85 项课程依赖全部核验，最终集成审阅 PASS。源码 `2107109f4453c5d5bb19c9bd7609915b77ef9f6a`，C 清单 `88b472fd3c2421f3d89d5de6a21bd2b5f0b6cb9f9d2b021a90b0c60998221d5a`。459 份证据见[报告](../../verification/2026-11-09-materials-mention-projection.md)。以上 B 轮“正在执行”等为原时点记录。

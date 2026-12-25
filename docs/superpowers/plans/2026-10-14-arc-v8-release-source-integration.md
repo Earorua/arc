@@ -10,7 +10,7 @@
 
 ## Task 1: Assemble and verify the combined local candidate
 
-Work only in `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`. Source paths and constraints are in the companion design. Record sanitized local results under this destination's ignored `outputs/release-source-integration-20261014/` directory.
+Work only in `.`. Source paths and constraints are in the companion design. Record sanitized local results under this destination's ignored `outputs/release-source-integration-20261014/` directory.
 
 - [ ] Verify destination HEAD equals `ddfa1b45fcca44827c86dc418ff6f734eeb19bb4` and has no user changes. Read any applicable instructions. Capture the clean baseline identity.
 - [ ] Read Research `git status --porcelain=v1 -z -uall`; select only the allowlisted source roots/files from the design. For each selected path, record SHA-256 and copy exact bytes to the destination. Preserve existing migration-only paths. Do not copy any ignored `.env`, `.dev.vars`, outputs or node_modules. Handle `tests/helpers/sqlite-d1.ts` as the three-way merge of the common HEAD, Research disk and migration baseline. Save the input manifest before edits; do not copy newer input silently if its hash changes.

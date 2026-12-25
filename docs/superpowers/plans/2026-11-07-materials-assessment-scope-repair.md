@@ -13,7 +13,6 @@
 - v2.1 §6.2：原文能定位不等于解释正确；高影响解释须用户核对。
 - §6.3：工具线索不能直接赋予独立能力；模糊熟悉程度应保留措辞并结合任务提问。
 - §6.4：conceptual/guided/uncertain 只是可选建议，事实确认与自评采用分离；不能自动输出 independent/verified。
-- 暂停点源码 `c7c55ea`、文档 `38c5fde` 的完整验证已保存，不覆盖旧报告。
 
 只读复现确认：`我用 React 实现了原型，交互测试由结对伙伴协助。` 的尾句被 `guidedSkillScope` 错当成前句 React 的指导证据。同义英语原句恰好没有命中，不构成语义问题已解决的证据。`本人是否编写查询待确认。` 不被缺失信息规则识别；原 resume-12 的 missing-information 来自同句工作时间缺失，掩盖了职责遗漏。
 
@@ -61,6 +60,6 @@ Files:
 
 第 1 节和本节对应产品源码 `67a1af32f7e680d9995552e1d9703c8597420eed`，完整验收见 `docs/verification/2026-11-07-materials-assessment-scope-repair.md`。全仓 369 文件/8,645 项、附加 Node 290 项及原生 39 项通过。首次干净副本 Research 的 77 项失败已确定为依赖目录链接越过来源边界；原工作树同源码 99/99 通过，未改校验或断言。
 
-第 2 节的离线候选已完成：原文标注 SHA `e512e3fca67fd9133cae4e9186cb054c3044d79b090d567daaba24cb85bd9ef9` 保持不变；独立课程覆盖 30 文档、84＋2 字段、256 条关系，评分器区分原文、课程、采用/计划三轴并固定 14 个计划场景。课程 53/53、评分器 111/111、源结构坏例 26/26、独立规格 18 组及质量 7 组通过。课程与评分器本机提交分别为 `198dbfc`、`5d9fa48`。完整验收见 `docs/verification/2026-11-07-materials-course-candidate-evaluator.md`，冻结凭据见 `docs/verification/materials-quality-v2/candidate-review-verification.json`。新候选不替换原 Gate，实际产品观测采集与真实模型质量尚待验证。
+第 2 节的离线候选已完成：原文标注 SHA `ff4b843e3f55e1570172789f5477110e0656a67fb6714d5b458dd96748cb0708` 保持不变；独立课程覆盖 30 文档、84＋2 字段、256 条关系，评分器区分原文、课程、采用/计划三轴并固定 14 个计划场景。课程 53/53、评分器 111/111、源结构坏例 26/26、独立规格 18 组及质量 7 组通过。课程与评分器本机提交分别为 `198dbfc`、`5d9fa48`。完整验收见 `docs/verification/2026-11-07-materials-course-candidate-evaluator.md`，冻结凭据见 `docs/verification/materials-quality-v2/candidate-review-verification.json`。新候选不替换原 Gate，实际产品观测采集与真实模型质量尚待验证。
 
 本轮模型调用、费用、部署、远程迁移均为零。公开发布目标仍需新的真实质量验证和后续环境/发布验收；旧 B1/B2/P1 授权不能复用。

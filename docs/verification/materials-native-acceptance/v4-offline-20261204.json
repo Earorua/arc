@@ -128,7 +128,7 @@
   "course": {
     "binding": {
       "path": "docs/verification/materials-native-acceptance/course-binding.integrated.json",
-      "sha256": "0abfafdde4125cabf7a2b56aea7497b2e1dbd75b9c8406896fa42566af858d6a"
+      "sha256": "5dbaa2baec4b55234419b650c3392b1ddaa9567fd30367ede59a5dab78b307e6"
     },
     "snapshot": {
       "path": "docs/verification/materials-native-acceptance/course-reference.integrated.snapshot.json",
@@ -136,7 +136,7 @@
     },
     "review": {
       "path": "docs/verification/materials-native-acceptance/integrated-course-review-receipt.json",
-      "sha256": "e18eae6e138179ba87c7e4d2a3f765948422aa4285f72d55908f8a0a0e7a1779"
+      "sha256": "b5c3bf82a13f21ff8b0686704a15f5523e17f7ff337a9c969ada0c81e4ed9ef4"
     },
     "teachingUnits": 48,
     "dependencies": 85,
@@ -158,7 +158,7 @@
     "runtimeSha256": "93b256a65d98efdfcf7485fbc6f55cb5c936bb546a9ecbfcd25d844747ddb168",
     "manifestSha256": "975d03b832c07ac3825996e522fd028013229fabdbf2f0bd57afde8ab1c3e24e",
     "indexSha256": "a922651985a3584551685a8474840310f19e063d9df6b7dc0c28e707a4790395",
-    "checkSha256": "ee85dc99d48b5636fbb8cdfc5e99923919504c06bf9515284c27e4e73f6976d3",
+    "checkSha256": "fc602ac440767b6b0e2ee197a44392f52ba74b8c36e6cd29bac4b8bcd31f71a7",
     "inputSha256": "f580643545d89fee1e1f9baccb9aeb2e7d7cd41e61155c6178599d267572b5a7",
     "checkerSha256": "3e0b3c066188f41a7686a287d574b92d4b5b17681df1e5a663ae43c24c6ec32f",
     "startedAt": "2026-12-04T12:22:28.734Z",
@@ -268,7 +268,7 @@
   },
   "archive": {
     "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261204-v4.zip",
-    "sha256": "3a9ec693606a9a7c36c140860afa7d4b1b1524157a2372c005fd9bd9f4679f71",
+    "sha256": "d6bd9c4bbac942417e1044814ab8305734ec10943f92f0880e5e780acfd98597",
     "bytes": 2910990,
     "entries": [
       {
@@ -283,8 +283,8 @@
       },
       {
         "path": "english-ui-v4-20261204-01/english-ui.json",
-        "bytes": 3197,
-        "sha256": "92540e43009144ae9c4b3e798d3c1532fdc788a698a6b36ab3d7125b8be35b12"
+        "bytes": 3124,
+        "sha256": "e5f5a3adb8bb6e59baec457477a89ac28327507e080b2aed51ad7605fdf360f6"
       },
       {
         "path": "english-ui-v4-20261204-01/planning-inputs.json",
@@ -318,8 +318,8 @@
       },
       {
         "path": "native-planning-20261119-v4-20261204-01/check.json",
-        "bytes": 12267,
-        "sha256": "ee85dc99d48b5636fbb8cdfc5e99923919504c06bf9515284c27e4e73f6976d3"
+        "bytes": 12185,
+        "sha256": "fc602ac440767b6b0e2ee197a44392f52ba74b8c36e6cd29bac4b8bcd31f71a7"
       },
       {
         "path": "native-planning-20261119-v4-20261204-01/collection.json",
@@ -441,10 +441,11 @@
     "additionalUiExecutions": 0,
     "recheckedResult": {
       "path": "docs/verification/materials-native-acceptance/native-evidence/native-planning-20261204-v4-source-check.json",
-      "sha256": "cec6cc6d716cd0e329cdddf91942145ed178cf226246c49ef5a2d050fa180a07"
+      "sha256": "214bb4fdcf992f0ac9b5c85233c2c7b83023775211cd74f321aa8c94bc6c61a4"
     },
     "recheckedCheckerSha256": "890bc68f6355089a1acf6c33f39b5ed362bb9274e6fdb88bd01c7ca32a9c641a",
     "orderedMigrationInventoryVerified": true,
     "targetedSourceChecksPassed": 4
-  }
+  },
+  "publicUiReportSha256": "e5f5a3adb8bb6e59baec457477a89ac28327507e080b2aed51ad7605fdf360f6"
 }

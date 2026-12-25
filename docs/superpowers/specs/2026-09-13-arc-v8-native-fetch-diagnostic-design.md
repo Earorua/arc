@@ -1,6 +1,5 @@
 # Arc v8 本地原生 fetch 失败分类设计
 
-2026-09-13，用户已明确批准本地设计；347项恢复指纹一致，实施计划已写，Task1按TDD启动。第十六次许可已消耗，没有第十七次、Repair、重试、Git或生产/Sites写入许可。
 
 ## 问题与目标
 
@@ -52,7 +51,6 @@ runValidation仅在executeOne=true的本地guard上注入观察器，并在回�
 
 Kimi K3 low/32768、10搜索50结果、USD5、Provider/租约/启动器20/21/22分钟保持。Key处理、一次GET/POST、Repair0、无自动重试、重定向拒绝、出站allowlist和默认离线0真实请求保持。所有正式JSON/引用/候选/课程质量接受规则、unknown费用保留、owner隔离、第二次拒绝和数据库销毁保持。不往应用API、客户端、D1/R2或运行审计写入新字段。
 
-批准后先写实施计划，继续已批准子代理驱动、TDD、每任务SPEC后QUALITY/安全审查：
 
 - Task1：纯分类/投影模块和guard可选观察。RED使用底层fetch拒绝证明当前分类丢失；覆盖固定码、直接/单层cause优先、深层/聚合不遍历、getter/Proxy/哨兵、观察器关闭及throw/reject/pending、原SafeValidationError不变；验证Key失败、调用前guard拒绝、返回Response后的redirect拒绝、成功不产生本观察；底层fetch因redirect:error拒绝则安全归other。clear后延迟fetch拒绝不再分类或通知。
 - Task2：私有Summary接入及真实guard→Provider→runValidation合成集成，覆盖已识别socket/headers超时和新增连接/DNS/TLS类别；证明旧v3及业务结果不变，unknown/预算保留、实际临时SQLite持久状态和清理相同，失败投影不泄漏。验证provider直接注入成功不能替代guard边界测试；默认离线/Key-only/成功/响应体失败为null。用受控Promise和虚拟时间验证deadline先返回、fetch在Summary返回后才拒绝时Summary逐字段及数据库清理状态不变，没有未处理拒绝或新的等待。
@@ -63,5 +61,3 @@ Kimi K3 low/32768、10搜索50结果、USD5、Provider/租约/启动器20/21/22�
 ## 后续边界
 
 本设计批准只包含本地实现和离线验收，不包含再次付费或部署。实际失败类别仍需未来已获许可的请求或用户Activity补充；不能据此假定下一次会通过。线上长任务方案、真实登录、持久化及公开发布门槛继续按既有计划处理，不以诊断建设替代发布验收。
-
-Root自审：明确了观察边界、固定分类、双重投影、非干扰、已有安全异常保留及测试范围；没有未决实现占位项。独立native_fetch_design_review初审发现两项P2：重定向路径定义及晚到拒绝修改Summary；均已明确修订并复审关闭，最终READY、无新增阻碍。此结论是设计审查，不是实现或运行测试。获用户批准后从writing-plans继续，未批准前不写实施代码；按用户边界不提交Git。

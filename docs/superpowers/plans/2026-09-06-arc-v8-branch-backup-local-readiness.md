@@ -10,7 +10,6 @@
 
 ## Current authority and boundaries
 
-The user accepted this route with **“按照你说的继续”**, after being offered development-branch GitHub backup followed by local release preparation. This supersedes the former sequencing requirement that every push wait for live acceptance, **only for backup of `codex/v8-openrouter-research-beta`**. It does not authorize master integration, PR creation, Sites candidate saving, production operations or deployment.
 
 Starting checkpoint: clean `d59af3388cc2dbeb0a63dff2d8c0c2e96b8824b6` in the authoritative `.worktrees/v8-openrouter-research-beta` checkout. Confirmed remote is public `https://github.com/Earorua/arc.git`; current user has ADMIN permission. The two separately authorized Sol Research attempts returned 403 and consumed both allowances. No new authenticated Provider GET, Research, Repair, model switch, credential access or real-data inspection is included. Support material remains unsent and test-key revocation unconfirmed.
 

@@ -1,6 +1,6 @@
 # Arc v8 Research 关闭发布准备与开发提示
 
-用户接受“关闭 Research 入口的小范围 v8 发布”准备方案，并明确要求网站顶部显示 **The website is currently under development.** 本文细化已批准的本地准备与页面修改，延续子代理驱动、TDD、规格审查后质量/安全审查与已批准的公开开发分支备份。起点为干净 `codex/v8-openrouter-research-beta` / `e2871a667dd2ded23f429f362024a00125c316a6`，沿用权威 worktree。
+该设计将核心规划和 Proof 验收与 Research 的正式启用分开。
 
 ## 交付与边界
 
@@ -28,7 +28,6 @@
 
 关闭链的精确限制：`role-research-beta` enabled=1 且 cohort `{}` 会放行所有用户，不能当作空名单；但 Research 专用开关为 false 已使新调用不可构建。旧 deterministic preview 与该开关独立，本轮不改 `ARC_AI_ENABLED`。旧计划/Proof 保留不代表所有历史 Research 包永久可重新激活；过期包读取可能返回 503。已准入的调用及其 Repair 不会被旗标即时取消，未来切换必须检查在途状态。
 
-用户已明确选择 **保持公开访问，仅关闭 Research**，覆盖早先暂按本人验收起草的假设。“小范围”指本轮功能范围，不限制访客名单；方案沿用 public，不改变全站访问策略，也不把 Research cohort 当作全站访问控制。实际部署仍须核对目标站点与公开访问状态，自定义域名不是本轮发布前置条件。
 
 ## 发布准备的完成条件
 

@@ -1,15 +1,9 @@
 # Arc v8 Kimi 推理预算与多轮搜索等待设计
 
-状态：用户于 2026-09-09 回复“批准”，已批准本地实施；没有新的真实请求许可。实施计划：`../plans/2026-09-09-arc-v8-kimi-budget-timeout.md`。
-
-实施进展、审查修正和当前授权以该实施计划及 `../../operations/v8-resume-checkpoint.md` 的最新入口为准。用户随后创建了首版公开发布持续目标；本文仍只定义其中已批准的本地候选切片，不将本文历史“仅本地”边界当作整个持续目标的终点。
-
 ## 1. 要解决的问题
 
-Kimi 最小调用已成功，完整 Research 的 Key 和 POST 也返回 HTTP 200，但本地约 120.861 秒后只保存 incomplete/research-failed，没有最终研究包或 usage 回执。用户提供的同一父请求下两条子推理分别显示：
+Kimi 最小调用已成功，完整 Research 的 Key 和 POST 也返回 HTTP 200，但本地约 120.861 秒后只保存 incomplete/research-failed，没有最终研究包或 usage 回执。两条子推理分别显示：
 
-- Sail Research：原生输出 12,000 tokens，其中 reasoning 11,334（94.45%）；native finish 为 length，normalized finish 为 tool_calls；生成 94.864 秒，子费用 USD 0.1581398。
-- DeepInfra：Exa 10 个搜索结果；生成 232.585 秒，cancelled true，两个 finish 字段均 null；子费用 USD 0.11268125，其中 web USD 0.014。
 
 这是推理与真实搜索运行过的证据，不能当作父请求完整成功、总耗时或聚合费用。原摘要遗漏失败分类，无法追溯确证其 timeout；上一轮已修复该诊断缺口，498 项回归和先规格后质量双审通过。本设计不重做该修复或 Tasks 1–12。
 
@@ -125,19 +119,15 @@ runner.mjs 继续通用序列化，预计不需修改；若实施发现必须改
 6. 保留无效 JSON、截断 length、缺来源、分钟不符、错误模型、缺 usage、搜索为零或超限、费用超限等失败路径，避免低推理掩盖不合格输出。缺 receipt 不由 Activity 子记录或估价补全。
 7. 启动器在 profile 校验失败时不提示 Key/不启动推理；其他模式时限不变。真实 PowerShell + 合成 child 验证双流、退出码和清理；期限测试可在测试副本中有界缩短常量，不给产品引入可修改 deadline 的环境开关。验证使用同一个总期限和剩余输出转发预算。
 8. root 最终执行新增文件及 Provider、validation、failure-summary、environment、orchestrator、planning、launcher、transport 等相关回归，非增量类型和定向 lint；因共用应用 Adapter 源码改变，完成一次本地构建。没有发布或浏览器验收范围扩大。
-9. 按已批准流程由独立子代理作规格审查，通过后进行质量/安全审查。保存最终指纹和实际默认 PowerShell 离线摘要，明确 synthetic usage 不是真实费用。无须为本次准备再做付费请求。
 
 ## 8. 授权、完成定义和后续顺序
 
-用户本轮恢复的是修复设计。先完成书面设计供审阅；批准本地实施后，使用 writing-plans 写精确任务和测试，再沿用子代理/TDD/双审完成候选。不要重复询问已确定的实现工作流。
 
 本地候选完成只意味着按设计生成正确请求、协调时限并通过离线边界测试，不代表 Kimi 在当前路由下满足全部研究验收，也不代表网站已具备上线 Research 条件。
 
-六次旧客户端推理许可全部消耗。只有在候选通过本地验证和双审后，才提出具体的一次真实请求/预算范围；用户批准并自行隐藏输入新限额 Key 后执行。失败、超时、缺费用或 Needs review 都停止，不自动重试。当前没有第七次许可。
 
 继续禁止读取真实 Key/env、生产变量/秘密/旗标/D1/R2 修改、master 合并、提交/推送、Sites 候选或部署。线上 v8 version 10 Research 保持关闭。文档保存到本地，不由设计技能的默认 commit 步骤扩大 Git 授权。
 
-设计编写时分支为 codex/v8-openrouter-research-beta，HEAD 7090153b4acad7b12df6a7ee4d675b46c41871dc。21 份既有未提交文件全部保留，本设计新增一份文档；当时运行源码与上一轮通过 498 项回归的指纹一致，尚未实现本设计的参数变化。批准后的实际实现、验证和最新指纹见实施计划，不再沿用此历史状态判断当前源码。
 
 ## 9. 设计复核记录
 

@@ -2,7 +2,6 @@
 
 **日期：** 2026-08-27
 
-**状态：** 书面规格已获用户批准；进入详细实施计划与 TDD 执行
 
 **对应目标：** 整站完成流程目标 2 / 路线图 Phase 4
 
@@ -197,7 +196,6 @@ Queued -> Researching -> Validating -> Ready | Needs review | Failed
 - 已净化、非个人、同配置且未过期的 `Ready` 研究包可作为共享缓存；每位使用者仍需建立自己的 owner-bound Research Run。
 - 用户身份、审计、Proof、计划和个人行为从不进入共享缓存键或缓存内容。
 - 过期缓存不会静默续期。新的研究生成新的不可变包版本。
-- 用户于 2026-09-04 选择历史到期规则 A：研究包到期只阻止缓存复用和新的计划生成。已经生成的计划继续使用其持久化、不可变且 owner-bound 的精确 package / blueprint / registry 引用完成、延期和重排；历史重放仍须重新校验所有者、ID、版本、内容指纹和领域完整性，但不重新套用当前缓存有效期。
 - 历史到期例外不授予任何新用途：不得用过期包创建另一份计划、切换来源、附着另一位用户、重试研究或替代新 Research。锁定包缺失、损坏、身份或版本不匹配时必须失败关闭，且绝不回退 Flagship。
 
 ## 11. 数据模型
@@ -214,7 +212,6 @@ Queued -> Researching -> Validating -> Ready | Needs review | Failed
 
 - `role_blueprints`、`role_blueprint_versions`、skills、edges、resources 与 links 保存通过验证的规范化岗位情报；
 - `ai_runs` 保存 provider、实际 model、purpose、版本、终态、latency 和受限 usage 摘要；
-- `quota_ledger` 继续表示用户已接受结果配额，不代替站点真实成本账本；
 - `endpoint_rate_buckets` 继续保存哈希后的限流 subject。
 
 所有 owner-bound 查询必须同时限定会话解析出的 `userId`。研究表不得产生可枚举的公共读取端点。
@@ -262,7 +259,6 @@ session -> input -> account/IP rate -> cohort -> idempotency/concurrency
 - 单次 Research + 可选 Repair 的最大成本预留；
 - 管理员 kill switch 与 cohort。
 
-未完成预留计入预算，避免并发超卖。用户配额只在新结果 `Ready` 时结算；缓存复用不产生 Provider 费用，也不得重复扣用户已接受配额。
 
 站点成本账本与用户配额分离。Provider 已收费但结果失败时，用户 accepted quota 为零，站点账本仍记录实际成本。若响应没有可信实际成本，保守预留保持到有界对账或过期处理，不能立即当作零成本释放。
 

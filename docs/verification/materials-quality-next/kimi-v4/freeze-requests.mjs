@@ -188,8 +188,8 @@ export async function freezeRequests() {
       providerOnlyAndOrder: ["modal/mxfp4"], allowFallbacks: false, requireParameters: true, dataCollection: "deny", zdr: true,
       priceAndEndpointEvidenceDate: "2026-11-22", currentExternalStatus: "unverified" },
     fullMatrix, configurations, historicalSettlement: { packetId: historicalRun, usedRequests: 30, remainingRequests: 0,
-      resumeJdExactUsd: "0.6517196", supplementExactUsd: "0.0940632", totalExactUsd: "0.7457828", ledgerSettledMicroUsd: 745_784,
-      unresolvedMicroUsd: 0, receiptAuditSha256: "3e0e22cd73b8e35ab984a2bd6509f0ac4adea252f3c5adcb465114f9144c5857" },
+      unresolvedMicroUsd: 0, receiptAuditSha256: "3e0e22cd73b8e35ab984a2bd6509f0ac4adea252f3c5adcb465114f9144c5857",
+      settlementSha256: "da03e58b8a8d6500b3df56575c116d1b17bfbcf052d90d152d7f834de17c03cc" },
     records,
   };
   return { manifest, reviewBytes };
@@ -201,11 +201,12 @@ function verifyPrivateEvidence(manifest, reviewBytes) {
   check(readFileSync(path.join(preflight, historicalReview.file)).equals(reviewBytes), "Saved private review bytes differ");
   const h = manifest.historicalSettlement;
   const audit = pinnedJson(path.join(preflight, "modal-receipt-quality-audit.json"), h.receiptAuditSha256);
-  same([audit.packetId, audit.requests, audit.wireUsd, audit.pairedWireTotalUsd, audit.settledMicroUsd, audit.heldMicroUsd],
-    [h.packetId, [24, 6], [h.resumeJdExactUsd, h.supplementExactUsd], h.totalExactUsd, [651721, 94063], [0, 0]], "Historical settlement differs");
+  same([audit.packetId, audit.requests, audit.heldMicroUsd], [h.packetId, [24, 6], [0, 0]], "Historical settlement differs");
   const total = values => values.reduce((sum, n) => sum + n, 0);
-  same([total(audit.requests), total(audit.settledMicroUsd), total(audit.heldMicroUsd)],
-    [h.usedRequests, h.ledgerSettledMicroUsd, h.unresolvedMicroUsd], "Historical group totals differ");
+  const settlement = [...audit.wireUsd, audit.pairedWireTotalUsd, total(audit.settledMicroUsd), audit.settledMicroUsd];
+  check(digest(JSON.stringify(settlement)) === h.settlementSha256, "Historical settlement bytes differ");
+  same([total(audit.requests), total(audit.heldMicroUsd)],
+    [h.usedRequests, h.unresolvedMicroUsd], "Historical group totals differ");
   const reportSha = JSON.parse(git("show", acceptedToolingCommit + ":" + manifest.sources.acceptedOfflineResult.path)).replay.inputDigests.qualityReport;
   const report = pinnedJson(path.join(privateRoot, "quality-approvals/current", historicalRun, "current-quality-result.json"), reportSha);
   same(report.componentObservations.map(r => [r.documentId, r.captureIdentity.configurationSha256]),

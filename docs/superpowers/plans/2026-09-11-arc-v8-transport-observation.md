@@ -10,7 +10,6 @@
 
 ---
 
-用户已明确批准完整设计 `../specs/2026-09-11-arc-v8-transport-observation-design.md`。按用户既定子代理驱动/TDD/先规格后质量安全审查执行，不再询问执行方式；Sites技能默认限制子代理修改文件的规则由用户明确指定的子代理实施流程覆盖，Root独占Sites生命周期与最终构建。只使用现有权威linked worktree与依赖；不创建新工作树、不读取真实Key/env/原始正文、不发付费请求、不操作生产/Git暂存提交推送合并/Sites保存部署。技能默认commit步骤由本次边界替换为保存本地快照/哈希。
 
 完整设计契约是每项验收依据，特别是phase/reason合法组合、EOF/字节跨字段约束、guard失因和实际取消API语义。不得为方便实现缩小契约或变更600/660/720、stream:false、12000 tokens、10/50、524288响应限额或USD5。
 
@@ -112,7 +111,7 @@ Both initialize to null. Explicit fixed-Kimi callback projects the snapshot insi
 ## Root integration and recovery
 
 - [x] Run the union of related transport/adapter/request/result/candidate/runner/validation/environment tests once on the final code; use the 16-file previous regression list plus 3 new tests, adding another relevant test only for a specific risk. Run nonincremental type check and changed-file lint. Do not add separate counts together as unique tests.
-- [x] Use Sites local build only, one literal command per exec: `node C:/Users/XF/.codex/plugins/cache/openai-bundled/sites/0.1.66/scripts/build-site.mjs`. Inspect actual build exit, Worker default fetch export and client/hosting/migration output agreement using existing local checks. Root only; no Sites save/deploy, no browser or server needed for this server-only diagnostic slice.
+- [x] Use Sites local build only, one literal command per exec: `node ./scripts/build-site.mjs`. Inspect actual build exit, Worker default fetch export and client/hosting/migration output agreement using existing local checks. Root only; no Sites save/deploy, no browser or server needed for this server-only diagnostic slice.
 - [x] Independent final integration review of final diffs, Task1/2 double reviews and Root verification evidence. Record exact current candidate hashes and unchanged protected27; preserve original Summary and original baseline. Fix actual findings and repeat only affected checks.
 - [x] Update operations evidence, checkpoint, goal and release gates to describe implemented/local-tested diagnostics, with actual counts and remaining root-cause/real/online gaps. Preserve full release goal; neither offline pass nor diagnosis grants a twelfth request. Prepare the next concrete action from evidence without issuing a new live command automatically.
 

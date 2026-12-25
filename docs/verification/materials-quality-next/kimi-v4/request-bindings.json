@@ -178,12 +178,9 @@
     "packetId": "kimi-modal-quality-20261122-r1",
     "usedRequests": 30,
     "remainingRequests": 0,
-    "resumeJdExactUsd": "0.6517196",
-    "supplementExactUsd": "0.0940632",
-    "totalExactUsd": "0.7457828",
-    "ledgerSettledMicroUsd": 745784,
     "unresolvedMicroUsd": 0,
-    "receiptAuditSha256": "3e0e22cd73b8e35ab984a2bd6509f0ac4adea252f3c5adcb465114f9144c5857"
+    "receiptAuditSha256": "3e0e22cd73b8e35ab984a2bd6509f0ac4adea252f3c5adcb465114f9144c5857",
+    "settlementSha256": "da03e58b8a8d6500b3df56575c116d1b17bfbcf052d90d152d7f834de17c03cc"
   },
   "records": [
     {

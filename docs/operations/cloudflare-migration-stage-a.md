@@ -29,9 +29,9 @@ At 09:49:35–09:49:41Z, eight fixed metadata/SELECT projections succeeded with 
 
 Evidence remains in the original Research worktree under outputs/local-durable-executor-20260914/task15-smoke/cloud-ops-20260921/long-run/: native-after-d1-upgrade-check-20261005.json and native-after-d1-quota-20261005.json, with corresponding bounded collectors. The old collector and all earlier observations were preserved. Each collector uses the fixed isolated resource IDs/config hashes, neutral CLI directory, existing process proxy, no dev vars or raw stderr output, and no automatic retry. No application source, cloud bindings, data, AI flags or DNS were changed.
 
-下一步：恢复此前用户明确暂缓的六步签名回放本地实施（重复提交、状态读取、A/B 找回与隔离），候选设计已有独立 PASS，但仍待用户解除“先完成套餐升级，暂不实施”的暂缓指令。此时尚未实施/部署回放、未启动新演练或真实模型请求；新的 Paid 成功补测资源及操作需另行核对。旧账号与完整源 D1/R2 导出恢复、域名切换和公开 Research 验收仍未完成。
+下一步：恢复此前六步签名回放本地实施（重复提交、状态读取、A/B 找回与隔离），候选设计已有独立 PASS，但仍待用户解除“先完成套餐升级，暂不实施”的暂缓指令。此时尚未实施/部署回放、未启动新演练或真实模型请求；新的 Paid 成功补测资源及操作需另行核对。旧账号与完整源 D1/R2 导出恢复、域名切换和公开 Research 验收仍未完成。
 
-The reviewed candidate is in the Research worktree at docs/superpowers/specs/2026-09-21-arc-v8-cloud-smoke-replay-design.md; design SHA256 fa5e7c81fb575a94d03a314d260f521f15b05d484210fcc5c491b30264e858aa. Its independent review PASS is design-only. The historical title paragraph still says pending review; the dated review receipt is authoritative for review status, while the user's local implementation deferral remains in effect.
+The reviewed candidate is in the Research worktree at docs/superpowers/specs/2026-09-21-arc-v8-cloud-smoke-replay-design.md; design SHA256 d500a76cff9c4738e3f15b8e0fceca17cc1c1bc6b4edc291257fcf14eeda1d1e. Its independent review PASS is design-only. The historical title paragraph still says pending review; the dated review receipt is authoritative for review status, while the user's local implementation deferral remains in effect.
 
 Date: 2026-09-22. This is an isolated migration rehearsal of the public Research-closed baseline, not a production cutover or completed data migration.
 
@@ -88,7 +88,6 @@ Existing smoke D1 UUIDs fe4952d0-da78-4c85-b1fa-8a5706d42fa3 and 81d44533-40d9-4
 
 ## Authentication and transfer dependencies
 
-User searched Bitwarden and did not find the original BETTER_AUTH_SECRET. The three smoke secrets A/B/C are unrelated. The read-only dependency audit has documented the conditions for preserving provider/user/owner identity while forcing fresh authentication; no old secret has been changed and no encrypted token has been read or transformed.
 
 User found both the Arc GitHub OAuth app and the matching Google OAuth client and confirmed that both Client Secrets are saved. The values have not been read or validated; existing callback URLs have not been changed. The next guided step is saving a new shadow-only BETTER_AUTH_SECRET in Bitwarden, followed by direct Dashboard Secret entry and additive callback setup. See cloudflare-shadow-auth-setup.md. The currently deployed version remains usable for that configuration; subsequent code redeployment requires the secret-preservation checks documented there.
 

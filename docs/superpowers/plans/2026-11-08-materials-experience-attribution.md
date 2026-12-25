@@ -1,6 +1,6 @@
 # 按来源词核对个人经历，再参与实践优先级
 
-**2026-11-09 当前结论：** 用户恢复后，暂停源码 `41bcdd7` 完成最后修改的 GREEN、独立规格／质量审阅及全仓验收，Task 1／2／3 均完成。全仓 377 文件 9,647 项、附加 Node 最终 290 项、页面 5 项通过；首轮 Node 的两项时间预算取消保留原日志，以同源码、原阈值下独占串行通过为最终结果。详见[本批报告](../../verification/2026-11-09-materials-practice-priorities.md)。原[暂停报告](../../verification/2026-11-08-materials-practice-priorities-pause.md)作为历史保留，后续原词保留接入未在本轮启动。
+**2026-11-09 当前结论：** 用户恢复后，暂停源码 `41bcdd7` 完成最后修改的 GREEN、独立规格／质量审阅及全仓验收，Task 1／2／3 均完成。全仓 377 文件 9,647 项、附加 Node 最终 290 项、页面 5 项通过；首轮 Node 的两项时间预算取消保留原日志，以同源码、原阈值下独占串行通过为最终结果。详见[本批报告](../../verification/2026-11-09-materials-practice-priorities.md)。原暂停报告作为历史保留，后续原词保留接入未在本轮启动。
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -14,7 +14,7 @@
 
 ## 已查实的原因与范围
 
-[独立诊断](../../verification/materials-source-mention-boundary/mention-adoption-investigation-20261108-memo.md)已保存36个观察。`context-builder.ts`先取得逐词结果，随后却按整条事实的分组映射收集practice；只要分类为非JD的experience／skill-claim且映射成功，就给予实践优先级。因而他人SQL、未来SQL、否定SQL和混合主体事实可能被当成用户实践。
+独立诊断已保存36个观察。`context-builder.ts`先取得逐词结果，随后却按整条事实的分组映射收集practice；只要分类为非JD的experience／skill-claim且映射成功，就给予实践优先级。因而他人SQL、未来SQL、否定SQL和混合主体事实可能被当成用户实践。
 
 本批采用逐词个人证据判断。仅检查否定词会漏掉主体／时间／引用；用能力建议是否存在代替经历判断，则会错误排除正常的无指导个人工作。两者都不采用。课程关系、已有实践、等级建议、用户采用仍是分别验证的决定。
 

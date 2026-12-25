@@ -1,6 +1,5 @@
 # Arc v8 production private bridge implementation plan
 
-> **For agentic workers:** Use superpowers:subagent-driven-development for this single coupled implementation task, followed by specification and quality/security review. The user already authorized local implementation and currently requests local preparation only. Do not ask for another implementation approval, deploy, commit, contact cloud services, invoke r6 tools or read secrets.
 
 **Goal:** Make the actual Site/Executor factories support explicit private service bindings while preserving signed protocol, bounded execution, closed-admission recovery and separate Provider transport.
 
@@ -10,7 +9,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-10-15-arc-v8-production-private-bridge-design.md` in the main worktree.
 
-**Code worktree (C):** `C:/Users/XF/.codex/worktrees/arc-v8-release-integration/v8-openrouter-research-beta`.
+**Code worktree (C):** `.`.
 
 **Evidence (E):** `C/outputs/release-private-bridge-20261015`. Baseline snapshot/manifest already created and verified. Existing candidate is detached at ddfa1b45fcca44827c86dc418ff6f734eeb19bb4, with accepted uncommitted changes; retain it and do not reset or create a worktree.
 
