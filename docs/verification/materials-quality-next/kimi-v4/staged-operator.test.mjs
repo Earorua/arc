@@ -50,7 +50,18 @@ function packet(ledgerSha256, manifestBytes) {
   return { approvalRaw, approvalSha256: sha(approvalRaw), creditsRaw, settings, supplementRaw };
 }
 
-function transportFixture(scenario, manifest) {
+// Positive control for the software path only. Supply just the source facts and review
+// points on the response side. The application must produce every course observation.
+async function sourceReplies() {
+  const { constructedControl } = await import("../../materials-quality-v2/candidate-controls.mjs");
+  return new Map(constructedControl().documents.map(({ documentId, candidates, reviewPoints }) => [documentId, {
+    format: "source-spans-v3", reviewPoints,
+    items: candidates.map(({ kind, source, requirementLevel, skillLabels, selfLevelHint }) =>
+      ({ kind, source, requirementLevel, skillTerms: skillLabels, selfLevelHint })),
+  }]));
+}
+
+function transportFixture(scenario, manifest, replies) {
   const { config, qualification } = manifest.configurations["resume-jd"];
   const route = { name: "Modal | " + qualification.receiptRoute.generationModel, model_id: config.model, provider_name: "Modal", tag: "modal/mxfp4",
     quantization: "mxfp4", service_tier: null, status: 0, pricing: { prompt: "0.000002", completion: "0.00001", input_cache_read: "0.0000002" },
@@ -61,6 +72,7 @@ function transportFixture(scenario, manifest) {
     assert.equal(url.hostname, "openrouter.ai"); assert.equal(init.redirect, "manual");
     if (url.pathname === "/api/v1/key") {
       observed.funding++;
+      if (scenario === "positive") assert.equal(observed.settled.size, observed.funding === 1 ? 0 : 24);
       const insufficient = scenario === "balance" && observed.funding === 2;
       const remaining = insufficient ? 0.44 : 2.46, spent = insufficient ? 3.31 : 1.29;
       const budget = { scope: "key_limit", budget_id: null, guardrail_id: null, limit_usd: 3.75, spend_usd: spent, remaining_usd: remaining,
@@ -72,13 +84,23 @@ function transportFixture(scenario, manifest) {
     if (url.pathname.endsWith("/endpoints")) { observed.regularCatalogues++; return Response.json({ data: { id: config.model, endpoints: [route] } }); }
     if (url.pathname.endsWith("/zdr")) {
       observed.zdrCatalogues++;
+      if (scenario === "positive" && observed.zdrCatalogues === 12) {
+        assert.equal(observed.bodies.length, 10);
+        assert.equal(init.method, "GET");
+        assert.equal(init.headers, undefined);
+        throw new TypeError("simulated pre-header reset", { cause: { code: "ECONNRESET" } });
+      }
       if (scenario === "interrupted" && observed.zdrCatalogues >= 12)
         throw new TypeError("private connection detail", { cause: { code: "ECONNRESET" } });
       const withdrawn = scenario === "withdrawn" && observed.zdrCatalogues === 27;
       return Response.json({ data: [{ ...route, safety_retention: withdrawn }] });
     }
     if (url.pathname === "/api/v1/generation") {
-      const id = url.searchParams.get("id"); assert.match(id, /^v4-local-\d+$/u); observed.reads.push(id); observed.settled.add(id);
+      const id = url.searchParams.get("id"); assert.match(id, /^v4-local-\d+$/u);
+      const pending = scenario === "positive" && ["v4-local-1", "v4-local-25"].includes(id) && !observed.reads.includes(id);
+      observed.reads.push(id);
+      if (pending) return new Response(null, { status: 404 });
+      observed.settled.add(id);
       return fixtureGenerationResponse(id, config.model, qualification.receiptRoute);
     }
     assert.equal(url.href, config.endpoint); assert.equal(init.method, "POST");
@@ -87,12 +109,13 @@ function transportFixture(scenario, manifest) {
     assert.equal(sha(init.body), record.requestBodySha256); observed.bodies.push(record.documentId);
     const args = JSON.parse(init.body); assert.equal(args.reasoning.effort, "low");
     assert.equal(sha(args.messages[0].content), manifest.policy.systemPromptSha256);
-    const wire = { format: "source-spans-v3", items: [], reviewPoints: [] };
-    if (record.documentId === "resume-01") {
+    const wire = replies ? replies.get(record.documentId) : { format: "source-spans-v3", items: [], reviewPoints: [] };
+    assert.ok(wire);
+    if (!replies && record.documentId === "resume-01") {
       const { segments } = JSON.parse(args.messages[1].content), segment = segments.find(s => s.segmentId.endsWith("segment-2"));
       wire.items.push({ kind: "experience", source: { segmentId: segment.segmentId, quote: segment.text }, requirementLevel: null, skillTerms: ["清洗空值记录"], selfLevelHint: null });
     }
-    const truncated = record.documentId === "supplement-01";
+    const truncated = !replies && record.documentId === "supplement-01";
     const id = scenario === "duplicate" && record.documentId === "supplement-01" ? "v4-local-1" : `v4-local-${observed.bodies.length}`;
     return Response.json({ id, model: config.model, provider: "Modal",
       usage: { prompt_tokens: 100, completion_tokens: 20, cost: 0.000007 }, choices: [{ finish_reason: truncated ? "length" : "stop",
@@ -102,6 +125,7 @@ function transportFixture(scenario, manifest) {
 }
 
 const scenarios = {
+  positive: "V4 positive control recovers read-only lookups and grades both settled groups without model credit",
   interrupted: "records a strict catalogue failure before jd-02 without retrying any paid handoff",
   source: "distinguishes private source failures without retaining the exception",
   withdrawn: "rejects a changed privacy policy before the first supplement without retry",
@@ -120,13 +144,81 @@ for (const [scenario, title] of Object.entries(scenarios)) test(title, async t =
     await rm(target, { recursive: true, force: true });
   });
   const supplementDirectory = path.join(directory, "six-ledger"); await mkdir(supplementDirectory);
-  const bytes = ["clauses", "mixed"].includes(scenario) ? clauseBytes : originalBytes;
+  const bytes = ["clauses", "mixed", "positive"].includes(scenario) ? clauseBytes : originalBytes;
   const manifest = JSON.parse(bytes);
-  const inputs = packet(registerSupplementLedger(supplementDirectory), bytes), { observed, transport } = transportFixture(scenario, manifest);
+  const inputs = packet(registerSupplementLedger(supplementDirectory), bytes);
+  const replies = scenario === "positive" ? await sourceReplies() : undefined;
+  const { observed, transport } = transportFixture(scenario, manifest, replies);
   let checks = 0;
-  const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now, transport, verifySource: async () => {
+  // Let the successful control's persisted timestamps advance across the two delayed lookups.
+  const start = performance.now();
+  const clock = scenario === "positive" ? () => new Date(Date.parse(at) + performance.now() - start) : now;
+  const run = () => runVerbatimQualityFixture({ ...inputs, directory, supplementDirectory, now: clock, transport, verifySource: async () => {
     if (scenario === "source" && ++checks === 3) throw new Error("private source detail");
   } });
+  if (scenario === "positive") {
+    const network = t.mock.method(globalThis, "fetch", () => { throw new Error("unexpected external fetch"); });
+    const result = await run();
+    assert.equal(network.mock.callCount(), 0);
+    assert.equal(result.status, "collection-recorded");
+    assert.equal(result.mode, "offline-test");
+    assert.equal(result.captureComplete, true);
+    assert.deepEqual([result.qualificationRequests, result.supplementRequests, result.heldMicroUsd], [24, 6, 0]);
+    assert.deepEqual(observed.bodies, manifest.records.map(row => row.documentId));
+    assert.deepEqual([observed.funding, observed.regularCatalogues, observed.zdrCatalogues], [2, 32, 33]);
+    assert.equal(observed.settled.size, 30);
+    assert.equal(observed.reads.length, 32);
+    const [primary, six, grade] = await Promise.all(["qualification/v4-fixture-primary/result.json", "supplement-result.json",
+      "current-quality-result.json"].map(async name => JSON.parse(await readFile(path.join(directory, name)))));
+    assert.deepEqual([primary.settledMicroUsd, six.settledMicroUsd], [24 * 7, 6 * 7]);
+    assert.deepEqual([primary.heldMicroUsd, six.heldMicroUsd], [0, 0]);
+    // The old canonical-label check still fails on these verbatim terms. Preserve
+    // both diagnostics even when the independently reviewed V4 criteria pass.
+    assert.equal(primary.stoppedReason, null);
+    assert.equal(primary.passed, false);
+    assert.equal(six.quality.passed, false);
+    assert.equal(six.reason, "quality-threshold-failed");
+    assert.equal(grade.runExpectation.promptRevision, "clause-coverage-v1");
+    assert.equal(grade.runExpectation.mode, "offline-test");
+    assert.equal(grade.captureAccounting.receiptVerifiedDocuments, 30);
+    assert.deepEqual(grade.captureAccounting.missingDocumentIds, []);
+    assert.equal(grade.captureAccounting.collections.length, 2);
+    assert.ok(grade.captureAccounting.collections.every(group => group.mode === "offline-test" && group.complete));
+    assert.equal(grade.componentObservations.length, 30);
+    for (const [i, row] of grade.componentObservations.entries()) {
+      assert.equal(row.documentId, manifest.records[i].documentId);
+      assert.equal(row.captureIdentity.requestBodySha256, manifest.records[i].requestBodySha256);
+      assert.equal(row.accounting.audit.extractionRead, "parsed");
+      assert.equal(row.sourceValidation.status, "valid");
+      assert.equal(row.views.simulatedExplicitChoice.planWritesPerformed, false);
+      assert.deepEqual(row.accounting.audit.metadataLookups.map(lookup => lookup.httpStatus), [0, 24].includes(i) ? [404, 200] : [200]);
+    }
+    assert.equal(grade.actualModelQualityEvaluated, false);
+    assert.equal(grade.actualProductIntegrationVerified, false);
+    assert.equal(grade.qualificationApproved, false);
+    assert.equal(grade.gateApproved, false);
+    assert.equal(grade.releaseApproved, false);
+    assert.deepEqual(grade.adapterIssues, []);
+    assert.equal(grade.source.status, "passed");
+    assert.equal(grade.source.documents.length, 30);
+    assert.ok(grade.source.documents.every(doc => doc.status === "passed" && doc.metrics.sourceValidity.value === 1));
+    const fields = grade.source.documents.flatMap(doc => doc.fields);
+    assert.equal(fields.filter(field => field.fieldKind === "legacy" && field.passed).length, 84);
+    assert.equal(fields.filter(field => field.fieldKind === "additional" && field.passed).length, 2);
+    assert.equal(grade.course.status, "passed");
+    assert.equal(grade.course.view, "simulated-explicit-choice");
+    assert.equal(grade.course.observations.length, 146);
+    assert.ok(grade.course.observations.every(row => row.status === "passed"));
+    assert.equal(grade.status, "passed");
+    t.diagnostic(JSON.stringify({ mode: result.mode, input: "constructed-source-control", actualModelQualityEvaluated: false,
+      receiptPairs: observed.settled.size, metadataReads: observed.reads.length, heldMicroUsd: result.heldMicroUsd,
+      legacyPrimaryPassed: primary.documents.filter(doc => doc.quality?.passed).length,
+      legacySupplementPassed: six.quality.documents.filter(doc => doc.passed).length,
+      sourcePassed: grade.source.documents.length, fieldsPassed: fields.length, classification: grade.source.classification,
+      citations: grade.source.documents.reduce((sum, doc) => sum + doc.metrics.sourceValidity.numerator, 0),
+      coursePassed: grade.course.observations.length, gateApproved: grade.gateApproved }));
+    return;
+  }
   if (scenario === "mixed") {
     inputs.approvalRaw = JSON.stringify({ ...JSON.parse(inputs.approvalRaw), requestDraftSha256: sha(originalBytes) });
     inputs.approvalSha256 = sha(inputs.approvalRaw);

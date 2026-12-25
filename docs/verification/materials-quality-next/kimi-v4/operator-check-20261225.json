@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "materials-v4-offline-operator-check-v1",
+  "checkedOn": "2026-12-25",
+  "candidateCommit": "9a9c45a20ea6b71360e2abdf719c962ee2388f9a",
+  "promptRevision": "clause-coverage-v1",
+  "proposal": {
+    "path": "proposal-20261217-clauses.json",
+    "sha256": "61ef9ba91e59ee18b76db6afbb4d0ebc3be795d4e3ea52971e6609e15ded3c1d",
+    "files": 1046,
+    "attachments": 14,
+    "requestsRebuilt": 30,
+    "signed": false
+  },
+  "fixture": {
+    "path": "staged-operator.test.mjs",
+    "sha256": "483cf2c7b99476fa8e9963fcaafa293c35b69dc069f7ef09c1de7ba0e2a7a8bb",
+    "nodeVersion": "24.14.1",
+    "checks": [
+      {
+        "command": "node --import tsx --test --test-name-pattern='V4 positive control' docs/verification/materials-quality-next/kimi-v4/staged-operator.test.mjs",
+        "exitCode": 0,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0
+      },
+      {
+        "command": "node --import tsx --test --test-name-pattern='binds the clause revision' docs/verification/materials-quality-next/kimi-v4/staged-operator.test.mjs",
+        "exitCode": 0,
+        "tests": 1,
+        "passed": 1,
+        "failed": 0
+      }
+    ],
+    "positiveDiagnostic": {
+      "mode": "offline-test",
+      "input": "constructed-source-control",
+      "actualModelQualityEvaluated": false,
+      "receiptPairs": 30,
+      "metadataReads": 32,
+      "heldMicroUsd": 0,
+      "legacyPrimaryPassed": 0,
+      "legacySupplementPassed": 3,
+      "sourcePassed": 30,
+      "fieldsPassed": 86,
+      "classification": {
+        "primaryJd": {
+          "status": "evaluated",
+          "numerator": 31,
+          "denominator": 31,
+          "value": 1
+        },
+        "secondaryJd": {
+          "status": "evaluated",
+          "numerator": 1,
+          "denominator": 1,
+          "value": 1
+        },
+        "unresolvedAnchors": {
+          "status": "evaluated",
+          "numerator": 2,
+          "denominator": 2,
+          "value": 1
+        }
+      },
+      "citations": 121,
+      "coursePassed": 146,
+      "gateApproved": false
+    },
+    "negativeControl": {
+      "receiptPairs": 30,
+      "truncated": "supplement-01",
+      "candidateState": "null",
+      "sourceStatus": "failed",
+      "crossRevisionRejected": true
+    }
+  },
+  "realModelCalls": 0,
+  "actualSpendMicroUsd": 0,
+  "newPromptRealResponses": 0,
+  "gateApproved": false,
+  "releaseApproved": false
+}

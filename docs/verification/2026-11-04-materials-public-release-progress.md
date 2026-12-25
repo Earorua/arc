@@ -1,5 +1,7 @@
 # 多类型资料参与学习计划的发布进度
 
+**2026 年 12 月 25 日。** [B2 采集与评分离线核查](materials-quality-next/kimi-v4/operator-check-20261225.md)完成。构造的正向响应通过两组回执核对和独立评分，截断反例仍判失败。新版提示实际回执为 0/30，B2 和公开发布仍未完成。未调用真实模型、部署或执行远程迁移。
+
 **2026 年 12 月 17 日离线补充。** [浏览器验收的新版配置、登记和模拟服务](materials-clause-browser-preparation/README.md)已在隔离副本中验证，修订版隔离模拟与外发同意记录。[本地 Chromium](materials-clause-browser-preparation/browser/README.md)用两份旧回执和补充笔记保存了计划并回读历史。仍为待审补丁。未修改冻结候选，未启用云端环境或发起新模型请求。
 
 **2026 年 12 月 17 日后续。** 为同一句中多主题漏提增加了独立提取提示。新版本的 30 份合成请求已固定，模拟采集、对账和评分均已验证，实际发送为零。新旧提示不能混合验收。B2、后续云端验证及发布仍未完成。[新请求清单](materials-quality-next/kimi-v4/clause-request-bindings.json) · [当前恢复入口](2026-11-06-materials-grounding-pause.md)
