@@ -7,7 +7,7 @@ import { materialIdSchema, materialVersionSchema } from "../../app/contracts/doc
 import { documentReceiptRouteSchema } from "../../app/server/documents/provider-receipt";
 import { auditDocumentGeneration, documentTokenPriceCeiling, DocumentHttpTimeout, isFailedChatResponse, readChatReceipt, readDocumentHttpJson,
   withDocumentDeadline } from "./generation-receipt";
-import { CLAUSE_COVERAGE_REVISION, KIMI_SOURCE_MENTIONS_POLICY_ID, KIMI_SOURCE_SPAN_POLICY_PREFIX, KIMI_SOURCE_SPAN_ROUTE, readSourceSpanExtraction, sourceSpanPolicy } from "./source-span-extraction";
+import { VERBATIM_REVISIONS, KIMI_SOURCE_MENTIONS_POLICY_ID, KIMI_SOURCE_SPAN_POLICY_PREFIX, KIMI_SOURCE_SPAN_ROUTE, readSourceSpanExtraction, sourceSpanPolicy } from "./source-span-extraction";
 import { MODAL_KIMI_ROUTE } from "./kimi-modal-route";
 
 const rate = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -22,7 +22,7 @@ export const documentProviderQualificationSchema = z.object({
   providerPolicyId: materialIdSchema, priceVersion: materialVersionSchema, routingPolicy: documentRoutingPolicySchema,
   receiptRoute: documentReceiptRouteSchema, inputMicroUsdPerMillionTokens: rate, outputMicroUsdPerMillionTokens: rate,
   inputTokenBound: z.literal("utf8-bytes-plus-4096"),
-  promptRevision: z.literal(CLAUSE_COVERAGE_REVISION).optional(),
+  promptRevision: z.enum(VERBATIM_REVISIONS).optional(),
 }).strict().refine(q => q.promptRevision === undefined || q.providerPolicyId === KIMI_VERBATIM_TERMS_POLICY_ID);
 export type DocumentProviderQualification = z.infer<typeof documentProviderQualificationSchema>;
 export type DocumentQualificationPurpose = "current-quality" | "verbatim-quality";
