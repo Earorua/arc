@@ -1,3 +1,4 @@
+import "../helpers/cloudflare-identity.mjs";
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -37,7 +38,7 @@ async function fixture({ state = 'closed', entryText = entry, extraFiles = {} } 
   const inputs = { 'app/page.tsx': 'export const page = 1;', 'db/schema.ts': 'export {};', 'public/favicon.svg': '<svg/>',
     'worker/index.ts': 'export {};', 'worker-configuration.d.ts': 'export {};', 'build/cloudflare-target.ts': 'export {};',
     'build/research-acceptance-target.ts': 'export {};', 'package.json': '{}', 'package-lock.json': '{}', 'tsconfig.json': '{}',
-    'vite.config.ts': 'export default {};', 'next.config.ts': 'export default {};', 'postcss.config.mjs': 'export default {};',
+    'vite.config.ts': 'export default {};', 'build/cloudflare-identity.ts': 'export default {};', 'postcss.config.mjs': 'export default {};',
     'worker/research-executor/index.ts': entryText, 'worker/research-executor/workflow-policy.ts': policy, ...extraFiles };
   for (const [path, content] of Object.entries(inputs)) {
     await mkdir(dirname(join(sourceRoot, path)), { recursive: true });

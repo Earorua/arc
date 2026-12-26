@@ -20,6 +20,9 @@ export function collectAuthTail({ spawnChild = spawn, emit, signal, timeoutMs = 
     send({ code });
     return Promise.resolve(code);
   };
+  const worker = process.env.ARC_CLOUDFLARE_SHADOW_WORKER;
+  if (!worker || worker.length > 63 || worker.includes("smoke")
+    || !/^arc-v8-migration-shadow-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(worker)) return withoutChild("child-failure");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300000) return withoutChild("child-failure");
   if (signal?.aborted) return withoutChild(signal.reason === "child-failure" ? "child-failure" : "collector-stopped");
 
@@ -121,7 +124,7 @@ export function collectAuthTail({ spawnChild = spawn, emit, signal, timeoutMs = 
     }
 
     try {
-      child = spawnChild(process.execPath, [cli, "tail", "arc-v8-migration-shadow-20260922", "--format", "json", "--config", config], {
+      child = spawnChild(process.execPath, [cli, "tail", worker, "--format", "json", "--config", config], {
         cwd: root,
         shell: false,
         windowsHide: true,

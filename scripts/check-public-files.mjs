@@ -18,9 +18,12 @@ const inertLines = new Map([
   ["tests/server/research-request-contract.test.ts", "ba01d13e5f6379b1ddfbaf1f854d02ae579a4162251f33fb2e5cd8a4a8018fdf"],
 ]);
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
-const privateFile = /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|id_(?:rsa|ed25519)|[^/]*\.(?:pem|p12|pfx|key|log|log\.txt|har|sqlite3?|db|jsonl)|(?:work|outputs|\.wrangler|\.codex|\.arc-materials)\/.*)$/i;
+const privateFile = /(?:^|\/)(?:\.env(?:\..*)?|\.dev\.vars(?:\..*)?|\.npmrc|id_(?:rsa|ed25519)|[^/]*\.(?:pem|p12|pfx|key|log|log\.txt|har|sqlite3?|db|jsonl)|(?:work|private|outputs|\.wrangler|\.codex|\.arc-materials)\/.*)$/i;
 const archiveFile = /\.(?:bundle|zip|7z|rar|tar|tgz|gz|xz|bz2|zst)$/i;
 const tests = [
+  ["cloudflare-identity", /\bdatabase_?id["']?\s*[:=]\s*["']?(?!00000000-0000-|11111111-1111-4111-8111-)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\b/i],
+  ["cloudflare-identity", /\b(?:account_?id|ARC_CLOUDFLARE_ACCOUNT_ID)["']?\s*[:=]\s*["']?(?!f{32}\b|0{32}\b)[0-9a-f]{32}\b/i],
+  ["cloudflare-identity", /\b[a-z0-9-]+\.(?!arc-fixture\.|other\.)[a-z0-9-]+\.workers\.dev\b/i],
   ["credential", /\b(?:sk-(?:or-v\d+-|proj-|ant-)?[a-zA-Z0-9_-]{32,}|github_pat_[\w]{42,}|gh[pousr]_[\w]{30,}|AIza[\w-]{32,}|(?:AKIA|ASIA)[A-Z\d]{16}|xox[baprs]-[\w-]{24,})|-----BEGIN (?:RSA |EC |ENCRYPTED |OPENSSH )?PRIVATE KEY-----/],
   ["credential", /(?:api[_-]?key|access[_-]?token|client[_-]?secret|auth[_-]?secret|password|private[_-]?key|refresh[_-]?token)["']?\s*[:=]\s*["']?[a-z0-9+/_-]{32,}/i],
   ["credential", /(?:\bBearer\s+[A-Za-z0-9+/_-]{36,}|\beyJ[\w-]{12,}\.eyJ[\w-]{10,}\.[\w-]{16,})/],
@@ -39,6 +42,9 @@ function report(file, line, kind) {
 }
 
 function inspect(file, bytes) {
+  if (/(?:^|\/)cloudflare\.(?:shadow|private|research-acceptance|materials-acceptance)\.jsonc?$/i.test(file)) {
+    report(file, 1, "private-file");
+  }
   if (privateFile.test(file) && file !== ".env.example" && reports.get(file) !== digest(bytes)) report(file, 1, "private-file");
   const prefix = bytes.subarray(0, 24).toString("latin1");
   if (archives.has(file) || archiveFile.test(file) || /^(?:PK\x03\x04|PK\x05\x06|# v\d+ git bundle|\x1f\x8b)/.test(prefix)) {

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,9 +10,9 @@ import { checkCloudflareBuild } from "../../scripts/check-cloudflare-build.mjs";
 const script = resolve("scripts/check-cloudflare-build.mjs");
 const temporaryDirectories: string[] = [];
 const target = {
-  stage: "shadow", accountId: "54eaadb89014252836694203c1e22546", workerName: "arc-v8-migration-shadow-test",
-  runtimeOrigin: "https://arc-v8-migration-shadow-test.23711031.workers.dev",
-  d1: { databaseId: "12345678-1234-4123-8123-123456789abc", databaseName: "arc-v8-migration-test-db" },
+  stage: "shadow", accountId: "ffffffffffffffffffffffffffffffff", workerName: "arc-v8-migration-shadow-test",
+  runtimeOrigin: "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev",
+  d1: { databaseId: "11111111-1111-4111-8111-000000000009", databaseName: "arc-v8-migration-test-db" },
   r2: { bucketName: "arc-v8-migration-test-proofs", public: false },
 };
 // Based on the actual manifest produced by locked Cloudflare Vite plugin 1.37.1.
@@ -63,7 +64,7 @@ describe("read-only Cloudflare artifact preflight", () => {
 
   it.each([
     ["name", "arc-local-only"], ["account_id", "other-account"], ["main", "../client/app.js"],
-    ["d1_databases", [{ binding: "DB", database_id: "81d44533-40d9-4544-a03d-81a01e2719ae", database_name: target.d1.databaseName }]],
+    ["d1_databases", [{ binding: "DB", database_id: "11111111-1111-4111-8111-000000000008", database_name: target.d1.databaseName }]],
     ["d1_databases", []], ["r2_buckets", [{ binding: "PROOF_ASSETS", bucket_name: "other-bucket" }]],
     ["r2_buckets", [{ binding: "PUBLIC", bucket_name: target.r2.bucketName }]],
     ["assets", { binding: "ASSETS", directory: "../../public" }],

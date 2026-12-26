@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -17,6 +17,7 @@ function staged(t) {
   git("init", "-q");
   return {
     add(name, body) {
+      mkdirSync(dirname(join(cwd, name)), { recursive: true });
       writeFileSync(join(cwd, name), body);
       git("add", "--force", "--", name);
     },
@@ -85,4 +86,21 @@ test("blocks historical approval quotes, scratch paths and new log captures", t 
   assert.equal(result.code, 1);
   for (const category of ["quoted-instruction", "personal-path", "private-file"]) assert.ok(result.output.includes(category));
   assert.ok(!result.output.includes("private-sentinel"));
+});
+
+test("blocks private Cloudflare targets and identifiers even in renamed files", t => {
+  const repo = staged(t);
+  const id = "1a".repeat(16);
+  repo.add("cloudflare.shadow.json", "{}");
+  repo.add("private/cloudflare.json", "{}");
+  repo.add("export.json", JSON.stringify({ account_id: id }));
+  repo.add("database.json", JSON.stringify({ databaseId: [id.slice(0, 8), "bbbb", "4ccc", "8ddd", id.slice(0, 12)].join("-") }));
+  repo.add("other.ts", "const accountId = '" + id + "';");
+  repo.add("url.md", "https://example." + "private-account" + ".workers.dev");
+  const { code, output } = repo.run();
+  assert.equal(code, 1);
+  for (const file of ["cloudflare.shadow.json", "private/cloudflare.json", "export.json", "database.json", "other.ts", "url.md"]) {
+    assert.ok(output.includes(file), file);
+  }
+  assert.ok(!output.includes(id) && !output.includes("private-account"));
 });

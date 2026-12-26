@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -35,16 +36,16 @@ function manifest(state: State = "closed"): Record<string, unknown> {
   return {
     ...structuredClone(inspectedDefaults),
     topLevelName: "arc-v8-migration-research-test-site", name: "arc-v8-migration-research-test-site",
-    account_id: "54eaadb89014252836694203c1e22546", main: "index.js",
+    account_id: "ffffffffffffffffffffffffffffffff", main: "index.js",
     compatibility_date: "2026-05-15", compatibility_flags: ["nodejs_compat"], workers_dev: true, preview_urls: false,
     assets: { binding: "ASSETS", directory: "../client" },
-    d1_databases: [{ binding: "DB", database_name: "arc-v8-migration-research-test-site-db", database_id: "12345678-1234-4123-8123-123456789abc" }],
+    d1_databases: [{ binding: "DB", database_name: "arc-v8-migration-research-test-site-db", database_id: "11111111-1111-4111-8111-000000000009" }],
     r2_buckets: [{ binding: "PROOF_ASSETS", bucket_name: "arc-v8-migration-research-test-proofs" }],
     services: [{ binding: "ARC_RESEARCH_EXECUTOR", service: "arc-v8-migration-research-test-executor" }],
     secrets: { required: [...requiredSecretNames] },
     vars: {
-      BETTER_AUTH_URL: "https://arc-v8-migration-research-test-site.23711031.workers.dev",
-      ARC_AI_RESEARCH_EXECUTOR_URL: "https://arc-v8-migration-research-test-executor.23711031.workers.dev",
+      BETTER_AUTH_URL: "https://arc-v8-migration-research-test-site.arc-fixture.workers.dev",
+      ARC_AI_RESEARCH_EXECUTOR_URL: "https://arc-v8-migration-research-test-executor.arc-fixture.workers.dev",
       ARC_AI_RESEARCH_BRIDGE_TRANSPORT: "service-binding-v1",
       ARC_AI_RESEARCH_SITE_TO_EXECUTOR_KEY_ID: "synthetic-site", ARC_AI_RESEARCH_EXECUTOR_TO_SITE_KEY_ID: "synthetic-executor",
       ARC_ENVIRONMENT: "production", ARC_AI_ENABLED: String(state === "active"), ARC_AI_RESEARCH_ENABLED: String(state === "active"),

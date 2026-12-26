@@ -1,3 +1,4 @@
+import { cloudflareAccount, matchesWorkerOrigin, protectedDatabase } from "./cloudflare-identity.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { WorkerConfig } from "@cloudflare/vite-plugin";
@@ -6,27 +7,21 @@ import {
   createResearchAcceptanceConfigPair, parseResearchAcceptanceTarget, type ResearchAcceptanceTarget,
 } from "./research-acceptance-target.ts";
 
-const ACCOUNT_ID = "54eaadb89014252836694203c1e22546";
 const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
-const excludedDatabaseIds = new Set([
-  LOCAL_DATABASE_ID,
-  "fe4952d0-da78-4c85-b1fa-8a5706d42fa3",
-  "81d44533-40d9-4544-a03d-81a01e2719ae",
-]);
 const resourceName = z.string().max(63)
   .regex(/^arc-v8-migration-[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .refine((name) => !name.includes("smoke"));
 const remoteTargetSchema = z.strictObject({
   stage: z.literal("shadow"),
-  accountId: z.literal(ACCOUNT_ID),
+  accountId: cloudflareAccount,
   workerName: resourceName.refine((name) => name.startsWith("arc-v8-migration-shadow-")),
   runtimeOrigin: z.string(),
   d1: z.strictObject({
-    databaseId: z.uuid().refine((id) => !excludedDatabaseIds.has(id.toLowerCase())),
+    databaseId: z.uuid().refine((id) => !protectedDatabase(id, "shadow")),
     databaseName: resourceName,
   }),
   r2: z.strictObject({ bucketName: resourceName, public: z.literal(false) }),
-}).refine((target) => target.runtimeOrigin === `https://${target.workerName}.23711031.workers.dev`);
+}).refine((target) => matchesWorkerOrigin(target.runtimeOrigin, target.workerName));
 
 const localTargetSchema = z.strictObject({
   stage: z.literal("local"),

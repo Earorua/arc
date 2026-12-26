@@ -1,3 +1,4 @@
+import { cloudflareAccount, matchesWorkerOrigin, protectedDatabase } from "./cloudflare-identity.ts";
 import type { WorkerConfig } from "@cloudflare/vite-plugin";
 import { z } from "zod";
 
@@ -11,23 +12,11 @@ function strictInventoryObject<Shape extends z.ZodRawShape>(shape: Shape) {
   }, z.strictObject(shape));
 }
 
-const ACCOUNT_ID = "54eaadb89014252836694203c1e22546";
-const excludedDatabaseIds = new Set([
-  "00000000-0000-4000-8000-000000000000",
-  "fe4952d0-da78-4c85-b1fa-8a5706d42fa3",
-  "81d44533-40d9-4544-a03d-81a01e2719ae",
-  "0b832b24-7ece-46f6-9899-59a755bead6b",
-  "d52456da-a78f-4765-9e56-4a7d2ad92a4b",
-  "eee6702f-ad59-45c8-bcfe-aec09aebcdd4",
-  "eb8a443d-53ca-4fab-b028-ae03b03b6a2a",
-  "eda666b8-6d49-4c3b-aa45-59eb9ff2bf74",
-  "a480e7d5-c008-46da-99bf-ca2422c06621",
-]);
 const resourceName = z.string().max(63)
   .regex(/^arc-v8-migration-[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .refine((name) => name === name.trim() && !name.includes("smoke"));
 const database = strictInventoryObject({
-  databaseId: z.uuid().refine((id) => !excludedDatabaseIds.has(id.toLowerCase())),
+  databaseId: z.uuid().refine((id) => !protectedDatabase(id, "research")),
   databaseName: resourceName,
 });
 const bucket = strictInventoryObject({ bucketName: resourceName, public: z.literal(false) });
@@ -35,7 +24,7 @@ const keyId = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/)
   .refine((value) => value === value.trim());
 const researchAcceptanceSchema = strictInventoryObject({
   stage: z.literal("research-acceptance"),
-  accountId: z.literal(ACCOUNT_ID),
+  accountId: cloudflareAccount,
   state: z.enum(["closed", "active", "draining"]),
   site: strictInventoryObject({
     workerName: resourceName, runtimeOrigin: z.string(), d1: database, r2: bucket,
@@ -54,8 +43,8 @@ const researchAcceptanceSchema = strictInventoryObject({
   const executorNames = new Set([
     target.executor.workerName, target.executor.d1.databaseName, target.executor.r2.bucketName, target.executor.workflowName,
   ]);
-  return target.site.runtimeOrigin === `https://${target.site.workerName}.23711031.workers.dev`
-    && target.executor.runtimeOrigin === `https://${target.executor.workerName}.23711031.workers.dev`
+  return matchesWorkerOrigin(target.site.runtimeOrigin, target.site.workerName)
+    && matchesWorkerOrigin(target.executor.runtimeOrigin, target.executor.workerName)
     && target.site.d1.databaseId.toLowerCase() !== target.executor.d1.databaseId.toLowerCase()
     && !siteNames.some((name) => executorNames.has(name))
     && target.bridge.siteToExecutorKeyId !== target.bridge.executorToSiteKeyId;

@@ -13,7 +13,7 @@ export const PREVIEW_PROVIDER = Object.freeze({
 const trees = ['app', 'db', 'public', 'worker/research-executor'];
 const singles = ['worker/index.ts', 'worker-configuration.d.ts', 'build/cloudflare-target.ts',
   'build/research-acceptance-target.ts', 'package.json', 'package-lock.json', 'tsconfig.json',
-  'vite.config.ts', 'next.config.ts', 'postcss.config.mjs'];
+  'vite.config.ts', 'build/cloudflare-identity.ts', 'postcss.config.mjs'];
 const omitted = new Set(['worker/research-executor/wrangler.local.jsonc', 'app/server/research/fake-provider.ts']);
 
 export function portable(path) { return path.split(sep).join('/'); }
@@ -236,6 +236,16 @@ export function createBuildEnvironment(parentEnvironment, { workspaceRoot, targe
         if (typeof value !== 'string' || Object.hasOwn(environment, canonical)) throw failure();
         environment[canonical] = value;
       }
+    }
+    // Only the two independent target checks are needed by the build child.
+    for (const [name, pattern] of [
+      ['ARC_CLOUDFLARE_ACCOUNT_ID', /^[0-9a-f]{32}$/],
+      ['ARC_CLOUDFLARE_WORKERS_SUBDOMAIN', /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/],
+    ]) {
+      const value = parentEnvironment[name];
+      if (value === undefined) continue;
+      if (typeof value !== 'string' || !pattern.test(value)) throw failure();
+      environment[name] = value;
     }
     const runtime = join(workspaceRoot, 'runtime');
     mkdirSync(runtime);

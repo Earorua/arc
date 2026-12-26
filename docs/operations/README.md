@@ -1,5 +1,6 @@
 # Operations
 
+- [Cloudflare target configuration](cloudflare-migration-stage-a.md)
 - [Local database and OAuth setup](cloudflare-shadow-auth-setup.md)
 - [Learning assistants](dual-learning-agents.md)
 - [Research source criteria](../research-source-authority.md)

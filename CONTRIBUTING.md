@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-For a configured workspace, copy [the example](.env.example) to `.dev.vars` (PowerShell: `Copy-Item .env.example .dev.vars`). Use your own development OAuth apps and apply migrations to a **local** database as described in [authentication setup](docs/operations/cloudflare-shadow-auth-setup.md). Keep `ARC_CLOUDFLARE_TARGET` unset and AI disabled for ordinary development. See [the project guide](README.md) and [中文说明](README.zh-CN.md).
+For a configured workspace, copy [the example](.env.example) to `.dev.vars` (PowerShell: `Copy-Item .env.example .dev.vars`). Use your own development OAuth apps and apply migrations to a **local** database as described in [authentication setup](docs/operations/cloudflare-shadow-auth-setup.md). Keep `ARC_CLOUDFLARE_TARGET` unset and AI disabled for ordinary development. [Nonlocal builds](docs/operations/cloudflare-migration-stage-a.md) require a private inventory and independent operator settings. See [the project guide](README.md) and [中文说明](README.zh-CN.md).
 
 ## Check a change
 
