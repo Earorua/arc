@@ -98,3 +98,20 @@ test("private operator drafts remain blocked after force-adding them", t => {
   assert.equal(result.output.match(/operator-packet/g)?.length, 3);
   assert.ok(!result.output.includes("request-bindings.json"));
 });
+
+test("blocks private Cloudflare targets and identifiers even in renamed files", t => {
+  const repo = staged(t);
+  const id = "1a".repeat(16);
+  repo.add("cloudflare.shadow.json", "{}");
+  repo.add("private/cloudflare.json", "{}");
+  repo.add("export.json", JSON.stringify({ account_id: id }));
+  repo.add("database.json", JSON.stringify({ databaseId: [id.slice(0, 8), "bbbb", "4ccc", "8ddd", id.slice(0, 12)].join("-") }));
+  repo.add("other.ts", "const accountId = '" + id + "';");
+  repo.add("url.md", "https://example." + "private-account" + ".workers.dev");
+  const { code, output } = repo.run();
+  assert.equal(code, 1);
+  for (const file of ["cloudflare.shadow.json", "private/cloudflare.json", "export.json", "database.json", "other.ts", "url.md"]) {
+    assert.ok(output.includes(file), file);
+  }
+  assert.ok(!output.includes(id) && !output.includes("private-account"));
+});

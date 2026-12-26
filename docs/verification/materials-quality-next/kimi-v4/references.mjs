@@ -80,6 +80,34 @@ function verifyIsolatedChange(files, manifest, review, paths, baseline, previous
   return current;
 }
 
+// Keep verifying the reviewed product, including both original Smoke files, against
+// its Git objects. Derive the only permitted public copies from those exact bytes.
+// Inventory checks and subsequent drift checks then cover the public bytes too.
+function publicSmokeTemplate(file, commit) {
+  const match = /^worker\/research-executor-smoke\/wrangler\.(site|executor)\.jsonc$/u.exec(file.path);
+  if (!match) return file;
+  const role = match[1];
+  const config = JSON.parse(committed(commit, file));
+  config.account_id = "f".repeat(32);
+  config.name = "arc-example-smoke-" + role;
+  config.vars.BETTER_AUTH_URL = "https://arc-example-smoke-site.arc-fixture.workers.dev";
+  config.vars.ARC_AI_RESEARCH_EXECUTOR_URL = "https://arc-example-smoke-executor.arc-fixture.workers.dev";
+  config.vars.ARC_AI_RESEARCH_SITE_TO_EXECUTOR_KEY_ID = "smoke-site-example";
+  config.vars.ARC_AI_RESEARCH_EXECUTOR_TO_SITE_KEY_ID = "smoke-executor-example";
+  config.d1_databases[0].database_name = config.name + "-db";
+  if (role === "site") {
+    config.vars.SMOKE_CONTROL_KEY_ID = "smoke-control-example";
+    config.d1_databases[0].database_id = "11111111-1111-4111-8111-000000000007";
+    config.services[0].service = "arc-example-smoke-executor";
+  } else {
+    config.d1_databases[0].database_id = "11111111-1111-4111-8111-000000000008";
+    config.services[0].service = "arc-example-smoke-site";
+    config.r2_buckets[0].bucket_name = "arc-example-smoke-receipts";
+    config.workflows[0].name = "arc-example-smoke-workflow";
+  }
+  return { path: file.path, sha256: hash(JSON.stringify(config, null, 2) + "\n") };
+}
+
 async function checkInventory(root, files) {
   const names = files.map(file => file.path);
   const product = await Promise.all(["app", "worker"].map(async group => {
@@ -244,7 +272,8 @@ export async function loadV4ReviewedReferences(root = defaultRoot) {
     "worker/document-executor/source-span-extraction.ts", "worker/document-executor/verbatim-nominations.ts"],
     clauses.commit, clauses.product);
   verifyIsolatedChange(bounded, manifest, contribution, ["worker/document-executor/provider-http.ts",
-    "worker/document-executor/source-span-extraction.ts"], decoder.commit, decoder.product).forEach(add);
+    "worker/document-executor/source-span-extraction.ts"], decoder.commit, decoder.product)
+    .forEach(file => add(publicSmokeTemplate(file, contribution.commit)));
   assert.equal(contribution.verification.priorRequestBindingsSha256, decoder.verification.requestBindingsSha256);
   assert.equal(contribution.verification.nativeSources, manifest.sourceClosure.length);
   committed(contribution.commit, add({ path: contribution.verification.testPath, sha256: contribution.verification.testSha256 }));

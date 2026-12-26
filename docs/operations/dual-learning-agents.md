@@ -8,7 +8,7 @@ Research 与学习伙伴独立：Research 在私有 Executor 中运行并已对�
 
 本次兼容更新读取当前活动路线的来源、用户时区和真实完成事件，参考尚未完成且已到日期的任务；没有当天任务时明确显示，并允许针对现有路线提问。聊天中展示的资料来自已经保存的课程目录，链接并不表示助手读过课程全文。新 Research 路线不能在来源缺失时退回内置全栈课程。
 
-启用配置应放在 Cloudflare 网站 Worker `arc-v8-migration-shadow-20260922` 上。按下表配置网站专用 `OPENROUTER_API_KEY` Secret 和显式开关，保留现有登录、DB/R2、Research service binding、域名和额度。不要将研究执行器的密钥当作网站已经拥有的密钥，不要在旧 Sites 设置中配置新功能。实际密钥由所有者通过安全入口填写，不进入源码、聊天或普通变量。
+启用配置应放在 Cloudflare 网站 Worker（由私有配置确定）上。按下表配置网站专用 `OPENROUTER_API_KEY` Secret 和显式开关，保留现有登录、DB/R2、Research service binding、域名和额度。不要将研究执行器的密钥当作网站已经拥有的密钥，不要在旧 Sites 设置中配置新功能。实际密钥由所有者通过安全入口填写，不进入源码、聊天或普通变量。
 
 
 ## 使用流程

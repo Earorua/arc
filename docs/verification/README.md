@@ -36,3 +36,7 @@ The course review keeps a subset of the supporting manifest, its handoff and bot
 ### Public and restricted inputs
 
 Use the [request reconstruction tests](materials-quality-next/kimi-v4/freeze-clause-requests.test.mjs) to compare revisions and the [scoring tests](materials-quality-next/kimi-v4/scoring.test.mjs) for synthetic responses. The [original proposal verifier](materials-quality-next/kimi-v4/verify-clause-proposal.mjs) requires a matching historical checkout and its private operator packet. The [provider replay](materials-quality-next/kimi-v4/replay-clauses.mjs) requires private receipts. Both intentionally fail without their original inputs. Keep their integrity requirements in place. Never use a historical packet to start a new run.
+
+### Public Cloudflare examples
+
+The V4 reference check verifies the historical product before deriving two public Research smoke templates. It reads the original Git objects and replaces only environment identifiers (account, Worker names and origins, key labels, service, storage and workflow names, and database IDs). Both exact public files must exist. Their fingerprints and tamper checks are in the reference tests. The archived product digest describes the original run only. Rebuild and requalify any release candidate separately.

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";

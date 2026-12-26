@@ -1,3 +1,4 @@
+import "../helpers/cloudflare-identity.mjs";
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, symlink, readdir, realpath, lstat, rmdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,7 +10,7 @@ const inventory = JSON.parse(await readFile(new URL('../fixtures/build/research-
 const failure = /Restricted candidate preparation failed/;
 const explicit = ['worker/index.ts', 'worker-configuration.d.ts', 'build/cloudflare-target.ts',
   'build/research-acceptance-target.ts', 'package.json', 'package-lock.json', 'tsconfig.json',
-  'vite.config.ts', 'next.config.ts', 'postcss.config.mjs'];
+  'vite.config.ts', 'build/cloudflare-identity.ts', 'postcss.config.mjs'];
 
 async function fixture() {
   const base = await mkdtemp(join(tmpdir(), 'arc-restricted-files-'));
@@ -135,10 +136,13 @@ test('rejects linked output directories and does not traverse their contents', a
 test('creates a new allowlisted environment without reading excluded values', async () => {
   const options = await fixture();
   const paths = await files.createCandidateWorkspace(options);
-  const inherited = { Path: 'system-path', SystemRoot: 'system-root', WINDIR: 'windows', NODE_OPTIONS: 'unsafe',
+  const inherited = { ARC_CLOUDFLARE_ACCOUNT_ID: 'f'.repeat(32), ARC_CLOUDFLARE_WORKERS_SUBDOMAIN: 'arc-fixture',
+    Path: 'system-path', SystemRoot: 'system-root', WINDIR: 'windows', NODE_OPTIONS: 'unsafe',
     OPENROUTER_API_KEY: 'synthetic', VITE_SECRET: 'synthetic', HTTPS_PROXY: 'synthetic', GOOGLE_CLIENT_SECRET: 'synthetic' };
   Object.defineProperty(inherited, 'SECRET_GETTER', { enumerable: true, get() { throw new Error('must not read'); } });
   const environment = files.createBuildEnvironment(inherited, paths);
+  assert.equal(environment.ARC_CLOUDFLARE_ACCOUNT_ID, 'f'.repeat(32));
+  assert.equal(environment.ARC_CLOUDFLARE_WORKERS_SUBDOMAIN, 'arc-fixture');
   assert.equal(environment.PATH, 'system-path');
   assert.equal(environment.SystemRoot, 'system-root');
   for (const name of ['NODE_OPTIONS', 'OPENROUTER_API_KEY', 'VITE_SECRET', 'HTTPS_PROXY', 'GOOGLE_CLIENT_SECRET', 'SECRET_GETTER']) {

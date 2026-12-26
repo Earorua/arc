@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -53,11 +54,11 @@ const siteNamePaths = ["site.workerName", "site.d1.databaseName", "site.r2.bucke
 const executorNamePaths = ["executor.workerName", "executor.d1.databaseName", "executor.r2.bucketName", "executor.workflowName"];
 const namePaths = [...siteNamePaths, ...executorNamePaths];
 const excludedDatabaseIds = [
-  "00000000-0000-4000-8000-000000000000", "fe4952d0-da78-4c85-b1fa-8a5706d42fa3",
-  "81d44533-40d9-4544-a03d-81a01e2719ae", "0b832b24-7ece-46f6-9899-59a755bead6b",
-  "d52456da-a78f-4765-9e56-4a7d2ad92a4b", "eee6702f-ad59-45c8-bcfe-aec09aebcdd4",
-  "eb8a443d-53ca-4fab-b028-ae03b03b6a2a", "eda666b8-6d49-4c3b-aa45-59eb9ff2bf74",
-  "a480e7d5-c008-46da-99bf-ca2422c06621",
+  "00000000-0000-4000-8000-000000000000", "11111111-1111-4111-8111-000000000007",
+  "11111111-1111-4111-8111-000000000008", "11111111-1111-4111-8111-000000000011",
+  "11111111-1111-4111-8111-000000000012", "11111111-1111-4111-8111-000000000013",
+  "11111111-1111-4111-8111-000000000014", "11111111-1111-4111-8111-000000000015",
+  "11111111-1111-4111-8111-000000000016",
 ];
 
 describe("restricted Research target", () => {
@@ -143,7 +144,7 @@ describe("restricted Research target", () => {
     const target = changed(path, `arc-v8-migration-${"a".repeat(46)}`);
     if (path.endsWith("workerName")) {
       const role = path.startsWith("site") ? target.site : target.executor;
-      role.runtimeOrigin = `https://${role.workerName}.23711031.workers.dev`;
+      role.runtimeOrigin = `https://${role.workerName}.arc-fixture.workers.dev`;
     }
     expect(() => parseResearchAcceptanceTarget(target)).not.toThrow();
   });
@@ -164,7 +165,7 @@ describe("restricted Research target", () => {
       const keys = sitePath.split(".");
       const name = atPath(syntheticInventory, keys.slice(0, -1).join("."))[keys.at(-1)!];
       const target = changed(executorPath, name);
-      if (executorPath === "executor.workerName") target.executor.runtimeOrigin = `https://${name}.23711031.workers.dev`;
+      if (executorPath === "executor.workerName") target.executor.runtimeOrigin = `https://${name}.arc-fixture.workers.dev`;
       expect(() => parseResearchAcceptanceTarget(target)).toThrow(new Error(invalidMessage));
     });
 
@@ -176,7 +177,7 @@ describe("restricted Research target", () => {
     for (const candidate of [
       origin.replace("https:", "http:"), origin.toUpperCase(), `${origin}/`, `${origin}/path`, `${origin}?x=1`,
       `${origin}#fragment`, `${origin}:443`, origin.replace("https://", "https://user:password@"),
-      `${origin}.evil.test`, origin.replace(".23711031.", ".other."), ` ${origin}`, `${origin}\n`,
+      `${origin}.evil.test`, origin.replace(".arc-fixture.", ".other."), ` ${origin}`, `${origin}\n`,
       syntheticInventory[role === "site" ? "executor" : "site"].runtimeOrigin,
     ]) expect(() => parseResearchAcceptanceTarget(changed(`${role}.runtimeOrigin`, candidate))).toThrow(new Error(invalidMessage));
   });
@@ -242,7 +243,7 @@ describe("restricted Research configuration pair", () => {
     const target = inventory();
     const pair = createResearchAcceptanceConfigPair({ ...target, state });
     const common = {
-      account_id: "54eaadb89014252836694203c1e22546", compatibility_date: "2026-05-15",
+      account_id: "ffffffffffffffffffffffffffffffff", compatibility_date: "2026-05-15",
       compatibility_flags: ["nodejs_compat"], preview_urls: false,
     };
     const bridgeVars = {

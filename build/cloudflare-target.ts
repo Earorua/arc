@@ -1,33 +1,28 @@
+import { cloudflareAccount, matchesWorkerOrigin, protectedDatabase } from "./cloudflare-identity.ts";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { WorkerConfig } from "@cloudflare/vite-plugin";
 import { z } from "zod";
 import { documentReceiptRouteSchema } from "../app/server/documents/receipt-route.ts";
 import {
-  createResearchAcceptanceConfigPair, parseResearchAcceptanceTarget, protectedCloudflareDatabaseIds, type ResearchAcceptanceTarget,
+  createResearchAcceptanceConfigPair, parseResearchAcceptanceTarget, type ResearchAcceptanceTarget,
 } from "./research-acceptance-target.ts";
 
-const ACCOUNT_ID = "54eaadb89014252836694203c1e22546";
 const LOCAL_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
-const excludedDatabaseIds = new Set([
-  LOCAL_DATABASE_ID,
-  "fe4952d0-da78-4c85-b1fa-8a5706d42fa3",
-  "81d44533-40d9-4544-a03d-81a01e2719ae",
-]);
 const resourceName = z.string().max(63)
   .regex(/^arc-v8-migration-[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .refine((name) => !name.includes("smoke"));
 const remoteTargetSchema = z.strictObject({
   stage: z.literal("shadow"),
-  accountId: z.literal(ACCOUNT_ID),
+  accountId: cloudflareAccount,
   workerName: resourceName.refine((name) => name.startsWith("arc-v8-migration-shadow-")),
   runtimeOrigin: z.string(),
   d1: z.strictObject({
-    databaseId: z.uuid().refine((id) => !excludedDatabaseIds.has(id.toLowerCase())),
+    databaseId: z.uuid().refine((id) => !protectedDatabase(id, "shadow")),
     databaseName: resourceName,
   }),
   r2: z.strictObject({ bucketName: resourceName, public: z.literal(false) }),
-}).refine((target) => target.runtimeOrigin === `https://${target.workerName}.23711031.workers.dev`);
+}).refine((target) => matchesWorkerOrigin(target.runtimeOrigin, target.workerName));
 
 const localTargetSchema = z.strictObject({
   stage: z.literal("local"),
@@ -111,10 +106,8 @@ export function createCloudflareConfig(value: CloudflareTarget): Partial<WorkerC
 
 // This module is also loaded directly by the offline Node build verifier.
 const dedicatedName = z.string().max(63).regex(/^arc-materials-g1b-[a-z0-9]+(?:-[a-z0-9]+)*$/u);
-const restrictedIds = new Set([...protectedCloudflareDatabaseIds, "83a47917-a4f4-4121-baad-1032677f18a8",
-  "12345678-1234-4123-8123-123456789abc", "87654321-4321-4321-8321-cba987654321"]);
 export function isDedicatedMaterialsDatabaseId(id: string) {
-  return !id.startsWith("00000000-") && !restrictedIds.has(id.toLowerCase());
+  return !id.startsWith("00000000-") && !protectedDatabase(id, "materials");
 }
 const materialDb = z.strictObject({ name: dedicatedName, id: z.uuid().refine(isDedicatedMaterialsDatabaseId) });
 const privateBucket = z.strictObject({ name: dedicatedName, public: z.literal(false) });
@@ -132,7 +125,7 @@ const approvedAnalysis = z.strictObject({
   return reserve <= BigInt(x.maxJobMicroUsd) && x.maxJobMicroUsd <= x.userDailyMicroUsd && x.userDailyMicroUsd <= x.globalDailyMicroUsd;
 });
 const resources = {
-  stage: z.literal("materials-acceptance"), accountId: z.literal(ACCOUNT_ID),
+  stage: z.literal("materials-acceptance"), accountId: cloudflareAccount,
   site: z.strictObject({ workerName: dedicatedName, origin: z.url(), executorEntrypoint: z.literal("DocumentExecutorEntrypoint"),
     authProviders: z.array(z.enum(["github", "google"])).min(1).max(2).refine(list => new Set(list).size === list.length),
     d1: materialDb, proofs: privateBucket, documents: privateBucket }),
@@ -148,7 +141,7 @@ const materialsSchema = z.discriminatedUnion("mode", [
   const names = [site.workerName, executor.workerName, site.d1.name, executor.d1.name, site.proofs.name,
     site.documents.name, executor.results.name, executor.workflow, ...(t.mode === "synthetic" ? [t.fakeTransport] : [])];
   if (new Set(names).size !== names.length || site.d1.id.toLowerCase() === executor.d1.id.toLowerCase()
-    || site.origin !== `https://${site.workerName}.23711031.workers.dev`) return false;
+    || !matchesWorkerOrigin(site.origin, site.workerName)) return false;
   if (t.mode === "closed") return true;
   if (t.mode === "live") return t.analysis.endpoint === "https://openrouter.ai/api/v1/chat/completions";
   const url = new URL(t.analysis.endpoint);

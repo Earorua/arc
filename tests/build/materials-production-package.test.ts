@@ -117,8 +117,8 @@ describe("public materials release package", () => {
     const config=historical().config;
     for(const change of [
       {...resources,executorDatabase:{...resources.executorDatabase,id:siteId}},
-      {...resources,executorDatabase:{...resources.executorDatabase,id:"fe4952d0-da78-4c85-b1fa-8a5706d42fa3"}},
-      {...resources,executorDatabase:{...resources.executorDatabase,id:"83a47917-a4f4-4121-baad-1032677f18a8"}},
+      {...resources,executorDatabase:{...resources.executorDatabase,id:"11111111-1111-4111-8111-000000000007"}},
+      {...resources,executorDatabase:{...resources.executorDatabase,id:"11111111-1111-4111-8111-000000000006"}},
       {...resources,documentsBucket:"site-proofs"},
       {...resources,workflow:resources.resultsBucket},
       {...resources,executorName:"arc-materials-g1b-fixture-executor"},
@@ -271,9 +271,9 @@ async function withPackageFixture(activeSources:boolean, test:(fixture:PackageFi
       "site/server/wrangler.json":JSON.stringify({main:"index.js",assets:{binding:"ASSETS",directory:"../client"},
         rules:[{type:"ESModule",globs:["**/*.js","**/*.mjs"]}],no_bundle:true,vars:closedVars,
         compatibility_date:baseline.config.compatibility_date,compatibility_flags:baseline.config.compatibility_flags,
-        d1_databases:[{database_id:"122a83fd-5df9-4763-85ba-f1c728a1e02e"}]}),
+        d1_databases:[{database_id:"11111111-1111-4111-8111-000000000041"}]}),
       "executor/wrangler.json":JSON.stringify({main:"./index.mjs",workers_dev:false,preview_urls:false,routes:[],vars:closedVars,
-        d1_databases:[{database_id:"774ed301-6b21-4795-afa2-10cdbec32625"}]}),
+        d1_databases:[{database_id:"11111111-1111-4111-8111-000000000042"}]}),
       "site/server/drizzle/0000_site.sql":"SELECT 1;", "executor/migrations/0003_document_production.sql":"SELECT 2;",
     };
     await put("worker/document-executor/index.ts","export default {}; export class DocumentWorkflow {}; export class DocumentExecutorEntrypoint {}");

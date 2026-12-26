@@ -123,6 +123,11 @@ test("binds the historical gold and actual course to the corrected December nati
   assert.equal(refs.integrityFiles.find(file => file.path.endsWith("/receipt-retry-review.json"))?.sha256, refs.digests.receiptRetry);
   assert.notEqual(refs.digests.candidateProduct.sha256, refs.digests.replayProduct.sha256);
   assert.equal(clauses.changes[0].beforeSha256, admission.change.afterSha256);
+  // Both public templates are pinned independently of the historical product.
+  assert.equal(refs.integrityFiles.find(file => file.path === "worker/research-executor-smoke/wrangler.site.jsonc")?.sha256,
+    "8792936f218483e128aab9271d822c63d28257077bbae391a528c5bda89dd13d");
+  assert.equal(refs.integrityFiles.find(file => file.path === "worker/research-executor-smoke/wrangler.executor.jsonc")?.sha256,
+    "73a5771a87ff39f1a076feffd717b92a6ad2a0f4abfb73ca9caa8cdc2b209f28");
   assert.equal(refs.digests.v4OfflineReceipt, "c0f377b62ee0397e879f5f40e8d5196b13a2654bd24bfd1112f6d3a63bdb6501");
   assert.equal(refs.integrityFiles.find(file => file.path === currentPath)?.sha256, refs.digests.currentNativeReceipt);
   assert.equal(refs.digests.nativeArchive, current.archive.sha256);
@@ -162,7 +167,9 @@ test("rechecks actual files and inventories after loading, independently of late
     await copyFile(path.join(root, file.path), target);
   }
   const copy = await api.loadV4ReviewedReferences(dir);
-  for (const file of ["worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
+  for (const file of ["worker/research-executor-smoke/wrangler.site.jsonc",
+    "worker/research-executor-smoke/wrangler.executor.jsonc",
+    "worker/document-executor/source-span-extraction.ts", "worker/document-executor/provider-http.ts",
     "worker/document-executor/clause-topics.ts", "tests/server/document-verbatim-clause-decoding.test.ts",
     "docs/verification/materials-quality-next/kimi-v4/clause-decoding-review.json",
     "docs/verification/materials-quality-next/kimi-v4/contribution-scope-review.json",

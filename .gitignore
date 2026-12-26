@@ -49,6 +49,10 @@ next-env.d.ts
 /.arc-materials/
 /.codex/
 /private/
+cloudflare.shadow.json*
+cloudflare.private.json*
+cloudflare.research-acceptance.json*
+cloudflare.materials-acceptance.json*
 /.local/
 /docs/source-backups/
 *.log

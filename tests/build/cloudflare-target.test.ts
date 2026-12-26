@@ -1,17 +1,18 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCloudflareConfig, loadCloudflareTarget, parseRemoteTarget } from "../../build/cloudflare-target";
 
 // Synthetic identities are used only to exercise offline validation.
 const shadow = () => ({
   stage: "shadow",
-  accountId: "54eaadb89014252836694203c1e22546",
+  accountId: "ffffffffffffffffffffffffffffffff",
   workerName: "arc-v8-migration-shadow-test",
-  runtimeOrigin: "https://arc-v8-migration-shadow-test.23711031.workers.dev",
-  d1: { databaseId: "12345678-1234-4123-8123-123456789abc", databaseName: "arc-v8-migration-test-db" },
+  runtimeOrigin: "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev",
+  d1: { databaseId: "11111111-1111-4111-8111-000000000009", databaseName: "arc-v8-migration-test-db" },
   r2: { bucketName: "arc-v8-migration-test-proofs", public: false },
 });
 const temporaryDirectories: string[] = [];
@@ -66,16 +67,16 @@ describe("standalone Cloudflare target", () => {
   });
 
   it.each([
-    "http://arc-v8-migration-shadow-test.23711031.workers.dev",
-    "https://arcmaps.net", "https://arc-v8-migration-shadow-other.23711031.workers.dev",
+    "http://arc-v8-migration-shadow-test.arc-fixture.workers.dev",
+    "https://arcmaps.net", "https://arc-v8-migration-shadow-other.arc-fixture.workers.dev",
     "https://arc-v8-migration-shadow-test.other.workers.dev",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev.evil.test",
-    "https://user:password@arc-v8-migration-shadow-test.23711031.workers.dev",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev/",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev/path",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev?x=1",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev#fragment",
-    "https://arc-v8-migration-shadow-test.23711031.workers.dev:443",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev.evil.test",
+    "https://user:password@arc-v8-migration-shadow-test.arc-fixture.workers.dev",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev/",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev/path",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev?x=1",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev#fragment",
+    "https://arc-v8-migration-shadow-test.arc-fixture.workers.dev:443",
   ])("rejects non-exact shadow origin %s", (runtimeOrigin) => {
     expect(() => parseRemoteTarget({ ...shadow(), runtimeOrigin })).toThrow();
   });
@@ -83,7 +84,7 @@ describe("standalone Cloudflare target", () => {
   it.each([
     undefined,
     { databaseId: "not-a-uuid", databaseName: "arc-v8-migration-test-db" },
-    ...["00000000-0000-4000-8000-000000000000", "fe4952d0-da78-4c85-b1fa-8a5706d42fa3", "81d44533-40d9-4544-a03d-81a01e2719ae"]
+    ...["00000000-0000-4000-8000-000000000000", "11111111-1111-4111-8111-000000000007", "11111111-1111-4111-8111-000000000008"]
       .map((databaseId) => ({ databaseId, databaseName: "arc-v8-migration-test-db" })),
     { databaseId: shadow().d1.databaseId, databaseName: "site-creator-d1" },
     { databaseId: shadow().d1.databaseId, databaseName: "arc-v8-migration-smoke-db" },
@@ -127,5 +128,35 @@ describe("standalone Cloudflare target", () => {
     await expect(loadCloudflareTarget({ targetPath })).rejects.toThrow();
     await writeFile(targetPath, JSON.stringify(shadow()));
     await expect(loadCloudflareTarget({ targetPath })).resolves.toEqual(shadow());
+  });
+});
+
+describe("independent Cloudflare identity checks", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each(["ARC_CLOUDFLARE_ACCOUNT_ID", "ARC_CLOUDFLARE_WORKERS_SUBDOMAIN"])(
+    "rejects an explicit target without %s while keeping the local default usable", async key => {
+      vi.stubEnv(key, undefined);
+      expect(() => parseRemoteTarget(shadow())).toThrow("Invalid shadow");
+      expect((await loadCloudflareTarget()).stage).toBe("local");
+    });
+  it("requires both pins to match an independently configured account", () => {
+    const accountId = "a".repeat(32);
+    const runtimeOrigin = "https://arc-v8-migration-shadow-test.other.workers.dev";
+    const target = { ...shadow(), accountId, runtimeOrigin };
+    expect(() => parseRemoteTarget(target)).toThrow();
+    vi.stubEnv("ARC_CLOUDFLARE_ACCOUNT_ID", accountId);
+    expect(() => parseRemoteTarget(target)).toThrow();
+    vi.stubEnv("ARC_CLOUDFLARE_WORKERS_SUBDOMAIN", "other");
+    expect(parseRemoteTarget(target)).toEqual(target);
+    expect(() => parseRemoteTarget(shadow())).toThrow();
+  });
+  it("rejects malformed pins even if the inventory repeats them", () => {
+    const invalidLabel = "other.evil";
+    vi.stubEnv("ARC_CLOUDFLARE_WORKERS_SUBDOMAIN", invalidLabel);
+    expect(() => parseRemoteTarget({ ...shadow(), runtimeOrigin:
+      "https://arc-v8-migration-shadow-test." + invalidLabel + ".workers.dev" })).toThrow();
+    vi.stubEnv("ARC_CLOUDFLARE_WORKERS_SUBDOMAIN", "arc-fixture");
+    vi.stubEnv("ARC_CLOUDFLARE_ACCOUNT_ID", "invalid");
+    expect(() => parseRemoteTarget({ ...shadow(), accountId: "invalid" })).toThrow();
   });
 });

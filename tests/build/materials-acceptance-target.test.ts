@@ -1,4 +1,5 @@
 // @vitest-environment node
+import "../helpers/cloudflare-identity.mjs";
 import { describe, expect, it } from "vitest";
 import inventory from "../fixtures/build/materials-acceptance.json";
 import { createCloudflareConfig, createMaterialsAcceptanceConfigPair, loadCloudflareTarget, parseMaterialsAcceptanceTarget } from "../../build/cloudflare-target";
@@ -27,7 +28,7 @@ describe("dedicated private materials acceptance target", () => {
       expect(config.secrets?.required).not.toContain("ARC_DOCUMENT_PROVIDER_API_KEY");
     }
   });
-  it.each(["fe4952d0-da78-4c85-b1fa-8a5706d42fa3", "00000000-0000-4000-8000-000000000000", "eda666b8-6d49-4c3b-aa45-59eb9ff2bf74", "83a47917-a4f4-4121-baad-1032677f18a8", "12345678-1234-4123-8123-123456789abc"])("rejects a renamed protected database %s", id => {
+  it.each(["11111111-1111-4111-8111-000000000007", "00000000-0000-4000-8000-000000000000", "11111111-1111-4111-8111-000000000015", "11111111-1111-4111-8111-000000000006", "11111111-1111-4111-8111-000000000009"])("rejects a renamed protected database %s", id => {
     const x = target(); x.site.d1.id = id; expect(() => parseMaterialsAcceptanceTarget(x)).toThrow();
   });
   it("binds the same public policy and reservation on both sides, with a billing secret required only on the live executor", async () => {

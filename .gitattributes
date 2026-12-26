@@ -1,13 +1,14 @@
-# Preserve deterministic fixture hashes across operating systems.
-*.mjs text eol=lf
-*.ts text eol=lf
-*.tsx text eol=lf
-*.mts text eol=lf
-*.json text eol=lf
-*.sql text eol=lf
-*.md whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
-docs/verification/**/*.md text eol=lf
-docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md text eol=lf
-docs/superpowers/specs/2026-11-07-materials-quality-contract-v2.md text eol=lf
-*.txt text eol=lf
+# Keep existing CRLF blobs byte-exact. New text uses LF on every platform.
+*.mjs text=auto eol=lf
+*.ts text=auto eol=lf
+*.tsx text=auto eol=lf
+*.mts text=auto eol=lf
+*.json text=auto eol=lf
+*.jsonc text=auto eol=lf
+*.sql text=auto eol=lf
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+docs/verification/**/*.md text=auto eol=lf
+docs/superpowers/specs/2026-09-11-arc-private-materials-personalized-planning-design.zh-CN.md text=auto eol=lf
+docs/superpowers/specs/2026-11-07-materials-quality-contract-v2.md text=auto eol=lf
+*.txt text=auto eol=lf
 *.zip binary

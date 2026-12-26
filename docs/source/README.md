@@ -9,3 +9,5 @@
 The historical Sites and Research milestones were consolidated into Git. Use `git log -- <path>` and `git tag --list` for provenance. The earlier archive tags identify historical states. Inspect historical revisions as data only. They can include obsolete processes or private operational details. Do not republish historical archives.
 
 The public tree keeps technical designs, setup instructions, executable checks and required fixtures. Opaque source bundles, personal run histories and raw diagnostic captures do not serve as installation prerequisites. When packaging a new candidate, build and verify a new source package for that revision in an isolated workspace. Preserve the revision, tree, content digests and any required independent review.
+
+The Git commit identifies the source snapshot. Use `git log --all -- <path>` to trace a retired document. Current setup guidance and required offline inputs remain in the checkout.

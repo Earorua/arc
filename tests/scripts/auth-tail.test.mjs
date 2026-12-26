@@ -8,6 +8,7 @@ import { collectAuthTail } from "../../scripts/cloudflare-migration/auth-tail.mj
 import { createAuthTailFramer, projectAuthTailEvent } from "../../scripts/cloudflare-migration/auth-tail-format.mjs";
 
 const LIMIT = 256 * 1024;
+process.env.ARC_CLOUDFLARE_SHADOW_WORKER = "arc-v8-migration-shadow-example";
 const SENTINEL = "SYNTHETIC_PRIVATE_SENTINEL";
 const timestamp = 1791158400123;
 const marker = "[Arc Auth] ERROR upstream_error=invalid_client http_status=401";
@@ -214,7 +215,7 @@ test("collector launches exactly the locked shadow tail with private stdio and c
   assert.equal(command, process.execPath);
   assert.deepEqual(args, [
     fileURLToPath(new URL("../../node_modules/wrangler/wrangler-dist/cli.js", import.meta.url)),
-    "tail", "arc-v8-migration-shadow-20260922", "--format", "json", "--config",
+    "tail", "arc-v8-migration-shadow-example", "--format", "json", "--config",
     fileURLToPath(new URL("../../dist/server/wrangler.json", import.meta.url)),
   ]);
   assert.equal(options.cwd, fileURLToPath(new URL("../../", import.meta.url)));
@@ -630,3 +631,23 @@ for (const mode of ["event", "callback"]) {
     assert.equal(result.status, 1);
   });
 }
+
+test("no tail process without a private, well-formed shadow worker name", async () => {
+  const key = "ARC_CLOUDFLARE_SHADOW_WORKER";
+  const original = process.env[key];
+  try {
+    for (const name of ["", "--version", "arc-v8-migration-shadow-smoke", "other-account"]) {
+      process.env[key] = name;
+      let started = false;
+      const outcome = await collectAuthTail({
+        spawnChild() { started = true; throw new Error("unexpected launch"); },
+        emit() {},
+      });
+      assert.equal(started, false);
+      assert.equal(outcome, "child-failure");
+    }
+  } finally {
+    if (original === undefined) delete process.env[key];
+    else process.env[key] = original;
+  }
+});
