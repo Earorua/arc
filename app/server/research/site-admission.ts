@@ -68,7 +68,7 @@ export class SiteAdmissionCoordinator {
 
       let existing: Readonly<{ quota: ResearchQuotaReservation | null; budget: BudgetReservation | null }>;
       try { existing = await this.readReservations(pair.execution); }
-      catch { return this.closeAndReconcile(storedIdentity, pair, closeReason(pair.execution, this.now())); }
+      catch { return this.closeAndReconcile(storedIdentity, closeReason(pair.execution, this.now())); }
       if (existing.quota || existing.budget) return this.reconcile(identity, pair);
 
       const now = this.now();
@@ -91,11 +91,11 @@ export class SiteAdmissionCoordinator {
       }
 
       if (!gate.newCallsAllowed || !gate.cohortEnabled || !gate.rateAllowed) {
-        return this.closeAndReconcile(storedIdentity, pair,
+        return this.closeAndReconcile(storedIdentity,
           now >= pair.execution.job.queueExpiresAt ? "expired" : "denied");
       }
       if (now >= pair.execution.job.queueExpiresAt || now >= pair.execution.reservationExpiresAt) {
-        return this.closeAndReconcile(storedIdentity, pair, "expired");
+        return this.closeAndReconcile(storedIdentity, "expired");
       }
 
       let quotaDecision: Awaited<ReturnType<SiteAdmissionDependencies["entitlements"]["admitRemoteResearch"]>>;
@@ -111,9 +111,9 @@ export class SiteAdmissionCoordinator {
           period: { startMs: dayStart, endMs: dayStart + 86_400_000 },
         });
       } catch {
-        return this.closeAndReconcile(storedIdentity, pair, closeReason(pair.execution, this.now()));
+        return this.closeAndReconcile(storedIdentity, closeReason(pair.execution, this.now()));
       }
-      if (!quotaDecision.allowed) return this.closeAndReconcile(storedIdentity, pair, "denied");
+      if (!quotaDecision.allowed) return this.closeAndReconcile(storedIdentity, "denied", "quota");
 
       let budgetDecision: Awaited<ReturnType<SiteAdmissionDependencies["budget"]["reserveRemote"]>>;
       try {
@@ -125,9 +125,9 @@ export class SiteAdmissionCoordinator {
           maximumMicros: pair.execution.policy.maximumMicros,
         });
       } catch {
-        return this.closeAndReconcile(storedIdentity, pair, closeReason(pair.execution, this.now()));
+        return this.closeAndReconcile(storedIdentity, closeReason(pair.execution, this.now()));
       }
-      if (!budgetDecision.allowed) return this.closeAndReconcile(storedIdentity, pair, "denied");
+      if (!budgetDecision.allowed) return this.closeAndReconcile(storedIdentity, "denied", "budget");
 
       let durable: Readonly<{ quota: ResearchQuotaReservation | null; budget: BudgetReservation | null }>;
       try {
@@ -135,7 +135,7 @@ export class SiteAdmissionCoordinator {
         this.assertLiveReservations(pair.execution, durable.quota, durable.budget,
           quotaDecision.reservationId, budgetDecision.reservation.id);
       } catch {
-        return this.closeAndReconcile(storedIdentity, pair, closeReason(pair.execution, this.now()));
+        return this.closeAndReconcile(storedIdentity, closeReason(pair.execution, this.now()));
       }
       try {
         await this.dependencies.executions.markAdmitted({
@@ -211,10 +211,10 @@ export class SiteAdmissionCoordinator {
 
   private async closeAndReconcile(
     identity: SiteExecutionIdentity,
-    pair: SiteAdmissionResult,
     reason: "denied" | "expired" | "interrupted",
+    deniedBy?: "quota" | "budget",
   ): Promise<SiteAdmissionResult> {
-    const closed = await this.dependencies.executions.closeBeforeBegin({ ...identity, reason });
+    const closed = await this.dependencies.executions.closeBeforeBegin({ ...identity, reason, ...(deniedBy && { deniedBy }) });
     return this.reconcile(identity, closed);
   }
 

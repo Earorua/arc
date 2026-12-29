@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ResearchBudgetError, type ResearchBudgetRepository, type RemoteResearchBudgetRepository, type BudgetReserveCommand, type RemoteBudgetReserveCommand, type RemoteBudgetReleaseBeforeBeginCommand, type BudgetDecision, type BudgetReservation, type BudgetSettlement, type BudgetBucket } from "./budget";
-import { siteOpenAdmissionSql } from "./d1-site-execution-repository";
+import { siteCloseFailure, siteOpenAdmissionSql } from "./d1-site-execution-repository";
 import { readBoundedResearchJson } from "./source-audit";
 
 const MAX = Number.MAX_SAFE_INTEGER;
@@ -357,11 +357,9 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
       || context.close_reason === "cached" || context.close_reason === null) {
       throw new ResearchBudgetError("CONFLICT");
     }
-    const expectedFailure = context.close_reason === "expired"
-      ? { errorCode: "interrupted", category: "timeout" }
-      : context.close_reason === "denied"
-        ? { errorCode: "admission-denied", category: "service-unavailable" }
-        : { errorCode: "interrupted", category: "service-unavailable" };
+    const deniedBy = context.error_code === "quota-denied" ? "quota"
+      : context.error_code === "budget-denied" ? "budget" : undefined;
+    const expectedFailure = siteCloseFailure(context.close_reason, deniedBy);
     if (context.run_state !== "failed" || context.retryable !== 1
       || context.active_slot !== null || context.active_expires_at !== null
       || context.error_code !== expectedFailure.errorCode

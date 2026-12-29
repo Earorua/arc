@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { createResearchClient } from "../../app/lib/research-client";
 import { researchCandidateSchema, type ResearchRunPublicView } from "../../app/contracts/research";
 import {
   createResearchGetHandler,
@@ -195,6 +196,45 @@ function expectSafety(response: Response) {
 }
 
 describe("remote production Research HTTP composition", () => {
+  it("keeps startup diagnostics optional across old tabs, new clients, retries and recovery", async () => {
+    const s = remoteRouteFixture();
+    try {
+      Object.assign(s.environment, { ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_USER_DAILY_QUOTA: "1",
+        ARC_AI_SITE_DAILY_BUDGET_MICROS: "5000000", ARC_AI_SITE_MONTHLY_BUDGET_MICROS: "5000000",
+        ARC_AI_RESEARCH_MAX_COST_MICROS: "3500000" });
+      const now = Date.parse("2026-09-15T12:00:00Z");
+      s.f.db.database.prepare("INSERT INTO ai_budget_buckets (id,scope,period_kind,period_start,settled_micros,created_at,updated_at) VALUES ('test-month','site','month',?1,2000000,?2,?2)")
+        .run(Date.parse("2026-09-01T00:00:00Z"), now);
+      const mutation = { role: "Data Product Manager", locale: "en-US" as const, mutationId: "startup-budget-test" };
+      const client = createResearchClient({ fetch: async (path, init) => {
+        const request = init?.body ? mutationRequest(String(path), JSON.parse(String(init.body))) : new Request(origin + String(path));
+        new Headers(init?.headers).forEach((value, key) => request.headers.set(key, value));
+        const id = String(path).split("/")[4]!;
+        if (String(path).endsWith("/recover")) return createResearchRecoverHandler(s.deps)(request);
+        if (String(path).endsWith("/retry")) return createResearchRetryHandler(s.deps, id)(request);
+        if (!init?.body) return createResearchGetHandler(s.deps, id)(request);
+        return createResearchStartHandler(s.deps)(request);
+      } });
+      const signal = new AbortController().signal;
+      const result = await client.startResearch(mutation, signal);
+      expect(result.error).toMatchObject({ code: "ALLOWANCE_REACHED", status: 429 });
+      expect(result.run).toMatchObject({ state: "failed", failureDetail: "site-budget", backgroundAccepted: false });
+      const old = await createResearchGetHandler(s.deps, result.run.id)(new Request(origin + "/api/intelligence/research/" + result.run.id));
+      expect(old.status).toBe(200);
+      expect((await json(old)).run).not.toHaveProperty("failureDetail");
+      const oldStart = await createResearchStartHandler(s.deps)(mutationRequest(undefined, mutation));
+      expect(oldStart.status).toBe(429);
+      expect((await json(oldStart)).run).not.toHaveProperty("failureDetail");
+      expect((await client.getResearch(result.run.id, signal)).run).toEqual(result.run);
+      expect((await client.recoverResearch({ kind: "start", ...mutation }, signal)).run).toEqual(result.run);
+      const retry = await client.retryResearch(result.run.id, { mutationId: "startup-budget-retry" }, signal);
+      expect(retry.run.id).not.toBe(result.run.id);
+      expect(retry.run).toMatchObject({ state: "failed", failureDetail: "site-budget" });
+      expect(s.bridgeFetch).not.toHaveBeenCalled();
+      expect(s.f.readCounts()).toMatchObject({ researchRuns: 2, aiBudgetReservations: 0 });
+    } finally { s.dispose(); }
+  });
+
   it("serves start/get/recover/retry through the actual factory and hides owners", async () => {
     const s = remoteRouteFixture();
     try {

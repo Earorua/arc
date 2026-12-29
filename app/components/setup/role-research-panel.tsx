@@ -4,7 +4,7 @@ import Link from "next/link";
 import { signInHref } from "../../lib/navigation-context";
 import { useAccountLocation } from "../account/use-account-location";
 import { useEffect, useRef } from "react";
-import type { ResearchIssueCode, ResearchPublicFailureCategory } from "../../contracts/research";
+import type { ResearchIssueCode, ResearchPublicFailureCategory, ResearchRunPublicView } from "../../contracts/research";
 import type { RoleResearchController } from "../../lib/use-role-research";
 import { isFlagshipRoleInput } from "./setup-flow";
 
@@ -22,6 +22,12 @@ const issueCopy: Record<ResearchIssueCode, string> = {
   "missing-unit": "Some skills are missing actionable learning units.",
   "minute-mismatch": "Time estimates for some learning steps need review.",
   "unsafe-content": "Some research content cannot be used safely.",
+};
+const startupCopy: Record<NonNullable<Extract<ResearchRunPublicView, { state: "failed" }>["failureDetail"]>, string> = {
+  "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC, or use the curated path.",
+  "site-budget": "Arc couldn’t reserve enough of the site’s research budget to start this request. Try again later or use the curated path.",
+  "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again, or use the curated path.",
+  "start-blocked": "Research stopped during startup checks. Arc didn’t record which check failed. Try again later or use the curated path.",
 };
 const failureCopy: Record<ResearchPublicFailureCategory, string> = {
   timeout: "Research took longer than expected.",
@@ -90,9 +96,9 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
       </div>}
     </div>
     {run?.state === "needs-review" && <div role="alert"><ul>{run.quality.issueCodes.map((issue) => <li key={issue}>{issueCopy[issue]}</li>)}</ul></div>}
-    {run?.state === "failed" && <p role="alert">{failureCopy[run.failureCategory]}</p>}
+    {run?.state === "failed" && <p role="alert">{run.failureDetail ? startupCopy[run.failureDetail] : failureCopy[run.failureCategory]}</p>}
     {showError && <p role="alert">{error.name === "LocalResearchStorageError" ? "Arc could not save recovery information on this device. Allow device storage and try again." : localizedErrors[error.message] ?? error.message}</p>}
-    {requestId && showError && <details className="research-diagnostics"><summary>Details</summary><p className="research-request-id">Request ID: {requestId}</p></details>}
+    {requestId && (showError || terminal) && <details className="research-diagnostics"><summary>Details</summary><p className="research-request-id">Request ID: {requestId}</p></details>}
     <div className="setup-actions research-actions">
       {canStart && <button className="setup-next research-action" onClick={onStart} type="button">Research this role</button>}
       {run?.state === "ready" && <button className="setup-next research-action" disabled={busy} onClick={() => onUse(run.id)} type="button">Use research results</button>}

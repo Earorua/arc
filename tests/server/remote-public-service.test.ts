@@ -218,10 +218,43 @@ describe("remote public writes", () => {
     expect(s.fetch).not.toHaveBeenCalled();
   });
 
+  it.each(["quota", "budget"] as const)("reports a failed %s reservation on start, reload and recovery without dispatch", async (kind) => {
+    const s = setup();
+    const limits = { userDailyQuota: 1, maximumMicros: 3_500_000, dailyBudgetMicros: 5_000_000, monthlyBudgetMicros: 5_000_000 };
+    s.dependencies.configuration = { ...s.dependencies.configuration, userDailyQuota: 1,
+      budget: { ...s.dependencies.configuration.budget, ...limits, researchMaximumMicros: limits.maximumMicros } };
+    if (kind === "quota") {
+      const startMs = Date.parse("2026-09-15T00:00:00.000Z");
+      const slot = await s.f.quota.admitResearch({ userId: "owner-a", purpose: "role-research",
+        idempotencyKey: "previous-slot", units: 1, dailyQuota: 1, period: { startMs, endMs: startMs + 86_400_000 } });
+      if (!slot.allowed) throw new Error("Expected a prior slot");
+      await s.f.quota.finalize(slot.reservationId, "accepted", 1);
+    } else {
+      const prior = await s.f.createRemote("owner-b", limits);
+      const cost = await s.f.budget.reserveRemote(s.f.budgetCommand(prior.execution));
+      if (!cost.allowed) throw new Error("Expected an earlier reservation");
+      await s.f.budget.settle("owner-b", cost.reservation.id, { kind: "unknown" });
+    }
+    const view = await s.service.start("owner-a", input, gate);
+    expect(s.fetch).not.toHaveBeenCalled();
+    const closed = (await s.execution(view.id))!;
+    expect(closed).toMatchObject({ admissionState: "closed", closeReason: "denied", beganAt: null });
+    expect(await s.f.quota.readResearchReservation("owner-a", closed.quotaKey))
+      .toEqual(kind === "quota" ? null : expect.objectContaining({ finalStatus: "failed" }));
+    expect(s.f.readCounts().aiBudgetReservations).toBe(kind === "quota" ? 0 : 1);
+    expect(view).toMatchObject({ state: "failed", retryable: true, backgroundAccepted: false,
+      failureCategory: "allowance-reached", failureDetail: kind === "quota" ? "daily-quota" : "site-budget" });
+    expect(JSON.stringify(view)).not.toMatch(/micros|requestHash|owner-a|owner-b|errorCode|reservationId|jobId/i);
+    expect(await s.service.get("owner-a", view.id)).toEqual(view);
+    expect(await s.service.recover("owner-a", { ...input, kind: "start" })).toEqual(view);
+    expect(await s.service.get("owner-b", view.id)).toBeNull();
+    expect(s.fetch).not.toHaveBeenCalled();
+  });
+
   it.each(["new-call", "cohort", "rate"])("returns local closed admission when %s gate is denied", async (kind) => {
     const s = setup(); if (kind === "new-call") s.dependencies.newCallsAllowed = () => false;
     const view = await s.service.start("owner-a", input, { cohortEnabled: kind !== "cohort", rateAllowed: kind !== "rate" });
-    expect(view).toMatchObject({ state: "failed", backgroundAccepted: false });
+    expect(view).toMatchObject({ state: "failed", failureDetail: "start-blocked", backgroundAccepted: false });
     expect(await s.execution(view.id)).toMatchObject({ admissionState: "closed", closeReason: "denied" });
     expect(s.fetch).not.toHaveBeenCalled(); expect(s.f.readCounts().quotaLedger).toBe(0);
   });
@@ -242,7 +275,7 @@ describe("remote public writes", () => {
       await reserve.call(this, command); throw new Error("synthetic lost quota acknowledgement");
     });
     const view = await s.service.start("owner-a", input, gate);
-    expect(view).toMatchObject({ state: "failed", backgroundAccepted: false });
+    expect(view).toMatchObject({ state: "failed", failureDetail: "start-interrupted", backgroundAccepted: false });
     expect(await s.execution(view.id)).toMatchObject({ admissionState: "closed", closeReason: "interrupted" });
     const execution = (await s.execution(view.id))!;
     expect(await s.f.quota.readResearchReservation("owner-a", execution.quotaKey)).toMatchObject({ finalStatus: "failed" });

@@ -40,12 +40,16 @@ function allowed(result: BudgetDecision) { expect(result.allowed).toBe(true); if
 function balances(db: ReturnType<typeof createResearchD1>) { return db.database.prepare("SELECT period_kind,reserved_micros,settled_micros,version FROM ai_budget_buckets ORDER BY period_kind").all(); }
 
 describe("D1ResearchBudgetRepository", () => {
-  it("releases an exact reserved budget after durable known-unsent closure", async () => {
+  it.each([undefined, "quota", "budget"] as const)("releases an exact reserved budget after a known-unsent denial (%s)", async (deniedBy) => {
     const fixture = createSiteAdmissionFixture(); databases.push(fixture.db);
     const created = await fixture.createRemote();
     const decision = await fixture.budget.reserveRemote(fixture.budgetCommand(created.execution));
     if (!decision.allowed) throw new Error("remote budget fixture denied");
-    const closed = await fixture.executions.closeBeforeBegin(fixture.closeCommand(created.execution, "denied"));
+    const command = { ...fixture.closeCommand(created.execution, "denied"), ...(deniedBy && { deniedBy }) };
+    const closed = await fixture.executions.closeBeforeBegin(command);
+    await expect(fixture.executions.closeBeforeBegin(command)).resolves.toEqual(closed);
+    await expect(fixture.executions.closeBeforeBegin({ ...command, deniedBy: deniedBy === "quota" ? "budget" : "quota" }))
+      .rejects.toMatchObject({ code: "CONFLICT" });
 
     const released = await fixture.budget.releaseRemoteBeforeBegin(
       fixture.releaseCommand(closed.execution, decision.reservation.id),

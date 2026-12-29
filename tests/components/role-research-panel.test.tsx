@@ -15,6 +15,25 @@ const ready = { ...identity, state: "ready" as const, retryable: false as const,
 function props(controller = base) { return { controller, role: identity.role, eligible: true, onStart: vi.fn(), onUse: vi.fn(), onFlagship: vi.fn() }; }
 
 describe("RoleResearchPanel", () => {
+  it.each([
+    ["daily-quota", "allowance-reached", /daily research slot/i],
+    ["site-budget", "allowance-reached", /site.*research budget/i],
+    ["start-interrupted", "service-unavailable", /interrupted before research began/i],
+    ["start-blocked", "service-unavailable", /startup checks/i],
+  ] as const)("explains %s with a collapsed request reference and no automatic retry", async (failureDetail, failureCategory, expected) => {
+    const retry = vi.fn();
+    render(<RoleResearchPanel {...props({ ...base, retry, state: { kind: "failed", runId: identity.id },
+      requestId: "request-safe", run: { ...identity, state: "failed", retryable: true, failureCategory, failureDetail },
+    })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(expected);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/temporarily unavailable|OpenRouter|\$|D1|workflow/i);
+    expect(screen.getByText(/request-safe/)).not.toBeVisible();
+    await userEvent.setup().click(screen.getByText("Details", { selector: "summary" }));
+    expect(screen.getByText(/request-safe/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Use curated path" })).toBeVisible();
+    expect(retry).not.toHaveBeenCalled();
+  });
+
   it("describes one invalid result without implying an outage or automatically retrying", () => {
     const retry = vi.fn();
     const p = props({ ...base, retry, state: { kind: "failed", runId: identity.id }, run: {

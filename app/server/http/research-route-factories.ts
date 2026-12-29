@@ -4,6 +4,7 @@ import {
   researchRecoverRequestSchema,
   researchRetryRequestSchema,
   researchRunPublicViewSchema,
+  researchStartupDetailHeader,
   researchSuccessEnvelopeSchema,
   researchRequestSchema,
   type ResearchErrorCode,
@@ -204,46 +205,54 @@ async function reserve(deps: ResearchRouteDependencies, input: {
   } catch { throw new RateLimitUnavailableError(); }
 }
 
-function successResponse(run: unknown, requestId: string) {
+// Already-open clients parse run objects strictly. Only a client that advertises
+// support for the bounded hints may receive the additional property.
+function responseRun(run: unknown, request: Request): ResearchRunPublicView {
   const parsed = researchRunPublicViewSchema.safeParse(run);
   if (!parsed.success) throw new ResearchRouteUnavailableError();
-  return apiJson(researchSuccessEnvelopeSchema.parse({ run: parsed.data, requestId }), requestId);
+  const view = parsed.data;
+  if (view.state === "failed" && view.failureDetail && request.headers.get(researchStartupDetailHeader) !== "1") {
+    delete view.failureDetail;
+  }
+  return view;
 }
 
-function writeResponse(run: unknown, requestId: string): RouteResult {
-  const parsed = researchRunPublicViewSchema.safeParse(run);
-  if (!parsed.success) throw new ResearchRouteUnavailableError();
-  if (parsed.data.state === "needs-review") return {
+function successResponse(run: ResearchRunPublicView, requestId: string) {
+  return apiJson(researchSuccessEnvelopeSchema.parse({ run, requestId }), requestId);
+}
+
+function writeResponse(run: ResearchRunPublicView, requestId: string): RouteResult {
+  if (run.state === "needs-review") return {
     resultCode: "RESEARCH_NEEDS_REVIEW",
     response: publicError(
       "RESEARCH_NEEDS_REVIEW", "Research needs review before it can be used.", 422,
-      requestId, "retry-or-flagship", parsed.data,
+      requestId, "retry-or-flagship", run,
     ),
   };
-  if (parsed.data.state === "failed") {
-    if (parsed.data.failureCategory === "rate-limited") return {
+  if (run.state === "failed") {
+    if (run.failureCategory === "rate-limited") return {
       resultCode: "RATE_LIMITED",
       response: publicError(
         "RATE_LIMITED", "Too many research requests. Try again shortly.", 429,
-        requestId, "retry", parsed.data, 60,
+        requestId, "retry", run, 60,
       ),
     };
-    if (parsed.data.failureCategory === "allowance-reached") return {
+    if (run.failureCategory === "allowance-reached") return {
       resultCode: "ALLOWANCE_REACHED",
       response: publicError(
         "ALLOWANCE_REACHED", "The current Research allowance has been reached.", 429,
-        requestId, "use-flagship", parsed.data, 60,
+        requestId, "use-flagship", run, 60,
       ),
     };
     return {
       resultCode: "RESEARCH_UNAVAILABLE",
       response: publicError(
         "RESEARCH_UNAVAILABLE", "Research is temporarily unavailable.", 503,
-        requestId, "retry-or-flagship", parsed.data,
+        requestId, "retry-or-flagship", run,
       ),
     };
   }
-  return { resultCode: "OK", response: successResponse(parsed.data, requestId) };
+  return { resultCode: "OK", response: successResponse(run, requestId) };
 }
 
 async function recordSafely(deps: ResearchRouteDependencies, input: Parameters<typeof createOperationalEvent>[0]) {
@@ -360,7 +369,7 @@ function createWriteHandler<T>(
 ) {
   return (request: Request) => runRoute(request, deps, config, () => prepare(request),
     async (service, userId, input, gate, requestId) =>
-      writeResponse(await invoke(service, userId, input, gate), requestId), beforeCohort);
+      writeResponse(responseRun(await invoke(service, userId, input, gate), request), requestId), beforeCohort);
 }
 
 export function createResearchGetHandler(deps: ResearchRouteDependencies, runIdInput: string) {
@@ -369,7 +378,7 @@ export function createResearchGetHandler(deps: ResearchRouteDependencies, runIdI
     }, async () => pathRunId(runIdInput), async (service, userId, runId, _gate, requestId) => {
       const run = await service.get(userId, runId);
       if (!run) throw new HiddenResearchNotFoundError();
-      return { resultCode: "OK", response: successResponse(run, requestId) };
+      return { resultCode: "OK", response: successResponse(responseRun(run, request), requestId) };
     });
 }
 
@@ -382,7 +391,7 @@ export function createResearchRecoverHandler(deps: ResearchRouteDependencies) {
   }, async (service, userId, input, _gate, requestId) => {
     const run = await service.recover(userId, input);
     if (!run) throw new HiddenResearchNotFoundError();
-    return { resultCode: "OK", response: successResponse(run, requestId) };
+    return { resultCode: "OK", response: successResponse(responseRun(run, request), requestId) };
   });
 }
 

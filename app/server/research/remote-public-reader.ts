@@ -119,9 +119,26 @@ function originalGrant(execution: SiteExecutionRecord) {
 function requireGrant(value: unknown, execution: SiteExecutionRecord): void {
   if (canonicalJson(value) !== canonicalJson(originalGrant(execution))) throw conflict();
 }
-function publicView(value: unknown, run: ResearchRunRecord, accepted: boolean): ResearchRunPublicView {
+// A public hint requires a verified, closed execution. Older denials did not record
+// the specific check, so never infer one from today's balances or quota.
+function startupDetail(run: ResearchRunRecord, execution: SiteExecutionRecord) {
+  if (run.state !== "failed" || !run.retryable || execution.admissionState !== "closed"
+    || execution.beganAt !== null || execution.admittedAt !== null) return undefined;
+  if (execution.closeReason === "interrupted" && run.errorCode === "interrupted"
+    && run.failureCategory === "service-unavailable") return "start-interrupted";
+  if (execution.closeReason !== "denied") return undefined;
+  if (run.errorCode === "admission-denied" && run.failureCategory === "service-unavailable") return "start-blocked";
+  if (run.failureCategory !== "allowance-reached") return undefined;
+  if (run.errorCode === "quota-denied") return "daily-quota";
+  if (run.errorCode === "budget-denied") return "site-budget";
+  return undefined;
+}
+
+function publicView(value: unknown, run: ResearchRunRecord, accepted: boolean, execution?: SiteExecutionRecord): ResearchRunPublicView {
   if (value === null || typeof value !== "object") throw unavailable();
-  const view = researchRunPublicViewSchema.parse({ ...value, backgroundAccepted: accepted });
+  const detail = !accepted && execution ? startupDetail(run, execution) : undefined;
+  const view = researchRunPublicViewSchema.parse({ ...value, backgroundAccepted: accepted,
+    ...(detail && { failureDetail: detail }) });
   if (view.id !== run.id || view.role !== run.rawRole || view.locale !== run.locale || view.state !== run.state) throw conflict();
   return view;
 }
@@ -249,7 +266,7 @@ export class RemoteResearchReader implements ResearchLocalViewReader {
           if (!allowReread || attempt > 0 || after.stateVersion < run.stateVersion) throw conflict();
           rereadIdentity = execution; run = after; continue;
         }
-        return { run: after, execution, view: publicView(value, after, proof !== null), reread: attempt > 0 || !allowReread };
+        return { run: after, execution, view: publicView(value, after, proof !== null, execution), reread: attempt > 0 || !allowReread };
       } catch (error) {
         if (!allowReread || attempt > 0 || !(error instanceof SiteExecutionReadSkew) || scope.signal.aborted) throw error;
         if (rereadIdentity && !sameIdentity(error.identity, rereadIdentity)) throw error;

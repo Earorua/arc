@@ -70,5 +70,6 @@ export interface SiteExecutionRepository {
   }>): Promise<SiteExecutionRecord>;
   closeBeforeBegin(command: SiteExecutionIdentity & Readonly<{
     reason: "denied" | "expired" | "interrupted";
+    deniedBy?: "quota" | "budget";
   }>): Promise<SiteAdmissionResult>;
 }

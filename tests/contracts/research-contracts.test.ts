@@ -378,6 +378,16 @@ describe("research contracts", () => {
     })).toThrow();
   });
 
+  it("accepts only bounded startup hints on matching failed runs", () => {
+    const failure = { id: "research-run-1", role: "Data Product Manager", locale: "en-US", state: "failed",
+      retryable: true, failureCategory: "allowance-reached", failureDetail: "site-budget" };
+    expect(researchRunPublicViewSchema.safeParse(failure).success).toBe(true);
+    for (const invalid of [
+      { failureDetail: "private diagnostic" }, { failureCategory: "timeout" }, { failureDetail: "start-blocked" },
+      { backgroundAccepted: true }, { retryable: false }, { errorCode: "budget-denied" },
+    ]) expect(researchRunPublicViewSchema.safeParse({ ...failure, ...invalid }).success).toBe(false);
+  });
+
   it("rejects private metadata and packages from every public run state", () => {
     expect(() => researchRunPublicViewSchema.parse({
       id: "research-run-1",

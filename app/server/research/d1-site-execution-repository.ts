@@ -66,7 +66,8 @@ const closeCommandSchema = z.object({
   jobId: z.uuid(),
   requestHash: hashSchema,
   reason: z.enum(["denied", "expired", "interrupted"]),
-}).strict();
+  deniedBy: z.enum(["quota", "budget"]).optional(),
+}).strict().refine(({ reason, deniedBy }) => deniedBy === undefined || reason === "denied");
 
 export class D1SiteExecutionRepository implements SiteExecutionRepository {
   constructor(
@@ -159,6 +160,7 @@ export class D1SiteExecutionRepository implements SiteExecutionRepository {
 
   async closeBeforeBegin(input: SiteExecutionIdentity & Readonly<{
     reason: "denied" | "expired" | "interrupted";
+    deniedBy?: "quota" | "budget";
   }>): Promise<SiteAdmissionResult> {
     const command = parseContract(closeCommandSchema, input);
     const before = await this.readRecord(command.ownerId, command.runId, false);
@@ -173,7 +175,7 @@ export class D1SiteExecutionRepository implements SiteExecutionRepository {
       throw new ResearchRepositoryError("CONFLICT");
     }
 
-    const failure = closeFailure(command.reason);
+    const failure = siteCloseFailure(command.reason, command.deniedBy);
     const closeExecution = this.db.prepare(`UPDATE research_site_executions AS e
       SET admission_state='closed',closed_at=${siteSqlNow},close_reason=?6,
         version=version+1,updated_at=${siteSqlNow}
@@ -453,13 +455,13 @@ function hasExactIdentity(
     && value.requestHash === command.requestHash;
 }
 
-function closeFailure(reason: z.infer<typeof closeCommandSchema>["reason"]): Readonly<{
-  errorCode: "admission-denied" | "interrupted";
-  category: "timeout" | "service-unavailable";
-}> {
-  if (reason === "expired") return { errorCode: "interrupted", category: "timeout" };
-  if (reason === "denied") return { errorCode: "admission-denied", category: "service-unavailable" };
-  return { errorCode: "interrupted", category: "service-unavailable" };
+// Keep the closure, replay and known-unsent release checks on the same exact code/category pairs.
+export function siteCloseFailure(reason: "denied" | "expired" | "interrupted", deniedBy?: "quota" | "budget") {
+  if (reason === "expired") return { errorCode: "interrupted", category: "timeout" } as const;
+  if (reason === "interrupted") return { errorCode: "interrupted", category: "service-unavailable" } as const;
+  if (deniedBy === "quota") return { errorCode: "quota-denied", category: "allowance-reached" } as const;
+  if (deniedBy === "budget") return { errorCode: "budget-denied", category: "allowance-reached" } as const;
+  return { errorCode: "admission-denied", category: "service-unavailable" } as const;
 }
 
 function exactClosedResult(
@@ -467,7 +469,7 @@ function exactClosedResult(
   execution: SiteExecutionRecord,
   command: z.infer<typeof closeCommandSchema>,
 ): SiteAdmissionResult | null {
-  const failure = closeFailure(command.reason);
+  const failure = siteCloseFailure(command.reason, command.deniedBy);
   if (execution.admissionState !== "closed" || execution.closeReason !== command.reason
     || execution.closedAt === null || execution.beganAt !== null
     || run.ownerId !== command.ownerId || run.id !== command.runId || run.requestId !== command.requestId

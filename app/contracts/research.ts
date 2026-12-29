@@ -262,6 +262,8 @@ const needsReviewResearchRunPublicViewSchema = z.object({
   }),
 }).strict();
 
+export const researchStartupDetailHeader = "x-arc-research-startup-detail";
+
 export const researchPublicFailureCategorySchema = z.enum([
   "timeout",
   "rate-limited",
@@ -277,7 +279,13 @@ const failedResearchRunPublicViewSchema = z.object({
   state: z.literal("failed"),
   failureCategory: researchPublicFailureCategorySchema,
   retryable: z.boolean(),
-}).strict();
+  failureDetail: z.enum(["daily-quota", "site-budget", "start-interrupted", "start-blocked"]).optional(),
+}).strict().refine((run) => {
+  if (!run.failureDetail) return true;
+  const limit = run.failureDetail === "daily-quota" || run.failureDetail === "site-budget";
+  return run.retryable && !run.backgroundAccepted
+    && run.failureCategory === (limit ? "allowance-reached" : "service-unavailable");
+}, "Startup details require a matching failure before background acceptance");
 
 export const researchRunPublicViewSchema = z.discriminatedUnion("state", [
   activeResearchRunPublicViewSchema,
