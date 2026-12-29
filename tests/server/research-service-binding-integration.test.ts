@@ -13,6 +13,7 @@ import type { ExecutorEnvironment } from "../../worker/research-executor/environ
 import { createExecutorBridgeHandler } from "../../worker/research-executor/http-routes";
 import { createExecutionRuntime, createHttpRuntime, createMaintenanceRuntime } from "../../worker/research-executor/runtime";
 import { validResearchCandidate } from "../fixtures/research/valid-candidate";
+import { stagedResponses } from "../fixtures/research/staged-responses";
 import { createResearchBridgeFixture, TEST_BRIDGE_ENVIRONMENT } from "../helpers/research-bridge-fixture";
 import { SqliteD1 } from "../helpers/sqlite-d1";
 
@@ -67,20 +68,17 @@ describe("production private bridge composition", () => {
 
   it("keeps execution bridge calls private and sends Provider requests only to the distinct Provider transport", async () => {
     const s = await fixture();
-    const providerFetch = vi.fn<typeof fetch>(async () => Response.json({
-      id: "synthetic-generation", model: "moonshotai/kimi-k3",
-      choices: [{ message: { content: JSON.stringify(validResearchCandidate) }, finish_reason: "stop" }],
-      usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30, cost: 0.000001 },
-    }));
+    const replies = stagedResponses();
+    const providerFetch = vi.fn<typeof fetch>(async () => replies.shift()!);
     const runtime = createExecutionRuntime({ ...s.environment, OPENROUTER_API_KEY: "synthetic-provider-key" },
       { ...s.clocks, providerFetch });
     const begin = await runtime.site.begin(s.f.execution.job);
     expect(begin.grant.jobId).toBe(s.f.execution.jobId);
     expect(await runtime.provider.research({ role: "Frontend Engineer", locale: "en-US" }))
-      .toMatchObject({ actualModel: "moonshotai/kimi-k3", candidate: validResearchCandidate });
-    expect(s.siteBinding.fetch).toHaveBeenCalledOnce(); expect(providerFetch).toHaveBeenCalledOnce();
-    expect(providerFetch.mock.calls[0]![0]).toBe("https://openrouter.ai/api/v1/chat/completions");
-    expect(JSON.parse(providerFetch.mock.calls[0]![1]!.body as string)).toMatchObject({ max_tokens: 32768 });
+      .toMatchObject({ actualModel: "moonshotai/kimi-k3", candidate: { role: validResearchCandidate.role, stages: validResearchCandidate.stages } });
+    expect(s.siteBinding.fetch).toHaveBeenCalledOnce(); expect(providerFetch).toHaveBeenCalledTimes(3);
+    for (const [url] of providerFetch.mock.calls) expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect(JSON.parse(providerFetch.mock.calls[0]![1]!.body as string)).toMatchObject({ tool_choice: "required", max_tokens: 4096 });
     expect(new URL(s.siteBinding.fetch.mock.calls[0]![0].url).origin).toBe(s.f.connection.siteOrigin);
   });
 

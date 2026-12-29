@@ -147,7 +147,6 @@ async function executeOpenRouter(
     const model = policy.model;
     const timeoutMs = policy.timeoutMs;
     const executionProfile = policy.executionProfile;
-    const localDiagnosticProfile = dependencies.localDiagnosticProfile;
     const maximumTimeoutMs = executionProfile ? executionProfile.researchTimeoutMs : 120_000;
     if (!fixedModel(model) || !Number.isInteger(timeoutMs) || (timeoutMs as number) < 1 || (timeoutMs as number) > maximumTimeoutMs
       || (executionProfile && (repair || model !== executionProfile.model || timeoutMs !== executionProfile.researchTimeoutMs))) {
@@ -170,6 +169,19 @@ async function executeOpenRouter(
         max_characters: RESEARCH_SEARCH_POLICY.maxCharacters,
       } }], max_tool_calls: RESEARCH_SEARCH_POLICY.maxUses } : {}),
     });
+    return sendResearchCompletion(body, key, timeoutMs as number, repair, dependencies);
+}
+
+/** Shared bounded transport. Tool-free stages may omit search counters. */
+export async function sendResearchCompletion(
+  body: string, key: string | undefined, timeoutMs: number, withoutSearch: boolean,
+  dependencies: OpenRouterExecutionDependencies,
+): Promise<ProviderResearchResult> {
+    if (typeof key !== "string" || !/^[A-Za-z0-9._-]{1,512}$/u.test(key)) throw new ResearchProviderError("missing-key", false, false);
+    if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > KIMI_RESEARCH_EXECUTION_POLICY.researchTimeoutMs) {
+      throw new ResearchProviderError("unavailable", false, false);
+    }
+    const localDiagnosticProfile = dependencies.localDiagnosticProfile;
     if (!fitsUtf8(body, OPENROUTER_LIMITS.requestBytes)) throw new ResearchProviderError("invalid-transport", false, false);
 
     const observeTransport = typeof dependencies.onTransportDiagnostic === "function";
@@ -295,7 +307,7 @@ async function executeOpenRouter(
           failAt("outer-shape", "non-object");
           throw new ResearchProviderError("invalid-transport", false, "unknown");
         }
-        return readResponse(outer, response.status, repair, dependencies.onFailureDiagnostic, dependencies.onResultDiagnostic,
+        return readResponse(outer, response.status, withoutSearch, dependencies.onFailureDiagnostic, dependencies.onResultDiagnostic,
           dependencies.onResponsePreflightDiagnostic);
       };
       // One subscription for the whole body, not one retained deadline reaction per chunk.

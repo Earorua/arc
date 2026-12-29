@@ -14,9 +14,12 @@ const importers = ["worker/research-executor/index.ts", "worker/research-executo
 const reviewed = {
   [importers[0]]: "5ec33df00e69d96e18333916b72545659b4583747624f0b524bfec15442141ae",
   [importers[1]]: "308ece929d8fd05a97386694a222ec6ae5b809e34b868fff75b2d52e2fc3821d",
-  [productionRuntime]: "30892dedaa931e5c3972d50e5a211c716fad0e62b06b3c73f64819ec083f1945",
+  [productionRuntime]: "a88188e0c0ebb8262bf61f13b4dd37fb6d3ef45f796499f0fedbdfa031893843",
   "worker/research-executor/workflow-policy.ts": "81464e2661d154a18108df30c20d036356a94c4eb0d6c135e424e9289de8b0e1",
-  "app/server/research/openrouter-provider.ts": "d0c962c1ba0bcaf2e87119e40b982e0ebe6560d67ddcc662530b21db4ed7c54d",
+  "app/server/research/openrouter-provider.ts": "bf9c0e963a70981fbb13d4dd93e475e7d56928af743bd63dd644fc9a3a236b59",
+  "app/server/research/staged-drafts.ts": "334d6e43ed1391f65c7334bd7c660f95f9336ca95ba6a43f75027df974759640",
+  "app/server/research/staged-provider.ts": "b51d4a756fc0f53d666926a663c3e7368d5bdeccc757a72d26368a8ac02bbb21",
+  "app/server/research/source-authority.ts": "2f2386cfccb43e2603c0b48899645e0aa74db0b0d6d8c64b0c0d94f385d611e0",
   [cloudTiming]: "7ed8d3e62efe459ac1121b9e14777093f1ab42e77071cc06e524a229adec9610",
 };
 const portable = path => relative(root, resolve(root, path)).split(sep).join("/");

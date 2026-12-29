@@ -7,6 +7,7 @@ import { bytes, validateCandidate, validatePackage, validateQuality } from "./d1
 import { BRIDGE_AUTH_PROTOCOL } from "./executor/auth";
 import { matchBridgeProviderReceipt, type BridgeProviderErrorOutcome, type BridgeProviderReceipt } from "./executor/receipt";
 import { parseResearchValidationContext, validateResearchCandidate, type ResearchValidationContext, type ResearchValidationResult } from "./package-validator";
+import { STAGED_VERSIONS } from "./production-policy";
 import { candidateFromContent } from "./provider";
 import { extractResearchJson } from "./research-content";
 import { ResearchRepositoryError } from "./repository";
@@ -164,6 +165,10 @@ function settlement(receipt: BridgeProviderReceipt): BudgetSettlement {
  * Only existing allowlisted diagnostic DTOs and quality codes/counts reach logs. */
 function validateResponse(outcome: Extract<BridgeProviderReceipt["outcome"], { kind: "response" }>,
   context: ResearchValidationContext): SiteImportDecision {
+  if (context.promptVersion === STAGED_VERSIONS.promptVersion
+    && (!outcome.usage?.webSearchRequests || !outcome.annotations.length)) {
+    return { kind: "failed", quality: null, errorCode: "invalid-result", failureCategory: "invalid-result", retryable: false };
+  }
   let candidateDiagnostic: ResearchCandidateDiagnostic | null = null;
   let semanticDiagnostic: Readonly<ResearchQualityDiagnostic> | null = null;
   let sourceDiagnostic: ResearchSourceCoverageDiagnostic | null = null;

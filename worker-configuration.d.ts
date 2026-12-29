@@ -26,6 +26,7 @@ declare namespace Cloudflare {
     ARC_AI_RESEARCH_EXECUTOR_TO_SITE_KEY_ID?: string;
     ARC_AI_RESEARCH_EXECUTOR_TO_SITE_SECRET_HEX?: string;
     ARC_AI_RESEARCH_PROFILE?: string;
+    ARC_AI_RESEARCH_PIPELINE?: string;
     ARC_AI_MODEL_RESEARCH?: string;
     ARC_AI_MODEL_ECONOMY?: string;
     ARC_AI_RESEARCH_TIMEOUT_MS?: string;

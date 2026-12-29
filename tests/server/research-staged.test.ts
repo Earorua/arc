@@ -1,0 +1,234 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { researchSuccessEnvelopeSchema, type ProviderCitationAnnotation } from "../../app/contracts/research";
+import { validateResearchCandidate } from "../../app/server/research/package-validator";
+import { RESEARCH_PROVIDER_VERSIONS } from "../../app/server/research/provider";
+import { createExecutionRuntime } from "../../worker/research-executor/runtime";
+import type { ExecutorEnvironment } from "../../worker/research-executor/environment";
+import { TEST_BRIDGE_ENVIRONMENT } from "../helpers/research-bridge-fixture";
+import { prepareSiteImport } from "../../app/server/research/site-import-validation";
+import { readResearchPolicyConfiguration } from "../../app/server/research/production-policy";
+import { TEST_PRODUCTION_ENVIRONMENT } from "../helpers/research-bridge-fixture";
+import { createSiteImportFixture, validReceipt } from "../helpers/site-import-fixture";
+import { createResearchPublicFixture } from "../helpers/research-public-fixture";
+import { discovery, drafts, reply } from "../fixtures/research/staged-responses";
+import { validAnnotations } from "../fixtures/research/valid-candidate";
+
+const model = "moonshotai/kimi-k3";
+const request = { role: "Data Product Manager", locale: "en-US" } as const;
+const context = { ...RESEARCH_PROVIDER_VERSIONS, packageId: "staged-package", blueprintVersion: "2026.09.1",
+  registryVersion: "2026.09.1", templateVersion: "2026.09.1", observedAt: "2026-12-29", expiresAt: "2027-01-29" };
+
+function harness(responses: Array<Response | Error>, monoNow = () => 0) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+    const next = responses.shift();
+    if (!next || next instanceof Error) throw next ?? new Error("Unexpected call");
+    return next;
+  });
+  const environment = { ...TEST_BRIDGE_ENVIRONMENT, OPENROUTER_API_KEY: "synthetic-staged-key",
+    EXECUTOR_DB: { prepare: vi.fn() }, EXECUTOR_RECEIPTS: { get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+  } as unknown as ExecutorEnvironment;
+  const { provider } = createExecutionRuntime(environment, { providerFetch: fetch, bridgeFetch: vi.fn(), monoNow });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  return { run: () => provider.research(request), fetch, warn,
+    bodies: () => fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body))) };
+}
+
+afterEach(() => { vi.restoreAllMocks(); });
+describe("production staged Research", () => {
+  it("requires real search before a verified outline and authored lessons, producing one valid receipt payload", async () => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    const [search, plan, lessons] = h.bodies();
+    expect(search).toMatchObject({ tool_choice: "required", tools: [{ type: "openrouter:web_search",
+      parameters: { engine: "exa", allowed_domains: expect.arrayContaining(["ocw.mit.edu", "learn.microsoft.com"]) } }] });
+    expect(search.response_format).toBeUndefined();
+    expect(search.messages[0].content).toContain("United States");
+    for (const body of [plan, lessons]) {
+      expect(body.tools).toBeUndefined();
+      expect(body.response_format.json_schema.strict).toBe(true);
+    }
+    for (const body of h.bodies()) expect(body).toMatchObject({ model, stream: false, reasoning: { effort: "low" },
+      provider: { require_parameters: true, data_collection: "deny", zdr: true } });
+    expect(plan.messages[1].content).toContain(validAnnotations[0]!.url);
+    expect(result.usage).toEqual({ promptTokens: 60, completionTokens: 90, totalTokens: 150, costMicros: 30000, webSearchRequests: 3 });
+    expect(result.candidate?.resources.map(r => r.url)).toEqual(validAnnotations.map(a => a.url));
+    expect(result.candidate?.evidence).toHaveLength(6);
+    expect(result.candidate?.unitTemplates.find(u => u.kind === "learn")?.checkpoints).toHaveLength(2);
+    expect(validateResearchCandidate(JSON.parse(result.content), result.annotations, context)).toMatchObject({ ready: true });
+    expect(h.warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["empty shell", () => reply({ role: { summary: "" }, skills: [], stages: [], resources: [], evidence: [], unitTemplates: [] }, [], 0)],
+    ["claims citations with no searches", () => reply("notes", validAnnotations, 0)],
+    ["real search but missing citations", () => reply("notes", [], 1)],
+    ["unverified publisher", () => reply("notes", [{ ...validAnnotations[0]!, url: "https://www.woshipm.com/online/3569229.html" }], 1)],
+    ["lookalike host", () => reply("notes", [{ ...validAnnotations[0]!, url: "https://ocw.mit.edu.example.com/courses/x/" }], 1)],
+  ] as const)("stops before generating a plan for %s", async (_, first) => {
+    const h = harness([first()]);
+    await expect(h.run()).rejects.toMatchObject({ charged: true, retryable: false, usage: { costMicros: 10000 } });
+    expect(h.fetch).toHaveBeenCalledOnce();
+    expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/Data Product|https:|synthetic-staged-key/);
+  });
+
+  it.each(["unseen-id", "paid-only", "trial", "cycle", "empty", "injected-url", "untrusted-tier"] as const)(
+    "rejects an invalid plan before lesson generation (%s)", async mutation => {
+      const { outline } = drafts();
+      const citations = structuredClone(validAnnotations) as ProviderCitationAnnotation[];
+      if (mutation === "unseen-id") outline.resources[0]!.id = "ref-99";
+      if (mutation === "paid-only") outline.resources[0]!.cost = outline.resources[1]!.cost = "paid";
+      if (mutation === "trial") {
+        outline.resources[2]!.format = "course";
+        citations.push({ ...citations[2]!, title: "Free trial" });
+      }
+      if (mutation === "cycle") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
+      if (mutation === "empty") outline.skills = [];
+      if (mutation === "injected-url") Object.assign(outline.resources[0]!, { url: "https://example.com/injected" });
+      if (mutation === "untrusted-tier") outline.resources[0]!.sourceTier = outline.resources[1]!.sourceTier = "community";
+      const h = harness([reply("notes", citations, 1), reply(outline)]);
+      await expect(h.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+    });
+
+  it("keeps the first valid authored slot and only requests the missing one after a duplicate", async () => {
+    const { outline, units } = drafts();
+    const input = [units[0], { ...units[0], title: "Do not overwrite" }, ...units.slice(2)];
+    const h = harness([discovery(), reply(outline), reply({ units: input }), reply({ units: [units[1]] })]);
+    const result = await h.run();
+    expect(JSON.parse(h.bodies()[3].messages[1].content).slots).toEqual([{ skillId: units[1]!.skillId, kind: units[1]!.kind }]);
+    expect(result.candidate?.unitTemplates[0]?.title).toBe(units[0]!.title);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it("counts accumulated search turns against the shared output allowance", async () => {
+    const { outline, units } = drafts();
+    const first = await discovery().json() as { usage: { completion_tokens: number; total_tokens: number } };
+    first.usage.completion_tokens = 9600;
+    first.usage.total_tokens = 9620;
+    const h = harness([Response.json(first), reply(outline), reply({ units })]);
+    const result = await h.run();
+    expect(h.bodies()[2].max_tokens).toBe(32768 - 9600 - 30);
+    expect(result.usage?.completionTokens).toBe(9660);
+    first.usage.completion_tokens = 32769;
+    first.usage.total_tokens = 32789;
+    const overflow = harness([Response.json(first)]);
+    await expect(overflow.run()).rejects.toMatchObject({ usage: { completionTokens: 32769 }, retryable: false });
+    expect(overflow.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("requests only failed slots once and preserves every valid lesson and every original citation", async () => {
+    const { outline, units } = drafts();
+    const broken = structuredClone(units);
+    broken[0]!.steps = [{ label: "Impossible split", minutes: 90 }];
+    broken.splice(1, 1);
+    const h = harness([discovery(), reply(outline), reply({ units: broken }), reply({ units: units.slice(0, 2) })]);
+    const result = await h.run();
+    const patch = h.bodies()[3];
+    expect(JSON.parse(patch.messages[1].content).slots).toEqual(units.slice(0, 2).map(({ skillId, kind }) => ({ skillId, kind })));
+    expect(patch.tools).toBeUndefined();
+    expect(patch.messages[1].content).not.toContain("Impossible split");
+    expect(result.usage?.costMicros).toBe(40000);
+    expect(result.annotations).toEqual(validAnnotations);
+    expect(result.candidate?.unitTemplates).toHaveLength(9);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it.each(["overwrite", "missing", "unlinked", "new-citation"] as const)("does not retry or widen a bad patch (%s)", async mutation => {
+    const { outline, units } = drafts();
+    const patch = mutation === "missing" ? [] : mutation === "overwrite" ? units.slice(0, 2)
+      : mutation === "unlinked" ? [{ ...units[0], primaryResourceId: "ref-4" }] : [units[0]];
+    const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }),
+      reply({ units: patch }, mutation === "new-citation" ? validAnnotations : [])]);
+    await expect(h.run()).rejects.toMatchObject({ retryable: false, usage: { costMicros: 40000 } });
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("never reruns a whole malformed generation or starts another stage past the shared clock", async () => {
+    const { outline } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units: [] })]);
+    await expect(h.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 30000 } });
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    let now = 0;
+    const late = harness([discovery()], () => now);
+    const result = late.run();
+    now = 1_200_001;
+    await expect(result).rejects.toMatchObject({ code: "timeout", usage: { costMicros: 10000 } });
+    expect(late.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("stops at the spending threshold and retains prior costs on explicit downstream rejection", async () => {
+    const expensive = harness([reply("notes", validAnnotations, 1, 3.5)]);
+    await expect(expensive.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 3500000 } });
+    expect(expensive.fetch).toHaveBeenCalledOnce();
+    const missing = harness([discovery(), Response.json({ error: { code: 402 } }, { status: 402 })]);
+    await expect(missing.run()).rejects.toMatchObject({ code: "balance", charged: true, usage: { costMicros: 10000 } });
+    expect(missing.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps charges unknown after an uncertain transport, never settles partial usage as the total", async () => {
+    const h = harness([discovery(), new Error("Private diagnostic")]);
+    await expect(h.run()).rejects.toMatchObject({ usage: null, retryable: false });
+    expect(h.fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+it("imports a repaired Research job exactly once through the durable workflow, recovery and public API", async () => {
+  const { outline, units } = drafts();
+  const replies = [discovery(), reply(outline), reply({ units: units.slice(1) }), reply({ units: units.slice(0, 1) })];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => replies.shift()!);
+  const f = await createResearchPublicFixture({ stagedFetch: fetch });
+  try {
+    const mutation = { ...request, mutationId: "staged-original-1" };
+    const response = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+    const { run } = researchSuccessEnvelopeSchema.parse(await response.json());
+    const job = await f.ownedJob("owner-a", run.id);
+    expect(run.state).toBe("queued");
+    expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+    await f.reopen();
+    expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+    await f.runCron();
+    const restored = await f.dispatch(f.request("/api/intelligence/research/recover", { kind: "start", ...mutation }), "owner-a");
+    expect(researchSuccessEnvelopeSchema.parse(await restored.json()).run).toMatchObject({ state: "ready", id: run.id });
+    expect(f.businessCounts()).toMatchObject({ research_runs: 1, research_site_imports: 1, ai_budget_reservations: 1,
+      research_executor_jobs: 1, research_executor_results: 1, ai_runs: 1, research_packages: 1 });
+    expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+      .toEqual({ status: "settled", settled_micros: 40000 });
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(f.workflowCreates()).toBe(1);
+    expect(f.siteKeyReads()).toBe(0);
+    const repeated = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+    expect(researchSuccessEnvelopeSchema.parse(await repeated.json()).run.id).toBe(run.id);
+    expect(f.workflowCreates()).toBe(1);
+    f.setWallNow(f.wallNow() + 60_001);
+    const next = await f.dispatch(f.request("/api/intelligence/research", { ...mutation, mutationId: "fresh-owner-b" }), "owner-b");
+    expect(next.status).toBe(200);
+    expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
+    expect(f.workflowCreates()).toBe(2);
+    expect(job.validationContext.promptVersion).toBe("research-staged-v1");
+  } finally { await f.dispose(); }
+}, 30000);
+
+it("isolates staged jobs from legacy cache identities and rejects unknown pipeline settings", () => {
+  const legacy = readResearchPolicyConfiguration(TEST_PRODUCTION_ENVIRONMENT)!;
+  const staged = readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "staged-v1" })!;
+  expect(staged.configuration.configFingerprint).not.toBe(legacy.configuration.configFingerprint);
+  expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
+});
+
+it("checks search evidence a second time at the Site while preserving pre-upgrade receipt recovery", async () => {
+  const f = await createSiteImportFixture();
+  try {
+    const receipt = validReceipt(f.execution);
+    expect(prepareSiteImport(f.execution, receipt).decision.kind).toBe("ready");
+    const job = { ...f.execution, validationContext: { ...f.execution.validationContext, promptVersion: "research-staged-v1" } };
+    expect(prepareSiteImport(job, receipt)).toMatchObject({ decision: { kind: "failed" }, settlement: { kind: "actual" } });
+    expect(prepareSiteImport(job, { ...receipt, outcome: { ...receipt.outcome, usage: null } }))
+      .toMatchObject({ decision: { kind: "failed" }, settlement: { kind: "unknown" } });
+    receipt.outcome.usage.webSearchRequests = 1;
+    expect(prepareSiteImport(job, receipt).decision.kind).toBe("ready");
+  } finally { f.db.database.close(); }
+});

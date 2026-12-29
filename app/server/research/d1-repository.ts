@@ -11,7 +11,7 @@ import { BRIDGE_AUTH_PROTOCOL } from "./executor/auth";
 import { BRIDGE_EXECUTOR_MODE, BRIDGE_QUEUE_TTL_MS, hashBridgeJob, parseBridgeJob } from "./executor/job";
 import { KIMI_RESEARCH_EXECUTION_POLICY } from "./execution-policy";
 import { parseResearchValidationContext } from "./package-validator";
-import { RESEARCH_CONFIGURATION_VERSIONS } from "./production-policy";
+import { RESEARCH_CONFIGURATION_VERSIONS, STAGED_VERSIONS } from "./production-policy";
 import { parseProviderRequest } from "./provider";
 import { buildSiteExecutionInsert, D1SiteExecutionRepository } from "./d1-site-execution-repository";
 import type { SiteAdmissionResult, SiteExecutionIdentity, SiteExecutionRecord } from "./site-execution-repository";
@@ -21,7 +21,7 @@ const QUALITY_MAX = 16_384;
 const CANDIDATE_MAX = 1_048_576;
 const IDEMPOTENCY_SCOPE = "role-research";
 type Row = Record<string, unknown>;
-type Options = { now?: () => number; createId?: () => string; createJobId?: () => string };
+type Options = { staged?: boolean; now?: () => number; createId?: () => string; createJobId?: () => string };
 const boundedText = z.string().min(1).max(256).refine((value) => value === value.trim() && !/[\u0000-\u001f\u007f]/u.test(value));
 const remoteIdentityText = z.string().min(1).max(160).refine((value) => value === value.trim() && !/[\u0000-\u001f\u007f]/u.test(value));
 const idSchema = researchPackageSchema.shape.id;
@@ -84,8 +84,10 @@ export class D1ResearchRepository implements ResearchRepository, RemoteResearchC
   private readonly now: () => number;
   private readonly createId: () => string;
   private readonly createJobId: () => string;
+  private readonly staged: boolean;
   private readonly executions: D1SiteExecutionRepository;
   constructor(private readonly db: D1Database, options: Options = {}) {
+    this.staged = options.staged === true;
     this.now = () => parseContract(integerSchema, (options.now ?? Date.now)());
     this.createId = () => parseContract(idSchema, (options.createId ?? (() => crypto.randomUUID()))());
     this.createJobId = () => parseContract(z.uuid(), (options.createJobId ?? (() => crypto.randomUUID()))());
@@ -492,7 +494,7 @@ export class D1ResearchRepository implements ResearchRepository, RemoteResearchC
       });
       const requestHash = await hashBridgeJob(job);
       const validationContext = parseResearchValidationContext({
-        ...RESEARCH_CONFIGURATION_VERSIONS,
+        ...(this.staged ? STAGED_VERSIONS : RESEARCH_CONFIGURATION_VERSIONS),
         packageId: deterministicId("research-package", [command.ownerId, id, command.requestId]),
         observedAt: calendarDate(createdAt),
         expiresAt: calendarDate(createdAt + policy.cacheDays * 86_400_000),

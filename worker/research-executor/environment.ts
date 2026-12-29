@@ -6,5 +6,6 @@ export type ExecutorEnvironment = ResearchBridgeEnvironment & Readonly<{
   RESEARCH_WORKFLOW: Workflow<{ jobId: string }>;
   ARC_RESEARCH_EXECUTOR_ACCEPT_NEW?: string;
   ARC_RESEARCH_EXECUTOR_MAINTENANCE_ENABLED?: string;
+  ARC_AI_RESEARCH_MAX_COST_MICROS?: string;
   OPENROUTER_API_KEY?: string;
 }>;

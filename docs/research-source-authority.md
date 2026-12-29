@@ -18,6 +18,18 @@ Initial verified sources:
 
 Unknown does not mean inherently poor: expand this initial catalog after checking official publisher provenance and the specific teaching surface. Never infer that a famous platform or a third-party mirror inherits a university/company's authority.
 
-New candidate validation and new plan generation/commit enforce this policy, including historically cached Research packages. Already saved plan replay remains immutable; old material has not been retroactively approved or silently rewritten. Prompt v6 and quality v5 separate new generation from prior cache identity. The change itself makes no model request or course purchase.
+New candidate validation and new plan generation/commit enforce this policy, including historically cached Research packages. Already saved plan replay remains immutable; old material has not been retroactively approved or silently rewritten. The earlier prompt v6 and quality v5 separated generation from prior cache entries. The staged workflow now has its own prompt and model configuration versions. The change itself makes no model request or course purchase.
 
 Every resource must still match a provider citation after the existing safe canonicalization. Official publisher eligibility does not supply that citation. Missing-citation diagnostics report only counts and up to 16 zero-based resource positions, never URLs, titles, credentials or raw model content. The r157 response is retained for review; independently visiting a page does not retroactively prove what its provider search returned.
+
+## Staged Research
+
+For the private Workflow executor, publish the staged executor before setting `ARC_AI_RESEARCH_PIPELINE=staged-v1` on the site. Match the executor's `ARC_AI_RESEARCH_MAX_COST_MICROS` to the site reservation (up to 3,500,000 micros). Preserve existing service bindings, admission settings, daily limits, and secrets. A new request uses a separate configuration fingerprint and skips the shared package cache. Replaying an existing mutation or recovering a job retains the original job and receipt.
+
+1. The executor requires web search and checks reported search usage and URL citations. Only citations that match the publisher catalog become numbered source options. The catalog provides no substitute for search evidence.
+2. The model chooses sources by ID for a skill outline. The server resolves links and publishers from those options, builds reciprocal evidence, and checks access, prerequisites and coverage before requesting lessons.
+3. The server checks each learning, calibration and reinforcement unit independently. It derives identifiers, totals and checkpoint boundaries. When some units pass and others fail, one additional request can complete just the missing slots. A patch cannot replace an accepted unit or supply new citations.
+
+All stages share the 20-minute deadline and 32,768 output-token budget. Usage from the provider is summed in one receipt. An uncertain charge stays unknown. A failed search, invalid outline, entirely unusable lesson set or invalid patch stops the job without a whole-job retry. The site checks the search evidence and full package again before publication. Previously saved plans stay unchanged.
+
+Run `node node_modules/vitest/vitest.mjs run tests/server/research-staged.test.ts` for the offline staged provider and Workflow recovery tests. These use synthetic responses and do not measure live search quality.

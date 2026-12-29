@@ -6,6 +6,7 @@ import type { BudgetReservation } from "./budget";
 import type { D1ResearchBudgetRepository } from "./d1-budget-repository";
 import type { RemoteResearchCreationRepository, ResearchRepository, ResearchRunRecord } from "./repository";
 import { ResearchRepositoryError } from "./repository";
+import { STAGED_VERSIONS } from "./production-policy";
 import { readBoundedResearchJson } from "./source-audit";
 import type { SiteAdmissionResult, SiteExecutionIdentity, SiteExecutionRecord, SiteExecutionRepository } from "./site-execution-repository";
 import { observeSiteRun, SiteExecutionReadSkew, type SiteRunReadObservation } from "./site-execution-repository";
@@ -71,12 +72,15 @@ export class SiteAdmissionCoordinator {
       if (existing.quota || existing.budget) return this.reconcile(identity, pair);
 
       const now = this.now();
-      const cached = await this.dependencies.research.findFreshPackage({
-        normalizedRoleKey: pair.run.normalizedRoleKey,
-        locale: pair.run.locale,
-        configFingerprint: pair.run.configFingerprint,
-        now,
-      });
+      // A new staged job always requires its own search. Existing job replays
+      // return before admission, so restoration cannot incur another charge.
+      const cached = pair.execution.validationContext.promptVersion === STAGED_VERSIONS.promptVersion
+        ? null : await this.dependencies.research.findFreshPackage({
+            normalizedRoleKey: pair.run.normalizedRoleKey,
+            locale: pair.run.locale,
+            configFingerprint: pair.run.configFingerprint,
+            now,
+          });
       if (cached) {
         return this.dependencies.research.attachRemoteCachedPackage({
           ...storedIdentity,

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OpenRouterResearchProvider } from '../../app/server/research/openrouter-provider';
 import { createExecutionRuntime } from '../../worker/research-executor/runtime';
+import { stagedResponses } from '../fixtures/research/staged-responses';
 import { validResearchCandidate } from '../fixtures/research/valid-candidate';
 
 const marker = 'PRIVATE_CANARY_DO_NOT_LOG';
@@ -105,7 +106,8 @@ describe('executor production diagnostic wiring',()=>{
   });
   it('keeps accepted runtime responses quiet',async()=>{
     const warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
-    const runtime=createExecutionRuntime(environment(),{providerFetch:async()=>response('valid'),bridgeFetch:async()=>{throw new Error('No bridge call');}});
+    const replies = stagedResponses();
+    const runtime=createExecutionRuntime(environment(),{providerFetch:async()=>replies.shift()!,bridgeFetch:async()=>{throw new Error('No bridge call');}});
     expect((await runtime.provider.research(request)).candidate).not.toBeNull();
     expect(warn).not.toHaveBeenCalled();
   });

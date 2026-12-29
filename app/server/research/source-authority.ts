@@ -30,6 +30,18 @@ const authorities: readonly Authority[] = [
   { publisher: "Alibaba Cloud", publisherCountry: "CN", aliases: ["Alibaba Cloud", "Alibaba Cloud Academy", "阿里云", "阿里云学院"], hosts: ["edu.alibabacloud.com"], path: /^\/course\/\d+(?:\/info)?\/?$/u, kind: "company-course", scope: "/course/<id> or /course/<id>/info (official Academy course; keep the exact searched URL and verify lessons and separate cloud-service costs)" },
 ];
 
+export const RESEARCH_SEARCH_HOSTS = Object.freeze([...new Set(authorities.flatMap(item => item.hosts))]);
+
+/** Resolve a canonical citation using the same teaching surfaces as the final audit. */
+export function lookupLearningPublisher(canonicalUrl: string) {
+  const url = new URL(canonicalUrl);
+  if (url.protocol !== "https:" || url.port || url.username || url.password) return null;
+  const match = authorities.find(item => item.hosts.includes(url.hostname) && item.path.test(url.pathname));
+  if (!match) return null;
+  const { publisher, publisherCountry, kind } = match;
+  return { publisher, publisherCountry, kind };
+}
+
 const normalizePublisher = (value: string) => value.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
 
 export function hasVerifiedLearningAuthority(resource: ResearchCandidateResource): boolean {

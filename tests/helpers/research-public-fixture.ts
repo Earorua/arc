@@ -13,6 +13,7 @@ import { createProductionSiteBridgeHandler } from "../../app/server/research/sit
 import { createExecutorBridgeHandler } from "../../worker/research-executor/http-routes";
 import { runResearchJob } from "../../worker/research-executor/execute-job";
 import { runExecutorMaintenance } from "../../worker/research-executor/maintenance";
+import { singleResponseFixture } from "../../worker/research-executor-smoke/single-response-provider";
 import { createExecutionRuntime, createHttpRuntime, createMaintenanceRuntime } from "../../worker/research-executor/runtime";
 import { SiteBridgeClient } from "../../worker/research-executor/site-client";
 import { validAnnotations, validResearchCandidate } from "../fixtures/research/valid-candidate";
@@ -46,7 +47,7 @@ function openDb(filename: string, now: () => number) {
 }
 
 /** Only adapters for local HTTP, Workflow scheduling and clocks are synthetic. Business code is real. */
-export async function createResearchPublicFixture(options: { publicOrigin?: string; wallNow?: number } = {}) {
+export async function createResearchPublicFixture(options: { publicOrigin?: string; wallNow?: number; stagedFetch?: typeof fetch } = {}) {
   const parent = realpathSync(tmpdir());
   const directory = mkdtempSync(join(parent, "arc-public-integration-"));
   const siteFile = join(directory, "site.sqlite");
@@ -163,7 +164,7 @@ export async function createResearchPublicFixture(options: { publicOrigin?: stri
     const environment = () => ({ ...TEST_BRIDGE_ENVIRONMENT, EXECUTOR_DB: executorDb as unknown as D1Database,
       EXECUTOR_RECEIPTS: bucket, RESEARCH_WORKFLOW: workflow,
       ARC_RESEARCH_EXECUTOR_ACCEPT_NEW: newCallsAllowed ? "true" : "false", OPENROUTER_API_KEY: "synthetic-private-key" });
-    const overrides = () => ({ bridgeFetch: siteFetch, providerFetch, wallNow: () => wall, monoNow });
+    const overrides = () => ({ bridgeFetch: siteFetch, ...(options.stagedFetch ? { providerFetch: options.stagedFetch } : { provider: singleResponseFixture(providerFetch) }), wallNow: () => wall, monoNow });
     const rebuild = () => {
       // New adapter object; persisted fixture Workflow IDs survive independently of the runtime graph.
       workflow = {
@@ -184,6 +185,7 @@ export async function createResearchPublicFixture(options: { publicOrigin?: stri
       executions = new D1SiteExecutionRepository(siteDb as unknown as D1Database, research);
       budget = new D1ResearchBudgetRepository(siteDb as unknown as D1Database, { now: () => wall });
       siteEnvironment = { ...TEST_PRODUCTION_ENVIRONMENT,
+        ...(options.stagedFetch ? { ARC_AI_RESEARCH_PIPELINE: "staged-v1" } : {}),
         ARC_AI_RESEARCH_ENABLED: newCallsAllowed ? "true" : "false",
         ...(bridgeEnabled ? {} : { ARC_AI_RESEARCH_EXECUTOR_URL: undefined }) };
       Object.defineProperty(siteEnvironment, "OPENROUTER_API_KEY", { enumerable: true, get: () => { keyReads++; throw new Error("Site Provider key forbidden"); } });

@@ -160,7 +160,7 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
       now: runtime.now, createRequestId: runtime.createId });
   };
 
-  const remoteComposition = (dependencies: ReturnType<typeof repositoryDependencies>) => {
+  const remoteComposition = (dependencies: ReturnType<typeof repositoryDependencies>, staged = false) => {
     const { db, options } = dependencies;
     const wallNow = runtime.now ?? Date.now;
     const monoNow = runtime.monoNow ?? (() => performance.now());
@@ -169,7 +169,7 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
     const bridgeFetch = connection && resolveResearchBridgeFetch(runtime.environment, connection, "executor", runtime.fetch);
     const createReadRepositories = (guard: () => void) => {
       const guarded = createGuardedD1(db, guard);
-      const research = new D1ResearchRepository(guarded, options);
+      const research = new D1ResearchRepository(guarded, { ...options, staged });
       const executions = new D1SiteExecutionRepository(guarded, research);
       return { research, executions, bridge: new D1SiteBridgeRepository(guarded, research, executions) };
     };
@@ -196,7 +196,7 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
       if (selection.executor === "cloudflare-workflow-v1") {
         const connection = readResearchBridgeConnection(runtime.environment);
         if (!connection || !resolveResearchBridgeFetch(runtime.environment, connection, "executor", runtime.fetch)) return null;
-        const { reader, createReadRepositories, createOperations, createExecutor, monoNow } = remoteComposition(repositoryDependencies());
+        const { reader, createReadRepositories, createOperations, createExecutor, monoNow } = remoteComposition(repositoryDependencies(), selection.configuration.pipeline === "staged-v1");
         return new RemoteResearchService({ reader, configuration: selection.configuration, createExecutor, monoNow,
           createRequestId: runtime.createId,
           newCallsAllowed: () => readResearchPolicyConfiguration(runtime.environment)?.executor === "cloudflare-workflow-v1",

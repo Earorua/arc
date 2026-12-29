@@ -1,3 +1,4 @@
+import { singleResponseFixture } from "./single-response-provider";
 import { canonicalJson } from "../../app/lib/planning/fingerprint";
 import { readResearchBridgeConnection } from "../../app/server/research/executor/connection-config";
 import { hashBridgeJob, type BridgeJob } from "../../app/server/research/executor/job";
@@ -71,7 +72,7 @@ export function createExecutionRuntime(...[environment, overrides = {}]: Paramet
       return result;
     }) as R2Bucket["put"],
   } as R2Bucket;
-  const runtime = originalExecution({ ...projected, EXECUTOR_RECEIPTS: faultBucket }, { bridgeFetch, providerFetch });
+  const runtime = originalExecution({ ...projected, EXECUTOR_RECEIPTS: faultBucket }, { bridgeFetch, provider: singleResponseFixture(providerFetch) });
   const jobs: ReturnType<typeof originalExecution>["jobs"] = Object.freeze({
     get: async (jobId: string) => {
       try {

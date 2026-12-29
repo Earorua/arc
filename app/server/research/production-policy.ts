@@ -18,6 +18,7 @@ type ResearchPolicyEnvironment = {
   ARC_AI_ENABLED?: string;
   ARC_AI_RESEARCH_ENABLED?: string;
   ARC_AI_RESEARCH_PROFILE?: string;
+  ARC_AI_RESEARCH_PIPELINE?: string;
   ARC_AI_USER_DAILY_QUOTA?: string;
   ARC_AI_RATE_LIMIT_PER_MINUTE?: string;
   ARC_AI_MODEL_RESEARCH?: string;
@@ -51,6 +52,7 @@ export type ResearchProductionConfiguration = {
   rateLimitPerMinute: number;
   budget: ResearchBudgetLimits;
   researchProfile?: typeof KIMI_RESEARCH_EXECUTION_POLICY.profileId;
+  pipeline?: "staged-v1";
   activeTtlMs: number;
 };
 
@@ -95,6 +97,10 @@ export const RESEARCH_CONFIGURATION_VERSIONS = Object.freeze({
   blueprintVersion: "2026.09.1",
   registryVersion: "2026.09.1",
   templateVersion: "2026.09.1",
+});
+
+export const STAGED_VERSIONS = Object.freeze({
+  ...RESEARCH_CONFIGURATION_VERSIONS, promptVersion: "research-staged-v1", modelConfigVersion: "research-staged-model-v1",
 });
 
 const POLICY = Object.freeze({
@@ -173,6 +179,8 @@ export function readResearchPolicyConfiguration(
   try {
     const executor = resolveResearchExecutor(environment.ARC_AI_RESEARCH_EXECUTOR);
     if (!executor) return null;
+    const pipeline = environment.ARC_AI_RESEARCH_PIPELINE;
+    if (pipeline !== undefined && (pipeline !== "staged-v1" || executor !== BRIDGE_EXECUTOR_MODE)) return null;
     const input = readPolicyInput(environment);
     const parsed = policySchema.safeParse(input);
     const configuredOrigin = readConfiguredOriginValues(input.BETTER_AUTH_URL, input.ARC_ENVIRONMENT);
@@ -217,7 +225,7 @@ export function readResearchPolicyConfiguration(
       userDailyQuota: parsed.data.ARC_AI_USER_DAILY_QUOTA,
       rateLimitPerMinute: parsed.data.ARC_AI_RATE_LIMIT_PER_MINUTE,
       budget,
-      versions: RESEARCH_CONFIGURATION_VERSIONS,
+      versions: pipeline ? STAGED_VERSIONS : RESEARCH_CONFIGURATION_VERSIONS,
       policy,
       ...(executor === BRIDGE_EXECUTOR_MODE ? {
         executor: {
@@ -231,6 +239,7 @@ export function readResearchPolicyConfiguration(
     const configuration: ResearchProductionConfiguration = {
       configuredOrigin,
       configFingerprint: fingerprint(stablePolicy),
+      ...(pipeline ? { pipeline } : {}),
       modelResearch: parsed.data.ARC_AI_MODEL_RESEARCH,
       modelEconomy: parsed.data.ARC_AI_MODEL_ECONOMY,
       researchTimeoutMs: parsed.data.ARC_AI_RESEARCH_TIMEOUT_MS,

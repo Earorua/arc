@@ -2,7 +2,7 @@ import { readResearchBridgeConnection } from "../../app/server/research/executor
 import { D1BridgeNonceStore } from "../../app/server/research/executor/d1-nonce-store";
 import { BridgeTransport } from "../../app/server/research/executor/http-transport";
 import { resolveResearchBridgeFetch } from "../../app/server/research/executor/service-binding-transport";
-import { OpenRouterResearchProvider } from "../../app/server/research/openrouter-provider";
+import { stagedResearch } from "../../app/server/research/staged-provider";
 import { ensureWorkflow } from "./bootstrap";
 import { deliverReceipt } from "./delivery";
 import { D1BridgeJobStore } from "./d1-job-store";
@@ -16,6 +16,7 @@ import { SiteBridgeClient } from "./site-client";
 export type ExecutorRuntimeOverrides = Readonly<{
   bridgeFetch?: typeof fetch;
   providerFetch?: typeof fetch;
+  provider?: ResearchJobDependencies["provider"];
   wallNow?: () => number;
   monoNow?: () => number;
 }>;
@@ -127,13 +128,15 @@ export function createExecutionRuntime(
   const { site, wallNow, monoNow } = bridge(environment, overrides);
   const providerFetch = overrides.providerFetch ?? globalThis.fetch;
   if (typeof providerFetch !== "function") throw new Error("Executor runtime unavailable");
-  const adapter = new OpenRouterResearchProvider({ OPENROUTER_API_KEY: environment.OPENROUTER_API_KEY,
-    ARC_AI_MODEL_RESEARCH: "moonshotai/kimi-k3", researchProfile: "kimi-low-output32k-v3",
-    researchTimeoutMs: 1_200_000 }, { fetch: providerFetch,
-    onRejectedResponseDiagnostic: (diagnostic) => {
-      console.warn(JSON.stringify({ event: "arc.research.provider-response-rejected", ...diagnostic }));
-    } });
-  const provider = Object.freeze({ research: adapter.research.bind(adapter) });
+  const provider: ResearchJobDependencies["provider"] = overrides.provider ?? Object.freeze({
+    research: (request: Parameters<ResearchJobDependencies["provider"]["research"]>[0]) => stagedResearch(request, {
+      fetch: providerFetch, key: environment.OPENROUTER_API_KEY,
+      maximumMicros: environment.ARC_AI_RESEARCH_MAX_COST_MICROS, monoNow, wallNow,
+      onRejection: diagnostic => {
+        console.warn(JSON.stringify({ event: "arc.research.provider-response-rejected", ...diagnostic }));
+      },
+    }),
+  });
   return Object.freeze({ jobs, receipts, site, provider, wallNow, monoNow });
 }
 

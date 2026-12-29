@@ -767,6 +767,12 @@
       "file": "app/server/research/source-authority.ts"
     },
     {
+      "file": "app/server/research/staged-drafts.ts"
+    },
+    {
+      "file": "app/server/research/staged-provider.ts"
+    },
+    {
       "file": "app/server/research/transport-diagnostic.ts"
     },
     {

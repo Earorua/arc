@@ -13,6 +13,7 @@ import { createProductionSiteBridgeHandler } from "../../app/server/research/sit
 import { createExecutorBridgeHandler } from "../../worker/research-executor/http-routes";
 import { runResearchJob } from "../../worker/research-executor/execute-job";
 import { runExecutorMaintenance } from "../../worker/research-executor/maintenance";
+import { singleResponseFixture } from "../../worker/research-executor-smoke/single-response-provider";
 import { createExecutionRuntime, createHttpRuntime, createMaintenanceRuntime } from "../../worker/research-executor/runtime";
 import { SiteBridgeClient } from "../../worker/research-executor/site-client";
 import { validAnnotations, validResearchCandidate } from "../fixtures/research/valid-candidate";
@@ -140,7 +141,7 @@ export async function createResearchExecutorPrivateFixture() {
     const environment = () => ({ ...TEST_BRIDGE_ENVIRONMENT, EXECUTOR_DB: executorDb as unknown as D1Database,
       EXECUTOR_RECEIPTS: bucket, RESEARCH_WORKFLOW: workflow,
       ARC_RESEARCH_EXECUTOR_ACCEPT_NEW: newCallsAllowed ? "true" : "false", OPENROUTER_API_KEY: "synthetic-private-key" });
-    const overrides = () => ({ bridgeFetch: siteFetch, providerFetch, wallNow: () => wall, monoNow });
+    const overrides = () => ({ bridgeFetch: siteFetch, provider: singleResponseFixture(providerFetch), wallNow: () => wall, monoNow });
     const rebuild = () => {
       // New adapter object; persisted fixture Workflow IDs survive independently of the runtime graph.
       workflow = {

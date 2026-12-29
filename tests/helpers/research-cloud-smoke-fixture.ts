@@ -19,6 +19,7 @@ import { D1SiteExecutionRepository } from "../../app/server/research/d1-site-exe
 import { D1SiteBridgeRepository } from "../../app/server/research/d1-site-bridge-repository";
 import { matchAcceptedProof } from "../../app/server/research/executor/bridge-contract";
 import { createExecutorBridgeHandler } from "../../worker/research-executor/http-routes";
+import { singleResponseFixture } from "../../worker/research-executor-smoke/single-response-provider";
 import { createExecutionRuntime, createHttpRuntime, createMaintenanceRuntime } from "../../worker/research-executor/runtime";
 import { runResearchJob } from "../../worker/research-executor/execute-job";
 import { runExecutorMaintenance } from "../../worker/research-executor/maintenance";
@@ -658,7 +659,7 @@ export function createResearchCloudSmokeFixture() {
       const providerFetch = createSyntheticProviderFetch({ currentJob: () => {
         if (!current) throw new Error("Current real job required"); return current;
       }, evidence, timing: { long: { headersMs: 0, bodyMs: 0 }, "after-r2": { headersMs: 0, bodyMs: 0 }, "after-d1": { headersMs: 0, bodyMs: 0 } } });
-      const runtime = createExecutionRuntime(executorEnvironment, { bridgeFetch, providerFetch });
+      const runtime = createExecutionRuntime(executorEnvironment, { bridgeFetch, provider: singleResponseFixture(providerFetch) });
       const actualGet = runtime.jobs.get.bind(runtime.jobs);
       const jobs = { get: async (jobId: string) => {
         const stored = await actualGet(jobId);
