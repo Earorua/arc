@@ -5,7 +5,7 @@ import type { ResearchAiRunRecord } from "../ai/gateway";
 import type { BudgetSettlement } from "./budget";
 import { bytes, validateCandidate, validatePackage, validateQuality } from "./d1-publication";
 import { BRIDGE_AUTH_PROTOCOL } from "./executor/auth";
-import { matchBridgeProviderReceipt, type BridgeProviderErrorOutcome, type BridgeProviderReceipt } from "./executor/receipt";
+import { matchBridgeProviderReceipt, type BridgeProviderErrorOutcome, type BridgeReceiptMetadata, type BridgeProviderReceipt } from "./executor/receipt";
 import { parseResearchValidationContext, validateResearchCandidate, type ResearchValidationContext, type ResearchValidationResult } from "./package-validator";
 import { STAGED_VERSIONS } from "./production-policy";
 import { candidateFromContent } from "./provider";
@@ -156,9 +156,14 @@ function snapshotExecution(value: SiteExecutionRecord): { execution: SiteExecuti
     return { execution, context };
   } catch { return unavailable(); }
 }
-function settlement(receipt: BridgeProviderReceipt): BudgetSettlement {
-  if (receipt.outcome.kind === "error" && receipt.outcome.charged === false) return { kind: "not-charged" };
-  return receipt.outcome.usage === null ? { kind: "unknown" } : { kind: "actual", actualMicros: receipt.outcome.usage.costMicros };
+/** Billing evidence never authorizes publication or infers missing search counts. */
+export function receiptSettlement({ outcome }: BridgeProviderReceipt | BridgeReceiptMetadata,
+  mode: "body" | "metadata-only"): BudgetSettlement {
+  if (mode === "body" && outcome.kind === "error") {
+    if (outcome.charged === false) return { kind: "not-charged" };
+    if (outcome.billedMicros !== undefined) return { kind: "actual", actualMicros: outcome.billedMicros };
+  }
+  return outcome.usage === null ? { kind: "unknown" } : { kind: "actual", actualMicros: outcome.usage.costMicros };
 }
 
 /** Observe the actual Site validation boundary, including transport-success/schema-failure.
@@ -211,5 +216,5 @@ export function prepareSiteImport(input: SiteExecutionRecord, rawReceipt: unknow
     errorCode: outcome.kind === "error" ? outcome.code : decision.kind === "ready" ? null : "invalid-result",
     usage: outcome.usage, charged: outcome.kind === "response" ? true : outcome.charged,
   };
-  return { decision, audit, settlement: settlement(receipt) };
+  return { decision, audit, settlement: receiptSettlement(receipt, "body") };
 }

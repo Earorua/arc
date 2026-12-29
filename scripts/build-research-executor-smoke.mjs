@@ -16,9 +16,10 @@ const reviewed = {
   [importers[1]]: "308ece929d8fd05a97386694a222ec6ae5b809e34b868fff75b2d52e2fc3821d",
   [productionRuntime]: "a88188e0c0ebb8262bf61f13b4dd37fb6d3ef45f796499f0fedbdfa031893843",
   "worker/research-executor/workflow-policy.ts": "81464e2661d154a18108df30c20d036356a94c4eb0d6c135e424e9289de8b0e1",
-  "app/server/research/openrouter-provider.ts": "bf9c0e963a70981fbb13d4dd93e475e7d56928af743bd63dd644fc9a3a236b59",
+  "app/server/research/openrouter-billing.ts": "43080f19e73b33d520769710f0dfce1b666cd7254068c96427756c2621ac489c",
+  "app/server/research/openrouter-provider.ts": "c9994df1f79befd851488c3be4fde5d97e7fc62acf6a3e01a30afa57d67ce476",
   "app/server/research/staged-drafts.ts": "334d6e43ed1391f65c7334bd7c660f95f9336ca95ba6a43f75027df974759640",
-  "app/server/research/staged-provider.ts": "b51d4a756fc0f53d666926a663c3e7368d5bdeccc757a72d26368a8ac02bbb21",
+  "app/server/research/staged-provider.ts": "e615ccc0dfbe5542fa8a84e93ef07b76e4e0d0f5505009a2cc1e686b4fe68efe",
   "app/server/research/source-authority.ts": "2f2386cfccb43e2603c0b48899645e0aa74db0b0d6d8c64b0c0d94f385d611e0",
   [cloudTiming]: "7ed8d3e62efe459ac1121b9e14777093f1ab42e77071cc06e524a229adec9610",
 };

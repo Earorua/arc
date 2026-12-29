@@ -24,12 +24,29 @@ export type BudgetDecision =
   | { allowed: true; reservation: BudgetReservation; replayed: true; providerAttemptAllowed: false }
   | { allowed: true; reservation: BudgetReservation; replayed: false; providerAttemptAllowed: boolean };
 export interface ResearchBudgetRepository {
+  hasReconciledBill?(reservation: BudgetReservation, receiptHash: string): Promise<boolean>;
   reserve(command: BudgetReserveCommand): Promise<BudgetDecision>;
   settle(ownerId: string, reservationId: string, settlement: BudgetSettlement): Promise<BudgetReservation>;
   readReservation(ownerId: string, reservationId: string): Promise<BudgetReservation | null>;
   findReservation(ownerId: string, runId: string, requestId: string): Promise<BudgetReservation | null>;
   readBucket(bucketId: string): Promise<BudgetBucket | null>;
 }
+// A correction is separate from the immutable provider receipt. Only completed,
+// rejected/failed imports may prove an external charge for an unknown amount.
+export async function effectiveSettlement(
+  repository: Pick<ResearchBudgetRepository, "hasReconciledBill">,
+  reservation: BudgetReservation,
+  journal: { phase: number; settlement: BudgetSettlement; metadata: { receiptHash: string };
+    mode: string; resolution: { state: string } | null },
+): Promise<BudgetSettlement> {
+  if (journal.phase === 5 && journal.mode === "body" && journal.resolution?.state === "failed"
+    && journal.settlement.kind === "unknown" && reservation.status === "settled"
+    && await repository.hasReconciledBill?.(reservation, journal.metadata.receiptHash)) {
+    return { kind: "actual", actualMicros: reservation.settledMicros };
+  }
+  return journal.settlement;
+}
+
 export interface RemoteResearchBudgetRepository {
   reserveRemote(input: RemoteBudgetReserveCommand): Promise<BudgetDecision>;
   releaseRemoteBeforeBegin(input: RemoteBudgetReleaseBeforeBeginCommand): Promise<BudgetReservation>;

@@ -24,7 +24,12 @@ export interface ProviderRepairRequest extends ProviderResearchRequest {
   originalContent: string;
   annotations: ProviderCitationAnnotation[];
 }
-export interface ProviderAuditMetadata { actualModel: string | null; usage: ProviderUsage | null }
+export interface ProviderAuditMetadata {
+  actualModel: string | null;
+  usage: ProviderUsage | null;
+  /** Complete charge for a failed job, even if the usage counters are unusable. */
+  billedMicros?: number;
+}
 export interface ProviderResearchResult extends ProviderAuditMetadata {
   /** Server-only, bounded original content. Never render or persist as a public result. */
   content: string;
@@ -40,6 +45,7 @@ export type ResearchProviderErrorCode = "missing-key" | "timeout" | "rate" | "ba
 export class ResearchProviderError extends Error {
   readonly actualModel: string | null;
   readonly usage: ProviderUsage | null;
+  readonly billedMicros?: number;
   constructor(readonly code: ResearchProviderErrorCode, readonly retryable: boolean, readonly charged: boolean | "unknown", audit: ProviderAuditMetadata = { actualModel: null, usage: null }) {
     super(`Research provider failure: ${code}`);
     this.name = "ResearchProviderError";
@@ -47,6 +53,8 @@ export class ResearchProviderError extends Error {
       && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/u.test(audit.actualModel) ? audit.actualModel : null;
     const parsed = providerUsageSchema.safeParse(audit.usage);
     this.usage = parsed.success ? parsed.data : null;
+    if (charged === true && audit.usage === null && audit.billedMicros !== undefined
+      && Number.isSafeInteger(audit.billedMicros) && audit.billedMicros > 0) this.billedMicros = audit.billedMicros;
   }
 }
 

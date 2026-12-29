@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { reconciliationSql, verifiedOpenRouterSpend } from "../../scripts/reconcile-research-hold";
 import { afterEach, describe, expect, it } from "vitest";
 import { D1SiteImportPublication } from "../../app/server/research/d1-site-import-publication";
 import { SiteImportCoordinator, type SiteImportCoordinatorDependencies } from "../../app/server/research/site-import";
@@ -139,6 +140,70 @@ describe("SiteImportCoordinator", () => {
     const reservation = await f.budget.readReservation(f.identity.ownerId, f.execution.budgetReservationId!);
     expect(result.accounting).toBe(accounting);
     expect(reservation).toMatchObject({ status: "settled", settledMicros: costMicros });
+  });
+
+  it("matches a private export to one generation window without double-counting the cache adjustment", () => {
+    const attempt = { model: "synthetic/course", keyName: "dedicated", beganAt: Date.UTC(2026, 5, 6),
+      producedAt: Date.UTC(2026, 5, 6, 0, 0, 3) };
+    const root = { generation_id: "gen-test-parent", cost_total: "0", api_key_name: attempt.keyName,
+      created_at: "2026-06-06 00:00:00.150", model_permaslug: attempt.model + "-20260601",
+      cancelled: "false", byok_usage_inference: "0", spend_is_known: "true" };
+    const child = { ...root, generation_id: "gen-test-child", created_at: "2026-06-06 00:00:01.023",
+      cost_total: "0.001234567", cost_cache: "-0.000001" };
+    const verified = verifiedOpenRouterSpend([child, root], attempt);
+    expect(verified).toEqual({ first: attempt.beganAt + 150, last: attempt.beganAt + 1023, nanoUsd: 1234567 });
+    for (const patch of [{ generation_id: root.generation_id }, { cost_total: "1.0000000001" },
+      { api_key_name: "another key" }, { model_permaslug: "synthetic/courseware" }, { spend_is_known: "false" },
+      { cancelled: "true" }, { byok_usage_inference: "1" }, { created_at: "2026-06-06 00:00:05.000" }]) {
+      expect(() => verifiedOpenRouterSpend([root, { ...child, ...patch }], attempt)).toThrow();
+    }
+    expect(() => verifiedOpenRouterSpend([root], attempt)).toThrow();
+    expect(() => verifiedOpenRouterSpend([], attempt)).toThrow();
+  });
+
+  it("reconciles a rejected hold once against the original receipt and buckets, even after rollover", async () => {
+    const f = await fixture();
+    const svc = coordinator(f);
+    const raw = validReceipt(f.execution);
+    const receipt = { ...raw, outcome: { ...raw.outcome, content: "{}", usage: null } };
+    const result = await svc.complete(f.identity, receipt);
+    expect(result).toMatchObject({ accounting: "held", run: { state: "failed" } });
+    const db = f.db.database;
+    const held = (await f.budget.readReservation(f.identity.ownerId, f.execution.budgetReservationId!))!;
+    const bill = { receipt: result.receiptHash, evidence: "a".repeat(64), model: raw.outcome.actualModel,
+      nanoUsd: 1234567, first: f.execution.beganAt! + 10, last: receipt.producedAt,
+      created: held.createdAt, updated: held.updatedAt, maximum: held.maximumMicros, dayVersion: 1, monthVersion: 1 };
+    f.setSqlNow(held.updatedAt + 40 * 86400000);
+    function batch(sql: string) {
+      db.exec("BEGIN");
+      try { db.exec(sql); db.exec("COMMIT"); }
+      catch (error) { db.exec("ROLLBACK"); throw error; }
+    }
+    const original = await f.imports.read(f.identity);
+    const sql = reconciliationSql(bill);
+    expect(() => reconciliationSql({ ...bill, nanoUsd: -1 })).toThrow();
+    expect(() => reconciliationSql({ ...bill, model: "invalid'" })).toThrow();
+    for (const patch of [{ dayVersion: 2 }, { receipt: "b".repeat(64) }, { model: "different/model" },
+      { last: bill.last + 1 }, { first: bill.first - 11 }, { updated: bill.updated + 1 }]) {
+      expect(() => batch(reconciliationSql({ ...bill, ...patch }))).toThrow();
+    }
+    db.exec("CREATE TRIGGER skip_month BEFORE UPDATE ON ai_budget_buckets WHEN OLD.period_kind='month' BEGIN SELECT RAISE(IGNORE); END");
+    expect(() => batch(sql)).toThrow();
+    db.exec("DROP TRIGGER skip_month");
+    expect(await f.budget.readReservation(f.identity.ownerId, held.id)).toEqual(held);
+    expect(count(f, "idempotency_records", "WHERE scope='research-bill-v1'")).toBe(0);
+    batch(sql);
+    expect(() => batch(sql)).toThrow();
+    expect(count(f, "idempotency_records", "WHERE scope='research-bill-v1'")).toBe(1);
+    expect(await f.imports.read(f.identity)).toEqual(original);
+    for (const id of [held.dayBucketId, held.monthBucketId]) {
+      expect(await f.budget.readBucket(id)).toMatchObject({ reservedMicros: 0, settledMicros: 1235, version: 2 });
+    }
+    expect(await svc.complete(f.identity, receipt)).toEqual({ ...result, accounting: "settled" });
+    expect(await f.imports.finish(f.identity, result.receiptHash)).toEqual(original);
+    db.exec("UPDATE idempotency_records SET response_json=json_set(response_json,'$.nanoUsd',10) WHERE scope='research-bill-v1'");
+    await expect(svc.complete(f.identity, receipt)).rejects.toMatchObject({ code: "RESEARCH_UNAVAILABLE" });
+    await expect(f.imports.finish(f.identity, result.receiptHash)).rejects.toMatchObject({ code: "RESEARCH_UNAVAILABLE" });
   });
 
   it("releases not-charged errors and holds immutable unknown cost", async () => {

@@ -80,6 +80,20 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
   private readonly options: { now: () => number; createId: () => string };
   constructor(private readonly db: D1Database, options: { now?: () => number; createId?: () => string } = {}) { this.options = { now: () => Date.now(), createId: () => crypto.randomUUID(), ...options }; }
 
+  async hasReconciledBill(reservation: BudgetReservation, receiptHash: string): Promise<boolean> {
+    if (reservation.status !== "settled" || reservation.settledMicros <= 0) return false;
+    try {
+      const row = await this.db.prepare(`SELECT id,response_json FROM idempotency_records
+        WHERE user_id=?1 AND scope='research-bill-v1' AND mutation_id=?2 AND created_at=?3`)
+        .bind(reservation.ownerId, reservation.id, reservation.updatedAt).first<{ id: string; response_json: string }>();
+      if (!row || typeof row.response_json !== "string" || row.response_json.length > 512) return false;
+      const bill = z.object({ receipt: z.literal(receiptHash), evidence: z.string().regex(/^[0-9a-f]{64}$/u),
+        nanoUsd: integer.positive(), micros: z.literal(reservation.settledMicros) }).strict().parse(JSON.parse(row.response_json));
+      return row.id === "research-bill:" + bill.evidence
+        && (BigInt(bill.nanoUsd) + BigInt(999)) / BigInt(1000) === BigInt(bill.micros);
+    } catch { return false; }
+  }
+
   readReservation(ownerId: string, id: string): Promise<BudgetReservation | null> {
     return guarded(async () => {
       parse(identifier, ownerId); parse(identifier, id);

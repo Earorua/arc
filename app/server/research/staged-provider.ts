@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { providerUsageSchema, type ProviderUsage } from "../../contracts/research";
 import { KIMI_RESEARCH_EXECUTION_POLICY as profile } from "./execution-policy";
+import { failedJobCost } from "./openrouter-billing";
 import { sendResearchCompletion, type ProviderResponseRejectionDiagnostic } from "./openrouter-provider";
 import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as policy, ResearchProviderError,
   type ProviderResearchRequest, type ProviderResearchResult } from "./provider";
@@ -114,10 +115,21 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (total.costMicros + estimated > Number(ceiling)) failure("budget", "balance");
     const timeout = remaining();
     let result: ProviderResearchResult;
+    let reference: { id: string | null; micros: number | null } = { id: null, micros: null };
+    async function incompleteCharge(code: ResearchProviderError["code"], model: string | null) {
+      const billedMicros = await failedJobCost(reference, total.costMicros, {
+        fetch: deps.fetch, key: deps.key,
+        remainingMs: () => profile.researchTimeoutMs - (deps.monoNow() - start),
+      });
+      warn({ stage, reason: billedMicros ? "cost-only" : "billing-unresolved", calls });
+      return new ResearchProviderError(code, false, billedMicros ? true : "unknown",
+        { actualModel: model, usage: null, billedMicros });
+    }
     let preflight: ProviderResponseRejectionDiagnostic["preflight"] = null;
     try {
       result = await sendResearchCompletion(body, deps.key, timeout, !searching, {
         fetch: deps.fetch,
+        onBillingReference: (id, micros) => { reference = { id, micros }; },
         onResponsePreflightDiagnostic: diagnostic => { preflight = diagnostic; },
         onResultDiagnostic: diagnostic => {
           if (diagnostic.outcome === "rejected") {
@@ -129,18 +141,16 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     } catch (error) {
       if (!(error instanceof ResearchProviderError)) throw new ResearchProviderError("unavailable", false, "unknown");
       if (!reported) warn({ stage, reason: error.code, calls });
-      if (!calls) throw new ResearchProviderError(error.code, false, error.charged, error);
+      if (error.charged === false && !calls) throw new ResearchProviderError(error.code, false, false, error);
       // A rejection before execution leaves prior spend intact. An uncertain
       // last charge must never be settled as just the earlier stages.
       const usage = error.charged === false ? total : addUsage(total, error.usage);
-      throw new ResearchProviderError(error.code, false, usage ? true : "unknown", { actualModel, usage });
+      if (!usage) throw await incompleteCharge(error.code, error.actualModel ?? actualModel);
+      throw new ResearchProviderError(error.code, false, true, { actualModel: actualModel ?? error.actualModel, usage });
     }
     calls++;
     const sum = addUsage(total, result.usage);
-    if (!result.usage || !sum) {
-      warn({ stage, reason: "usage-unknown", calls });
-      throw new ResearchProviderError("invalid-transport", false, "unknown", { actualModel: result.actualModel, usage: null });
-    }
+    if (!result.usage || !sum) throw await incompleteCharge("invalid-transport", result.actualModel);
     total = sum;
     actualModel ??= result.actualModel;
     if (!actualModel || result.actualModel !== actualModel) failure("model-mismatch");

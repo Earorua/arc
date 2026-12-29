@@ -32,6 +32,7 @@ export type BridgeProviderErrorOutcome = Readonly<{
   code: "missing-key" | "timeout" | "rate" | "balance" | "unavailable" | "filtered" | "invalid-transport";
   retryable: boolean;
   charged: boolean | "unknown";
+  billedMicros?: number;
   actualModel: string | null;
   usage: Readonly<ProviderUsage> | null;
 }>;
@@ -86,7 +87,8 @@ const errorOutcomeSchema = z.object({
   charged: z.union([z.boolean(), z.literal("unknown")]),
   actualModel: actualModelSchema,
   usage: providerUsageSchema.nullable(),
-}).strict();
+  billedMicros: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+}).strict().refine(value => value.billedMicros === undefined || (value.charged === true && value.usage === null));
 const responseMetadataOutcomeSchema = responseOutcomeSchema.omit({
   content: true,
   annotations: true,

@@ -2,7 +2,7 @@ import type { AiRunSink, ResearchAiRunReader } from "../ai/gateway";
 import { EntitlementRepositoryError, type EntitlementFinalStatus, type EntitlementRepository } from "../entitlements/repository";
 import { canonicalJson } from "../../lib/planning/fingerprint";
 import { parseSiteImportIdentity } from "./d1-site-import-repository";
-import { ResearchBudgetError, type BudgetReservation, type BudgetSettlement, type ResearchBudgetRepository } from "./budget";
+import { effectiveSettlement, ResearchBudgetError, type BudgetReservation, type BudgetSettlement, type ResearchBudgetRepository } from "./budget";
 import { parseReceiptNotice } from "./executor/bridge-contract";
 import { parseBridgeProviderReceipt, parseBridgeReceiptMetadata, summarizeBridgeProviderReceipt,
   type BridgeProviderReceipt, type BridgeReceiptMetadata } from "./executor/receipt";
@@ -26,7 +26,7 @@ export type SiteImportCoordinatorDependencies = Readonly<{
   research: Pick<ResearchRepository, "getRun">;
   audits: Pick<AiRunSink, "record"> & Pick<ResearchAiRunReader, "readResearchAttempt">;
   entitlements: Pick<Required<EntitlementRepository>, "readResearchReservation"> & Pick<EntitlementRepository, "finalize">;
-  budget: Pick<ResearchBudgetRepository, "readReservation" | "readBucket" | "settle">;
+  budget: Pick<ResearchBudgetRepository, "readReservation" | "readBucket" | "settle" | "hasReconciledBill">;
 }>;
 
 export class SiteImportCoordinator {
@@ -257,6 +257,7 @@ export class SiteImportCoordinator {
       || day.periodStart !== dayStart || month.periodStart !== monthStart
       || !Number.isSafeInteger(day.reservedMicros + day.settledMicros)
       || !Number.isSafeInteger(month.reservedMicros + month.settledMicros)
+      || day.settledMicros < reservation.settledMicros || month.settledMicros < reservation.settledMicros
       || reservation.status === "conservative-hold"
         && (day.reservedMicros < reservation.maximumMicros || month.reservedMicros < reservation.maximumMicros)) {
       throw unavailable();
@@ -279,7 +280,7 @@ export class SiteImportCoordinator {
       || await canonicalHash(run) !== canonical.resolution!.terminalHash) throw unavailable();
     await this.requireAudit(canonical);
     await this.requireQuota(identity, context.execution, canonical.resolution!.quotaStatus);
-    const accounting = await this.requireBudget(identity, context.execution, canonical.settlement);
+    const accounting = await this.requireBudget(identity, context.execution, canonical);
     return Object.freeze({ run, receiptHash: canonical.metadata.receiptHash, accounting });
   }
 
@@ -301,9 +302,10 @@ export class SiteImportCoordinator {
   private async requireBudget(
     identity: SiteExecutionIdentity,
     execution: SiteExecutionRecord,
-    settlement: BudgetSettlement,
+    record: SiteImportRecord,
   ): Promise<SiteImportResult["accounting"]> {
     const { reservation } = await this.readOriginalBudgetObservation(identity, execution);
+    const settlement = await effectiveSettlement(this.dependencies.budget, reservation, record);
     if (!matchesSettlement(reservation, settlement)) throw unavailable();
     return reservation.status === "conservative-hold" ? "held"
       : reservation.status === "settled" ? "settled" : "released";

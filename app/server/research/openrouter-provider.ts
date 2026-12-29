@@ -59,6 +59,8 @@ type OpenRouterExecutionPolicy = Readonly<{
 }>;
 
 type OpenRouterExecutionDependencies = Readonly<{
+  /** In-memory only. No raw IDs in logs, public results or durable receipts. */
+  onBillingReference?: (id: string | null, micros: number | null) => void;
   fetch: typeof globalThis.fetch;
   onFailureDiagnostic?: (diagnostic: ProviderFailureDiagnostic) => void;
   onResultDiagnostic?: (diagnostic: ProviderResultDiagnostic) => unknown;
@@ -306,6 +308,12 @@ export async function sendResearchCompletion(
         if (outer === null || typeof outer !== "object" || Array.isArray(outer)) {
           failAt("outer-shape", "non-object");
           throw new ResearchProviderError("invalid-transport", false, "unknown");
+        }
+        if (dependencies.onBillingReference) {
+          const envelope = record(outer)!;
+          const id = response.status === 200 && typeof envelope.id === "string"
+            && /^gen-[A-Za-z0-9_-]{1,124}$/u.test(envelope.id) ? envelope.id : null;
+          dependencies.onBillingReference(id, creditsToMicros(record(envelope.usage)?.cost));
         }
         return readResponse(outer, response.status, withoutSearch, dependencies.onFailureDiagnostic, dependencies.onResultDiagnostic,
           dependencies.onResponsePreflightDiagnostic);

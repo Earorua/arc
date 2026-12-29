@@ -5,6 +5,7 @@ import type { ResearchAiRunRecord } from "../ai/gateway";
 import { D1AiRunSink } from "../ai/d1-run-recorder";
 import { D1EntitlementRepository } from "../entitlements/d1-entitlement-repository";
 import { researchQuotaInvalidRowsSql, researchQuotaLedgerCte } from "../entitlements/d1-research-quota-sql";
+import { effectiveSettlement } from "./budget";
 import { D1ResearchBudgetRepository } from "./d1-budget-repository";
 import type { BudgetBucket, BudgetReservation } from "./budget";
 import type { BudgetSettlement } from "./budget";
@@ -22,7 +23,7 @@ import type { SiteExecutionIdentity, SiteExecutionRepository } from "./site-exec
 import type { SiteExecutionRecord } from "./site-execution-repository";
 import { siteSqlNow } from "./site-execution-sql";
 import type { SiteImportDecision, SiteImportRecord, SiteImportRepository } from "./site-import-repository";
-import { hashSiteImportDecision, parseSiteImportDecision, prepareSiteImport, serializeSiteImportDecision } from "./site-import-validation";
+import { receiptSettlement, hashSiteImportDecision, parseSiteImportDecision, prepareSiteImport, serializeSiteImportDecision } from "./site-import-validation";
 
 const safe = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const identityText = z.string().min(1).max(160).refine((value) => value === value.trim() && !/[\u0000-\u001f\u007f]/u.test(value));
@@ -72,10 +73,6 @@ async function sha256(value: string): Promise<string> {
     const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
     return Array.from(digest, (part) => part.toString(16).padStart(2, "0")).join("");
   } catch { throw unavailable(); }
-}
-function expectedSettlement(metadata: BridgeReceiptMetadata, mode: "body" | "metadata-only"): BudgetSettlement {
-  if (mode === "body" && metadata.outcome.kind === "error" && metadata.outcome.charged === false) return { kind: "not-charged" };
-  return metadata.outcome.usage === null ? { kind: "unknown" } : { kind: "actual", actualMicros: metadata.outcome.usage.costMicros };
 }
 export function parseSiteImportIdentity(input: unknown): SiteExecutionIdentity {
   return Object.freeze(parseSmall(input, identitySchema));
@@ -138,7 +135,7 @@ export class D1SiteImportRepository implements SiteImportRepository {
       inputSchemaVersion: context.execution.validationContext.inputSchemaVersion,
       outputSchemaVersion: context.execution.validationContext.outputSchemaVersion,
       latencyMs: metadata.latencyMs, status: "failed", errorCode: "unavailable", usage: metadata.outcome.usage, charged: true };
-    return this.insert(context, metadata, "metadata-only", decision, audit, expectedSettlement(metadata, "metadata-only"));
+    return this.insert(context, metadata, "metadata-only", decision, audit, receiptSettlement(metadata, "metadata-only"));
   }
   async markAudit(input: SiteExecutionIdentity, rawHash: string): Promise<SiteImportRecord> {
     const identity = parseSiteImportIdentity(input);
@@ -381,8 +378,8 @@ export class D1SiteImportRepository implements SiteImportRepository {
     let reservation: BudgetReservation | null;
     let day: BudgetBucket | null;
     let month: BudgetBucket | null;
+    const budget = new D1ResearchBudgetRepository(this.db);
     try {
-      const budget = new D1ResearchBudgetRepository(this.db);
       reservation = await budget.readReservation(record.ownerId, context.execution.budgetReservationId!);
       day = reservation ? await budget.readBucket(reservation.dayBucketId) : null;
       month = reservation ? await budget.readBucket(reservation.monthBucketId) : null;
@@ -391,9 +388,10 @@ export class D1SiteImportRepository implements SiteImportRepository {
     const original = new Date(reservation.createdAt);
     const dayStart = Date.UTC(original.getUTCFullYear(), original.getUTCMonth(), original.getUTCDate());
     const monthStart = Date.UTC(original.getUTCFullYear(), original.getUTCMonth(), 1);
-    const expectedStatus = record.settlement.kind === "actual" ? "settled"
-      : record.settlement.kind === "not-charged" ? "released" : "conservative-hold";
-    const expectedMicros = record.settlement.kind === "actual" ? record.settlement.actualMicros : 0;
+    const settlement = await effectiveSettlement(budget, reservation, record);
+    const expectedStatus = settlement.kind === "actual" ? "settled"
+      : settlement.kind === "not-charged" ? "released" : "conservative-hold";
+    const expectedMicros = settlement.kind === "actual" ? settlement.actualMicros : 0;
     if (reservation.ownerId !== record.ownerId || reservation.runId !== record.runId
       || reservation.requestId !== record.requestId || reservation.id !== context.execution.budgetReservationId
       || reservation.maximumMicros !== context.execution.policy.maximumMicros
@@ -403,6 +401,7 @@ export class D1SiteImportRepository implements SiteImportRepository {
       || day.periodStart !== dayStart || month.periodStart !== monthStart
       || !Number.isSafeInteger(day.reservedMicros + day.settledMicros)
       || !Number.isSafeInteger(month.reservedMicros + month.settledMicros)
+      || day.settledMicros < expectedMicros || month.settledMicros < expectedMicros
       || expectedStatus === "conservative-hold" && (day.reservedMicros < reservation.maximumMicros
         || month.reservedMicros < reservation.maximumMicros)) throw unavailable();
     return { reservation, day, month };
@@ -571,7 +570,7 @@ export class D1SiteImportRepository implements SiteImportRepository {
         if ((await summarizeBridgeProviderReceipt(original)).receiptHash !== metadata.receiptHash) throw unavailable();
       }
       this.assertAudit(audit, decision, metadata, identity, context, mode);
-      if (canonicalJson(settlement) !== canonicalJson(expectedSettlement(metadata, mode))) throw unavailable();
+      if (canonicalJson(settlement) !== canonicalJson(receiptSettlement(metadata, mode))) throw unavailable();
       if (resolution && (resolution.state !== run.state || resolution.runVersion !== run.stateVersion
         || resolution.packageId !== run.packageId || resolution.terminalHash !== await sha256(canonicalJson(run))
         || resolution.quotaStatus !== (run.state === "ready" ? "accepted" : run.state === "needs-review" ? "rejected" : "failed")

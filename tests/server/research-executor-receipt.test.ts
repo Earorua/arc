@@ -258,6 +258,22 @@ describe("research executor private provider receipt", () => {
     expect(parsed.grant.requestHash).not.toBe("f".repeat(64));
   });
 
+  it("allows positive cost-only evidence exclusively for charged failures without conflicting counters", async () => {
+    const original = await receipt({ outcome: errorOutcome({ charged: true, billedMicros: 1235 }) });
+    const parsed = parseBridgeProviderReceipt(original);
+    expect(parsed.outcome).toMatchObject({ usage: null, charged: true, billedMicros: 1235 });
+    const metadata = await summarizeBridgeProviderReceipt(parsed);
+    expect(metadata.outcome).toEqual(parsed.outcome);
+    expect((await summarizeBridgeProviderReceipt({ ...original, outcome: errorOutcome({ charged: true }) }))
+      .receiptHash).not.toEqual(metadata.receiptHash);
+    for (const patch of [{ charged: false }, { charged: "unknown" }, { usage: usage() },
+      { billedMicros: -1 }, { billedMicros: 0 }, { billedMicros: 1.5 }, { billedMicros: Number.MAX_SAFE_INTEGER + 1 }]) {
+      expectReceiptError(() => parseBridgeProviderReceipt({ ...original,
+        outcome: errorOutcome({ charged: true, billedMicros: 1235, ...patch }) }));
+    }
+    expectReceiptError(() => parseBridgeProviderReceipt({ ...original, outcome: responseOutcome({ billedMicros: 1235 }) }));
+  });
+
   it("preserves response content verbatim and enforces actual UTF-8 bytes", async () => {
     const spaced = "  valid model content \n";
     const spacedParsed = parseBridgeProviderReceipt(await receipt({

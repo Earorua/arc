@@ -169,12 +169,119 @@ describe("production staged Research", () => {
     expect(missing.fetch).toHaveBeenCalledTimes(2);
   });
 
+  const generation = { id: "gen-12345-abcXYZ", model, cancelled: false, is_byok: false,
+    usage: 0.00231, total_cost: 0.00231 };
+  const incomplete = (id = generation.id) => Response.json({ id, model,
+    choices: [{ finish_reason: "stop", message: { content: "notes" } }] });
+
+  it("aborts a stalled billing lookup within the job deadline and never books only previous work", async () => {
+    vi.useFakeTimers();
+    try {
+      const h = harness([discovery(), incomplete()]);
+      let signal: AbortSignal | null | undefined;
+      const respond = h.fetch.getMockImplementation()!;
+      h.fetch.mockImplementation(async (url, init) => {
+        if (init?.method !== "GET") return respond(url, init);
+        signal = init.signal;
+        return new Promise<Response>(() => {});
+      });
+      const wait = h.run().catch(e => e);
+      await vi.advanceTimersByTimeAsync(3001);
+      const failure = await wait;
+      expect(failure).toMatchObject({ charged: "unknown", retryable: false, usage: null });
+      expect(failure.billedMicros).toBeUndefined();
+      expect(signal?.aborted).toBe(true);
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("does not convert an unverified zero-cost parent into a free completed call", async () => {
+    const h = harness([reply("No evidence", [], undefined, 0)]);
+    const err = await h.run().catch(e => e);
+    expect(err).toMatchObject({ charged: "unknown", usage: null });
+    expect(err.billedMicros).toBeUndefined();
+    expect(h.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("checks a missing charge once by the same generation and never repeats inference", async () => {
+    const h = harness([discovery(), incomplete(), Response.json({ data: generation })]);
+    await expect(h.run()).rejects.toMatchObject({ charged: true, usage: null, billedMicros: 12310, retryable: false });
+    expect(h.fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["POST", "POST", "GET"]);
+    const [url, init] = h.fetch.mock.calls[2]!;
+    expect(url).toBe("https://openrouter.ai/api/v1/generation?id=" + generation.id);
+    expect(init?.redirect).toBe("manual");
+    expect(init?.body).toBeUndefined();
+    expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/gen-12345|synthetic-staged-key/);
+  });
+
+  it.each([{ id: "gen-other" }, { model: "other/provider" }, { cancelled: true }, { is_byok: true },
+    { usage: 0.5 }, { total_cost: 0, usage: 0 }, { total_cost: "0.02" }])("leaves ambiguous bills pending %j", async patch => {
+    const h = harness([incomplete(), Response.json({ data: { ...generation, ...patch } })]);
+    const error = await h.run().catch(e => e);
+    expect(error).toMatchObject({ charged: "unknown", usage: null });
+    expect(error.billedMicros).toBeUndefined();
+    expect(h.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects bad IDs and untrusted bill responses without accepting a partial amount", async () => {
+    const bad = harness([incomplete("gen-/redirect?token=hidden")]);
+    await expect(bad.run()).rejects.toMatchObject({ charged: "unknown", usage: null });
+    expect(bad.fetch).toHaveBeenCalledOnce();
+    for (const failed of [new Error("offline"), new Response("{}", { status: 302 }), new Response("x".repeat(65537)),
+      new Response("invalid", { status: 200 }), new Response("{}", { status: 404 })]) {
+      const h = harness([discovery(), incomplete(), failed]);
+      const err = await h.run().catch(e => e);
+      expect(err).toMatchObject({ charged: "unknown", usage: null, retryable: false });
+      expect(err.billedMicros).toBeUndefined();
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+    }
+  });
+
+  it("accounts for an incomplete response without treating a price as proof of search", async () => {
+    const h = harness([reply("No search evidence", [], undefined, 0.001234567)]);
+    await expect(h.run()).rejects.toMatchObject({ usage: null, billedMicros: 1235, charged: true, retryable: false });
+    expect(h.fetch).toHaveBeenCalledOnce();
+    const bad = Response.json({ model, usage: { cost: 0.002 } });
+    const later = harness([discovery(), bad]);
+    await expect(later.run()).rejects.toMatchObject({ usage: null, billedMicros: 12000, charged: true });
+    expect(later.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps charges unknown after an uncertain transport, never settles partial usage as the total", async () => {
     const h = harness([discovery(), new Error("Private diagnostic")]);
     await expect(h.run()).rejects.toMatchObject({ usage: null, retryable: false });
     expect(h.fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+it("settles a cost-only error through the actual workflow once without publishing unverified sources", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => reply("missing search count", [], undefined, 0.001234567));
+  const f = await createResearchPublicFixture({ stagedFetch: fetch });
+  try {
+    const mutation = { ...request, mutationId: "incomplete-usage-01" };
+    const response = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+    const { run } = researchSuccessEnvelopeSchema.parse(await response.json());
+    const job = await f.ownedJob("owner-a", run.id);
+    expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+    await f.reopen();
+    expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+    await f.runCron();
+    const restored = await f.dispatch(f.request("/api/intelligence/research/recover", { kind: "start", ...mutation }), "owner-a");
+    const body = await restored.json();
+    expect(researchSuccessEnvelopeSchema.parse(body).run).toMatchObject({ state: "failed", id: run.id });
+    expect(JSON.stringify(body)).not.toMatch(/billedMicros|gen-|usage|missing search count/);
+    expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+      .toEqual({ status: "settled", settled_micros: 1235 });
+    expect(f.siteDb.database.prepare("SELECT reserved_micros,settled_micros FROM ai_budget_buckets").all())
+      .toEqual(Array(2).fill({ reserved_micros: 0, settled_micros: 1235 }));
+    expect(f.businessCounts()).toMatchObject({ research_packages: 0, research_runs: 1, research_site_imports: 1 });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(f.siteKeyReads()).toBe(0);
+    f.setWallNow(f.wallNow() + 60_001);
+    const next = await f.dispatch(f.request("/api/intelligence/research", { ...mutation, mutationId: "retry-allowed-02" }), "owner-a");
+    expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
+  } finally { await f.dispose(); }
+}, 30000);
 
 it("imports a repaired Research job exactly once through the durable workflow, recovery and public API", async () => {
   const { outline, units } = drafts();

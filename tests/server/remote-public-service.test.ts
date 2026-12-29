@@ -1,5 +1,7 @@
 // @vitest-environment node
 
+import { reconciliationSql } from "../../scripts/reconcile-research-hold";
+import { validReceipt } from "../helpers/site-import-fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fingerprint } from "../../app/lib/planning/fingerprint";
 import { D1EntitlementRepository } from "../../app/server/entitlements/d1-entitlement-repository";
@@ -106,6 +108,42 @@ function setup() {
 }
 
 describe("remote public writes", () => {
+  it("permits a manual retry of the budget-denied request after verified settlement without reissuing the original job", async () => {
+    const s = setup();
+    const limits = { userDailyQuota: 1, maximumMicros: 3_500_000, dailyBudgetMicros: 5_000_000, monthlyBudgetMicros: 5_000_000 };
+    s.dependencies.configuration = { ...s.dependencies.configuration, userDailyQuota: 1,
+      budget: { ...s.dependencies.configuration.budget, ...limits, researchMaximumMicros: limits.maximumMicros } };
+    const ownerId = "owner-a";
+    const initial = await s.service.start(ownerId, input, gate);
+    const job = (await s.execution(initial.id))!;
+    const identity = { ownerId, runId: job.runId, requestId: job.requestId, jobId: job.jobId, requestHash: job.requestHash };
+    await s.f.begin.begin({ ...identity, newExecutionAllowed: true });
+    const begun = (await s.execution(initial.id))!;
+    const raw = validReceipt(begun);
+    s.setWall(raw.producedAt + 100);
+    const operations = createSiteBridgeOperations(s.f.db as unknown as D1Database, () => {}, () => raw.producedAt + 100);
+    const result = await operations.imports.complete(identity, { ...raw, outcome: { ...raw.outcome, usage: null, content: "{}" } });
+    expect(result.accounting).toBe("held");
+    const held = (await s.f.budget.readReservation(ownerId, begun.budgetReservationId!))!;
+    s.setWall(NOW + 61_000);
+    const denied = await s.service.start(ownerId, { ...input, mutationId: "budget-denied-follow-up" }, gate);
+    expect(denied).toMatchObject({ state: "failed", failureDetail: "site-budget", retryable: true });
+    expect(s.fetch).toHaveBeenCalledOnce();
+    const sql = reconciliationSql({ receipt: result.receiptHash, evidence: "c".repeat(64), model: raw.outcome.actualModel,
+      first: begun.beganAt! + 5, last: raw.producedAt, created: held.createdAt, updated: held.updatedAt,
+      maximum: limits.maximumMicros, dayVersion: 1, monthVersion: 1, nanoUsd: 1234567 });
+    s.f.db.database.exec("BEGIN; " + sql + " COMMIT;");
+    expect(await s.service.get(ownerId, initial.id)).toMatchObject({ state: "failed" });
+    s.setWall(NOW + 123_000);
+    const retry = await s.service.retry(ownerId, denied.id, "retry-after-reconciliation", gate);
+    expect(retry).toMatchObject({ state: "queued", backgroundAccepted: true });
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+    expect((await s.service.retry(ownerId, denied.id, "retry-after-reconciliation", gate)).id).toBe(retry.id);
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+    expect(s.f.db.database.prepare("SELECT reserved_micros,settled_micros FROM ai_budget_buckets").all())
+      .toEqual(Array(2).fill({ reserved_micros: limits.maximumMicros, settled_micros: 1235 }));
+  });
+
   it("creates a fresh queued run and exposes only reread durable acceptance from one signed submit", async () => {
     const s = setup();
     expect(s.f.readCounts().researchRuns).toBe(0);
