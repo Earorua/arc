@@ -378,6 +378,14 @@ describe("research contracts", () => {
     })).toThrow();
   });
 
+  it("limits draft hints to non-retryable invalid results from an accepted job", () => {
+    const failure = { id: "research-run-1", role: "Analyst", locale: "en-US", state: "failed", backgroundAccepted: true,
+      retryable: false, failureCategory: "invalid-result", failureDetail: "outline-format" };
+    expect(researchRunPublicViewSchema.safeParse(failure).success).toBe(true);
+    for (const invalid of [{ failureDetail: "raw" }, { failureCategory: "timeout" }, { retryable: true }, { backgroundAccepted: false }])
+      expect(researchRunPublicViewSchema.safeParse({ ...failure, ...invalid }).success).toBe(false);
+  });
+
   it("accepts only bounded startup hints on matching failed runs", () => {
     const failure = { id: "research-run-1", role: "Data Product Manager", locale: "en-US", state: "failed",
       retryable: true, failureCategory: "allowance-reached", failureDetail: "site-budget" };

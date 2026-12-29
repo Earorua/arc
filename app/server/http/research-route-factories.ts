@@ -4,6 +4,8 @@ import {
   researchRecoverRequestSchema,
   researchRetryRequestSchema,
   researchRunPublicViewSchema,
+  researchDraftDetailHeader,
+  researchDraftFailureSchema,
   researchStartupDetailHeader,
   researchSuccessEnvelopeSchema,
   researchRequestSchema,
@@ -211,8 +213,9 @@ function responseRun(run: unknown, request: Request): ResearchRunPublicView {
   const parsed = researchRunPublicViewSchema.safeParse(run);
   if (!parsed.success) throw new ResearchRouteUnavailableError();
   const view = parsed.data;
-  if (view.state === "failed" && view.failureDetail && request.headers.get(researchStartupDetailHeader) !== "1") {
-    delete view.failureDetail;
+  if (view.state === "failed" && view.failureDetail) {
+    const header = researchDraftFailureSchema.safeParse(view.failureDetail).success ? researchDraftDetailHeader : researchStartupDetailHeader;
+    if (request.headers.get(header) !== "1") delete view.failureDetail;
   }
   return view;
 }

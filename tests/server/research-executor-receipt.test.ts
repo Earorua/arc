@@ -258,6 +258,20 @@ describe("research executor private provider receipt", () => {
     expect(parsed.grant.requestHash).not.toBe("f".repeat(64));
   });
 
+  it("accepts only a bounded draft hint for a completed search with a non-retryable validation error", async () => {
+    const outcome = errorOutcome({ code: "invalid-transport", charged: true, retryable: false,
+      usage: usage(), draftFailure: "outline-format" });
+    const original = await receipt({ outcome });
+    const metadata = await summarizeBridgeProviderReceipt(original);
+    expect(metadata.outcome).toEqual(outcome);
+    for (const patch of [{ draftFailure: "top-secret" }, { charged: false }, { charged: "unknown" },
+      { retryable: true }, { code: "timeout" }, { usage: null }, { usage: usage({ webSearchRequests: 0 }) }]) {
+      expectReceiptError(() => parseBridgeProviderReceipt({ ...original, outcome: { ...outcome, ...patch } }));
+      expectReceiptError(() => parseBridgeReceiptMetadata({ ...metadata, outcome: { ...outcome, ...patch } }));
+    }
+    expectReceiptError(() => parseBridgeProviderReceipt({ ...original, outcome: responseOutcome({ draftFailure: "outline-format" }) }));
+  });
+
   it("allows positive cost-only evidence exclusively for charged failures without conflicting counters", async () => {
     const original = await receipt({ outcome: errorOutcome({ charged: true, billedMicros: 1235 }) });
     const parsed = parseBridgeProviderReceipt(original);

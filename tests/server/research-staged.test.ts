@@ -122,6 +122,51 @@ describe("production staged Research", () => {
     expect(patch.response_format).toEqual(lessons.response_format);
   });
 
+  it.each(["outline", "arc_outline", "result", "data", "output"])("accepts a single %s envelope only after validating all content", async wrapper => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply({ [wrapper]: outline }), reply({ arc_units: { units } })]);
+    const result = await h.run();
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(result.usage).toMatchObject({ costMicros: 30000, webSearchRequests: 3 });
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    expect(h.bodies()[1].messages[0].content).toContain('{"role":{"id":');
+  });
+
+  it("distinguishes a schema echo from an empty outline without logging untrusted keys", async () => {
+    const invalid = { type: "object", properties: { "private-extra": { type: "string" } }, required: ["private-extra"] };
+    const h = harness([discovery(), reply(invalid)]);
+    await expect(h.run()).rejects.toMatchObject({ draftFailure: "outline-format", retryable: false,
+      usage: { costMicros: 20000, webSearchRequests: 3 } });
+    expect(h.fetch).toHaveBeenCalledTimes(2);
+    const warning = String(h.warn.mock.calls[0]![0]);
+    expect(warning).not.toContain("private-extra");
+    expect(JSON.parse(warning)).toMatchObject({ stage: "outline", shape: "schema-like",
+      diagnostic: { truncated: false, issues: [{ path: "$", code: "unrecognized-keys" },
+        ...["prerequisiteEdges", "resources", "role", "skills", "stages"].map(path => ({ path, code: "invalid-type" }))] } });
+  });
+
+  it("rejects ambiguous, unknown, recursive, incomplete and unsafe envelopes before lesson generation", async () => {
+    const { outline } = drafts();
+    for (const input of [{ result: outline, error: "refused" }, { unknown: outline }, { result: { outline } },
+      { data: [outline] }, { outline: { ...outline, skills: [] } }, { outline, ...outline },
+      { outline: { ...outline, role: { ...outline.role, name: "<script>unsafe</script>" } } }]) {
+      const h = harness([discovery(), reply(input)]);
+      await expect(h.run()).rejects.toMatchObject({ code: "invalid-transport", retryable: false, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it.each(["citation", "access", "graph", "lessons"] as const)("preserves %s checks inside envelopes with a safe failure hint", async reason => {
+    const { outline } = drafts();
+    if (reason === "citation") outline.resources[0]!.id = "ref-99";
+    if (reason === "access") outline.resources[0]!.cost = outline.resources[1]!.cost = "paid";
+    if (reason === "graph") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
+    const h = harness([discovery(), reply({ outline }), reply({ units: [] })]);
+    await expect(h.run()).rejects.toMatchObject({ draftFailure: reason === "graph" ? "outline-skills"
+      : reason === "lessons" ? "lesson-content" : "source-evidence", retryable: false });
+    expect(h.fetch).toHaveBeenCalledTimes(reason === "lessons" ? 3 : 2);
+  });
+
   it("identifies a mirrored role and nested skills without logging content or paying for another call", async () => {
     const { outline } = drafts();
     const nested = {
@@ -307,6 +352,38 @@ describe("production staged Research", () => {
   });
 });
 
+it("recovers the exact outline failure for opted-in clients and settles once without retrying", async () => {
+  const responses = [discovery(), reply({ targetRole: "Private echo", locale: "en-US", notes: "Private diagnostic" })];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
+  const f = await createResearchPublicFixture({ stagedFetch: fetch });
+  try {
+    const mutation = { ...request, mutationId: "malformed-outline-1" };
+    const start = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+    const { run } = researchSuccessEnvelopeSchema.parse(await start.json());
+    const job = await f.ownedJob("owner-a", run.id);
+    expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+    await f.reopen();
+    await f.runCron();
+    const recover = () => f.request("/api/intelligence/research/recover", { kind: "start", ...mutation });
+    const old = recover();
+    old.headers.set("x-arc-research-startup-detail", "1");
+    const legacy = researchSuccessEnvelopeSchema.parse(await (await f.dispatch(old, "owner-a")).json());
+    expect(legacy.run).toMatchObject({ state: "failed", failureCategory: "invalid-result", retryable: false });
+    expect(legacy.run).not.toHaveProperty("failureDetail");
+    const current = recover();
+    current.headers.set("x-arc-research-draft-detail", "1");
+    const body = await (await f.dispatch(current, "owner-a")).json();
+    expect(researchSuccessEnvelopeSchema.parse(body).run).toMatchObject({ state: "failed", failureDetail: "outline-format",
+      failureCategory: "invalid-result", id: run.id, retryable: false });
+    expect(JSON.stringify(body)).not.toMatch(/Private|invalid-transport|usage|targetRole|notes/);
+    expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+      .toEqual({ status: "settled", settled_micros: 20000 });
+    expect(f.businessCounts()).toMatchObject({ research_packages: 0, research_runs: 1, ai_runs: 1, research_site_imports: 1 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(f.workflowCreates()).toBe(1);
+  } finally { await f.dispose(); }
+}, 30000);
+
 it("settles a cost-only error through the actual workflow once without publishing unverified sources", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => reply("missing search count", [], undefined, 0.001234567));
   const f = await createResearchPublicFixture({ stagedFetch: fetch });
@@ -368,7 +445,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v2");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v3");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -379,7 +456,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

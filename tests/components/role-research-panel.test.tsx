@@ -34,6 +34,20 @@ describe("RoleResearchPanel", () => {
     expect(retry).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["outline-format", /outline.*required format/i], ["outline-skills", /skill.*prerequisites/i],
+    ["source-evidence", /verify.*sources/i], ["lesson-content", /lesson.*incomplete/i],
+  ] as const)("explains a verified %s failure without offering to repeat the charge", (failureDetail, expected) => {
+    render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, run: {
+      ...identity, backgroundAccepted: true, state: "failed", retryable: false, failureCategory: "invalid-result", failureDetail,
+    } })} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(expected);
+    expect(alert).toHaveTextContent(/no new plan was created/i);
+    expect(alert).not.toHaveTextContent(/invalid-transport|OpenRouter|D1|JSON|workflow/i);
+    expect(screen.queryByRole("button", { name: "Retry research" })).not.toBeInTheDocument();
+  });
+
   it("describes one invalid result without implying an outage or automatically retrying", () => {
     const retry = vi.fn();
     const p = props({ ...base, retry, state: { kind: "failed", runId: identity.id }, run: {

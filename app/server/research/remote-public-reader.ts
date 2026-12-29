@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { researchRecoverRequestSchema, researchRunPublicViewSchema, type ResearchRunPublicView } from "../../contracts/research";
+import { researchDraftFailureSchema, researchRecoverRequestSchema, researchRunPublicViewSchema, type ResearchRunPublicView } from "../../contracts/research";
 import { canonicalJson, fingerprint } from "../../lib/planning/fingerprint";
 import { parseBridgeBeginGrant } from "./executor/begin";
 import { matchAcceptedProof, matchBridgeMetadata, matchUnsentProof, parseReceiptNotice } from "./executor/bridge-contract";
@@ -136,7 +136,9 @@ function startupDetail(run: ResearchRunRecord, execution: SiteExecutionRecord) {
 
 function publicView(value: unknown, run: ResearchRunRecord, accepted: boolean, execution?: SiteExecutionRecord): ResearchRunPublicView {
   if (value === null || typeof value !== "object") throw unavailable();
-  const detail = !accepted && execution ? startupDetail(run, execution) : undefined;
+  const draft = accepted && execution && execution.beganAt !== null && run.state === "failed"
+    && run.failureCategory === "invalid-result" && !run.retryable ? researchDraftFailureSchema.safeParse(run.errorCode) : null;
+  const detail = draft?.success ? draft.data : !accepted && execution ? startupDetail(run, execution) : undefined;
   const view = researchRunPublicViewSchema.parse({ ...value, backgroundAccepted: accepted,
     ...(detail && { failureDetail: detail }) });
   if (view.id !== run.id || view.role !== run.rawRole || view.locale !== run.locale || view.state !== run.state) throw conflict();

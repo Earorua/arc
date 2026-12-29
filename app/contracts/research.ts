@@ -264,6 +264,10 @@ const needsReviewResearchRunPublicViewSchema = z.object({
 
 export const researchStartupDetailHeader = "x-arc-research-startup-detail";
 
+export const researchDraftDetailHeader = "x-arc-research-draft-detail";
+export const researchDraftFailureSchema = z.enum(["outline-format", "outline-skills", "source-evidence", "lesson-content"]);
+export type ResearchDraftFailure = z.infer<typeof researchDraftFailureSchema>;
+
 export const researchPublicFailureCategorySchema = z.enum([
   "timeout",
   "rate-limited",
@@ -279,13 +283,16 @@ const failedResearchRunPublicViewSchema = z.object({
   state: z.literal("failed"),
   failureCategory: researchPublicFailureCategorySchema,
   retryable: z.boolean(),
-  failureDetail: z.enum(["daily-quota", "site-budget", "start-interrupted", "start-blocked"]).optional(),
+  failureDetail: z.enum(["daily-quota", "site-budget", "start-interrupted", "start-blocked", ...researchDraftFailureSchema.options]).optional(),
 }).strict().refine((run) => {
   if (!run.failureDetail) return true;
+  if (researchDraftFailureSchema.safeParse(run.failureDetail).success) {
+    return !run.retryable && run.backgroundAccepted && run.failureCategory === "invalid-result";
+  }
   const limit = run.failureDetail === "daily-quota" || run.failureDetail === "site-budget";
   return run.retryable && !run.backgroundAccepted
     && run.failureCategory === (limit ? "allowance-reached" : "service-unavailable");
-}, "Startup details require a matching failure before background acceptance");
+}, "Research details require a matching failure and acceptance state");
 
 export const researchRunPublicViewSchema = z.discriminatedUnion("state", [
   activeResearchRunPublicViewSchema,

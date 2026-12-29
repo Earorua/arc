@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { providerUsageSchema, type ProviderUsage } from "../../contracts/research";
+import { providerUsageSchema, type ProviderUsage, type ResearchDraftFailure } from "../../contracts/research";
 import { KIMI_RESEARCH_EXECUTION_POLICY as profile } from "./execution-policy";
 import { failedJobCost } from "./openrouter-billing";
 import { sendResearchCompletion, type ProviderResponseRejectionDiagnostic } from "./openrouter-provider";
@@ -8,7 +8,7 @@ import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as p
 import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { RESEARCH_SEARCH_HOSTS, RESEARCH_SOURCE_AUTHORITY_POLICY } from "./source-authority";
-import { authorUnits, citedMaterials, DraftError, lessonsSchema, outlineSchema, readOutline } from "./staged-drafts";
+import { authorUnits, citedMaterials, DraftError, DraftSchemaError, lessonsSchema, outlineSchema, readOutline } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "lessons" | "completion";
 type Dependencies = {
@@ -30,6 +30,13 @@ const searchPrompt = untrusted + "Use web search before answering. Identify the 
 const outlinePrompt = untrusted + "Design a complete role outline from the cited materials. "
   + "The input targetRole is a job title. In the output, role is an object with id, name and summary. "
   + "Write only role, skills, prerequisiteEdges, stages and resources at the top level. "
+  + "Start with the role object. Use the following structure, replacing every placeholder with a grounded value. "
+  + "Do not wrap the outline or repeat the input, a JSON schema or a coverage report. "
+  + '{"role":{"id":"...","name":"...","summary":"..."},"skills":[{"id":"...","name":"...","category":"...",'
+  + '"importance":"...","why":"...","masteryCriteria":["...","..."],"resourceIds":["ref-N"]}],'
+  + '"prerequisiteEdges":[],"stages":[{"id":"...","name":"...","weeks":1,"outcome":"...","skillIds":["..."]}],'
+  + '"resources":[{"id":"ref-N","title":"...","language":"...","cost":"...","format":"...",'
+  + '"sourceTier":"...","purpose":"...","estimatedMinutes":null}]}. '
   + "Define skills once in the top-level skills array. Use stages[].skillIds to reference them by ID. "
   + "List each prerequisite in prerequisiteEdges as skillId and prerequisiteSkillId. Use [] if none. "
   + "Source URLs, publishers, country, kind and notes are input evidence only. Arc resolves them by resource ID. "
@@ -89,6 +96,25 @@ function addUsage(total: ProviderUsage, usage: ProviderUsage | null) {
   return sum.success ? sum.data : null;
 }
 
+function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undefined {
+  if (error instanceof DraftError) {
+    if (error.reason === "graph") return "outline-skills";
+    if (stage === "lessons" || stage === "completion") return "lesson-content";
+    return "source-evidence";
+  }
+  if (error instanceof SourcePolicyError) {
+    if (["unsafe-url", "unreferenced-url", "unverified-free-access", "unverified-source-authority"].includes(error.code)) {
+      return "source-evidence";
+    }
+    return undefined;
+  }
+  if (error instanceof DraftSchemaError || error instanceof z.ZodError || error instanceof SyntaxError) {
+    if (stage === "outline") return "outline-format";
+    if (stage === "lessons" || stage === "completion") return "lesson-content";
+  }
+  return undefined;
+}
+
 function warn(fields: object) {
   try { console.warn(JSON.stringify({ event: "arc.research.stage-rejected", ...fields })); }
   catch { /* Observation must not change settlement. */ }
@@ -109,16 +135,18 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
   let calls = 0;
   let reported = false;
-  function failure(reason: string, code: ResearchProviderError["code"] = "invalid-transport", error?: unknown): never {
+  function failure(reason: string, code: ResearchProviderError["code"] = "invalid-transport",
+    error?: unknown, draftFailure?: ResearchDraftFailure): never {
     if (!reported) {
       let diagnostic;
       try {
-        if (error instanceof z.ZodError) diagnostic = buildResearchCandidateDiagnostic("schema-rejected", error.issues);
+        const validation = error instanceof DraftSchemaError ? error.validation : error;
+        if (validation instanceof z.ZodError) diagnostic = buildResearchCandidateDiagnostic("schema-rejected", validation.issues);
         else if (error instanceof SyntaxError) diagnostic = buildResearchCandidateDiagnostic("json-syntax");
       } catch { /* Preserve the original failure and the accumulated charge. */ }
-      warn({ stage, reason, calls, diagnostic });
+      warn({ stage, reason, calls, diagnostic, shape: error instanceof DraftSchemaError ? error.shape : undefined });
     }
-    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null });
+    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure });
   }
   function remaining() {
     const elapsed = deps.monoNow() - start;
@@ -216,8 +244,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     return { candidate, content, actualModel, usage: total, annotations: search.annotations };
   } catch (error) {
     if (error instanceof ResearchProviderError) throw error;
-    if (error instanceof DraftError) return failure(error.reason);
-    if (error instanceof SourcePolicyError) return failure(error.code);
-    return failure("invalid-structure", "invalid-transport", error);
+    const reason = error instanceof DraftError ? error.reason
+      : error instanceof SourcePolicyError ? error.code : "invalid-structure";
+    return failure(reason, "invalid-transport", error, draftDetail(stage, error));
   }
 }

@@ -42,9 +42,38 @@ export function citedMaterials(annotations: ProviderCitationAnnotation[]) {
   });
 }
 
+// Unwrap only a single named envelope. Inspect the entire value first. Never
+// select between alternatives, discard siblings, flatten nested skills or invent fields.
+function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outline" | "units"): z.output<T> {
+  const raw = readBoundedResearchJson(JSON.parse(extractResearchJson(content)));
+  let value = raw;
+  let shape = "non-object";
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const keys = Object.keys(raw);
+    const wrappers = kind === "outline" ? ["outline", "arc_outline"] : ["arc_units"];
+    if (keys.length === 1 && [...wrappers, "result", "data", "output"].includes(keys[0]!)) {
+      value = (raw as Record<string, unknown>)[keys[0]!];
+      shape = "wrapped";
+    } else if (keys.includes("properties") || keys.includes("json_schema") || keys.includes("$schema")) {
+      shape = "schema-like";
+    } else if (keys.some(key => ["targetRole", "sources", "notes", "slots"].includes(key))) {
+      shape = "input-like";
+    } else {
+      shape = keys.length === 0 ? "empty" : "object";
+    }
+  }
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new DraftSchemaError(shape, parsed.error);
+  return parsed.data;
+}
+
+export class DraftSchemaError extends Error {
+  constructor(readonly shape: string, readonly validation: z.ZodError) { super("Invalid research draft structure"); }
+}
+
 export function readOutline(content: string, sources: ReturnType<typeof citedMaterials>,
   annotations: ProviderCitationAnnotation[], observedAt: string): Outline {
-  const draft = outlineSchema.parse(readBoundedResearchJson(JSON.parse(extractResearchJson(content))));
+  const draft = parseDraft(content, outlineSchema, "outline");
   const byId = new Map(sources.map(item => [item.id, item]));
   const skills = draft.skills.map(s => ({ ...s, resourceIds: [...new Set(s.resourceIds)] }));
   const resources = draft.resources.map(resource => {
@@ -70,6 +99,8 @@ export function readOutline(content: string, sources: ReturnType<typeof citedMat
       prerequisiteIds: draft.prerequisiteEdges.filter(e => e.skillId === s.id).map(e => e.prerequisiteSkillId) })),
     resources: resources.map(r => ({ ...r, lastVerifiedAt: observedAt })), phases: draft.stages,
   });
+  if (graph.issues.some(issue => issue.code === "free-alternative-required")) throw new DraftError("access");
+  if (graph.issues.some(issue => issue.code === "missing-resource")) throw new DraftError("citation");
   if (!graph.valid) throw new DraftError("graph");
   for (const skill of skills) {
     const linked = resources.filter(r => skill.resourceIds.includes(r.id));
@@ -134,7 +165,7 @@ export async function authorUnits(outline: Outline,
   async function fill(slots: Slot[], patch: boolean) {
     const pending = new Set(slots.map(key));
     const content = await generate(slots, patch);
-    const { units } = envelope.parse(readBoundedResearchJson(JSON.parse(extractResearchJson(content))));
+    const { units } = parseDraft(content, envelope, "units");
     for (const raw of units) {
       const slot = slotSchema.strip().safeParse(raw);
       if (!slot.success) {

@@ -6,6 +6,7 @@ import {
   researchRequestSchema,
   researchRetryRequestSchema,
   researchSuccessEnvelopeSchema,
+  researchDraftDetailHeader,
   researchStartupDetailHeader,
   type ResearchErrorCode,
   type ResearchRecovery,
@@ -121,7 +122,7 @@ export function createResearchClient(options: { fetch?: ArcFetch } = {}): Resear
     try {
       response = await fetcher(path, {
         method: body === undefined ? "GET" : "POST", signal, cache: "no-store", credentials: "include",
-        headers: { [researchStartupDetailHeader]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+        headers: { [researchStartupDetailHeader]: "1", [researchDraftDetailHeader]: "1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
         ...(body === undefined ? {} : { body }),
       });
     } catch {

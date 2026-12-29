@@ -561,7 +561,7 @@ export class D1SiteImportRepository implements SiteImportRepository {
         || mode === "metadata-only" && decision !== null && canonicalJson(decision) !== canonicalJson({
           kind: "failed", quality: null, errorCode: "interrupted", failureCategory: "timeout", retryable: true })
         || mode === "body" && metadata.outcome.kind === "error" && decision !== null
-          && (decision.kind !== "failed" || decision.errorCode !== metadata.outcome.code
+          && (decision.kind !== "failed" || decision.errorCode !== (metadata.outcome.draftFailure ?? metadata.outcome.code)
             || decision.retryable !== metadata.outcome.retryable || decision.quality !== null)
         || run.state === "ready" && phase < 2 || run.state === "needs-review" && phase < 2) throw unavailable();
       if (metadata.outcome.kind === "error") {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_RESEARCH_PACKAGE_JSON_BYTES, researchPublicFailureCategorySchema, type ResearchQualityReport } from "../../contracts/research";
+import { MAX_RESEARCH_PACKAGE_JSON_BYTES, researchDraftFailureSchema, researchPublicFailureCategorySchema, type ResearchQualityReport } from "../../contracts/research";
 import { canonicalJson, deterministicId } from "../../lib/planning/fingerprint";
 import type { ResearchAiRunRecord } from "../ai/gateway";
 import type { BudgetSettlement } from "./budget";
@@ -87,6 +87,8 @@ export function parseSiteImportDecision(input: unknown, originalContext: Researc
         || bytes(JSON.stringify(quality)) > QUALITY_MAX)) unavailable();
       if (fields.errorCode === "invalid-result") {
         if (fields.failureCategory !== "invalid-result" || !fields.retryable || quality === null) unavailable();
+      } else if (researchDraftFailureSchema.safeParse(fields.errorCode).success) {
+        if (!isStagedPrompt(context.promptVersion) || fields.failureCategory !== "invalid-result" || fields.retryable || quality !== null) unavailable();
       } else if (fields.errorCode === "interrupted") {
         if (fields.failureCategory !== "timeout" || !fields.retryable || quality !== null) unavailable();
       } else if (fields.errorCode === "result-too-large") {
@@ -203,7 +205,7 @@ export function prepareSiteImport(input: SiteExecutionRecord, rawReceipt: unknow
   if (outcome.kind === "error" && outcome.charged === false && outcome.usage !== null
     && outcome.usage.costMicros !== 0) unavailable();
   const decision: SiteImportDecision = outcome.kind === "error"
-    ? parseSiteImportDecision({ kind: "failed", quality: null, errorCode: outcome.code,
+    ? parseSiteImportDecision({ kind: "failed", quality: null, errorCode: outcome.draftFailure ?? outcome.code,
         failureCategory: categories[outcome.code], retryable: outcome.retryable }, context)
     : validateResponse(outcome, context);
   const audit: ResearchAiRunRecord = {

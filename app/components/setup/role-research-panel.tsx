@@ -23,7 +23,12 @@ const issueCopy: Record<ResearchIssueCode, string> = {
   "minute-mismatch": "Time estimates for some learning steps need review.",
   "unsafe-content": "Some research content cannot be used safely.",
 };
-const startupCopy: Record<NonNullable<Extract<ResearchRunPublicView, { state: "failed" }>["failureDetail"]>, string> = {
+const planUnchanged = "No new plan was created. Your saved plans and learning records are unchanged.";
+const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { state: "failed" }>["failureDetail"]>, string> = {
+  "outline-format": "The generated outline didn’t match the required format. " + planUnchanged,
+  "outline-skills": "Arc couldn’t confirm the skill sequence and prerequisites in the outline. " + planUnchanged,
+  "source-evidence": "Arc couldn’t verify the course sources or access requirements for this role. " + planUnchanged,
+  "lesson-content": "The generated lessons were incomplete or didn’t match the outline. " + planUnchanged,
   "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC, or use the curated path.",
   "site-budget": "Arc couldn’t reserve enough of the site’s research budget to start this request. Try again later or use the curated path.",
   "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again, or use the curated path.",
@@ -96,7 +101,7 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
       </div>}
     </div>
     {run?.state === "needs-review" && <div role="alert"><ul>{run.quality.issueCodes.map((issue) => <li key={issue}>{issueCopy[issue]}</li>)}</ul></div>}
-    {run?.state === "failed" && <p role="alert">{run.failureDetail ? startupCopy[run.failureDetail] : failureCopy[run.failureCategory]}</p>}
+    {run?.state === "failed" && <p role="alert">{run.failureDetail ? failureDetailCopy[run.failureDetail] : failureCopy[run.failureCategory]}</p>}
     {showError && <p role="alert">{error.name === "LocalResearchStorageError" ? "Arc could not save recovery information on this device. Allow device storage and try again." : localizedErrors[error.message] ?? error.message}</p>}
     {requestId && (showError || terminal) && <details className="research-diagnostics"><summary>Details</summary><p className="research-request-id">Request ID: {requestId}</p></details>}
     <div className="setup-actions research-actions">
