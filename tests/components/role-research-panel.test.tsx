@@ -36,6 +36,7 @@ describe("RoleResearchPanel", () => {
 
   it.each([
     ["outline-format", /outline.*required format/i], ["outline-skills", /skill.*prerequisites/i],
+    ["unverified-free-access", /trial or limited/i], ["missing-free-alternative", /free alternative.*same skill/i],
     ["source-evidence", /verify.*sources/i], ["lesson-content", /lesson.*incomplete/i],
   ] as const)("explains a verified %s failure without offering to repeat the charge", (failureDetail, expected) => {
     render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, run: {
@@ -172,6 +173,16 @@ describe("RoleResearchPanel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Research took longer than expected.");
     expect(Boolean(screen.queryByRole("button", { name: "Retry research" }))).toBe(retryable);
   });
+  it("keeps a stable Research ID separate from the latest HTTP request in Details", async () => {
+    render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed", runId: identity.id }, requestId: "status-request", run: {
+      ...identity, backgroundAccepted: true, state: "failed", retryable: false, failureCategory: "invalid-result", failureDetail: "source-evidence",
+    } })} />);
+    expect(screen.getByText("Research ID: " + identity.id)).not.toBeVisible();
+    await userEvent.setup().click(screen.getByText("Details", { selector: "summary" }));
+    expect(screen.getByText("Research ID: " + identity.id)).toBeVisible();
+    expect(screen.getByText("Request ID: status-request")).toBeVisible();
+  });
+
   it("keeps recovery visible and request diagnostics collapsed until requested", async () => {
     render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, error: new ResearchClientError("RESEARCH_UNAVAILABLE", "request-safe"), requestId: "request-safe" })} />);
     expect(screen.getByRole("alert")).toHaveTextContent("The research service is temporarily unavailable.");

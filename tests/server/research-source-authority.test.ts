@@ -20,6 +20,11 @@ function check(value: ReturnType<typeof sample>) {
 describe("learning publisher authority", () => {
   it.each([
     ["https://www.woshipm.com/online/3569229.html", "人人都是产品经理"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/projects/example/", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/lectures/99-unknown.pdf", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/calendar.html.evil", "Stanford University"],
+    ["https://hci.stanford.edu.evil.com/courses/cs147/2026/au/", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/", "MIT"],
     ["https://www.woshipm.com/online/3569229.html", "MIT"],
     ["https://unknown-academy.com/course/data", "Stanford University"],
     ["https://ocw.mit.edu.evil.com/courses/data", "MIT"],
@@ -45,6 +50,11 @@ describe("learning publisher authority", () => {
   it.each([
     ["https://ocw.mit.edu/courses/15-060-data-models-and-decisions-fall-2014/", "MIT OpenCourseWare"],
     ["https://cs50.harvard.edu/x/", "Harvard University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/calendar.html", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/lectures/02-design-discovery.pdf", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/lectures/12-heuristic-evaluation.pdf", "Stanford University"],
+    ["https://hci.stanford.edu/courses/cs147/2026/au/lectures/14-usability-testing.pdf", "Stanford University"],
     ["https://see.stanford.edu/Course/CS229", "Stanford University"],
     ["https://oyc.yale.edu/economics/econ-252-11", "Yale University"],
     ["https://developers.google.com/machine-learning/crash-course", "Google"],

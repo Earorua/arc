@@ -93,6 +93,93 @@ describe("production staged Research", () => {
       expect(h.fetch).toHaveBeenCalledTimes(2);
     });
 
+  it.each(["paid", "mixed"] as const)("removes an uncovered %s primary only from affected skills", async cost => {
+    const { outline, units } = drafts();
+    // The first skill has two primary materials, the second has a proper alternative.
+    const shared = outline.resources[2]!;
+    shared.cost = cost;
+    outline.skills[0]!.resourceIds = ["ref-1", shared.id];
+    outline.resources.splice(1, 1);
+    const h = harness([discovery(), reply(outline), reply({ units })]);
+    const result = await h.run();
+    const candidate = result.candidate!;
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    expect(result.usage?.costMicros).toBe(30000);
+    expect(candidate.skills[0]!.resourceIds).toEqual(["ref-1"]);
+    expect(candidate.resources.find(r => r.id === shared.id)).toMatchObject({ cost, purpose: "primary", skillIds: ["product-analytics"] });
+    expect(candidate.evidence.some(e => e.skillId === "data-modeling" && e.resourceId === shared.id)).toBe(false);
+    expect(candidate.unitTemplates.filter(u => u.skillId === "product-analytics")
+      .every(u => u.alternativeResourceIds.includes("ref-4"))).toBe(true);
+    expect(validateResearchCandidate(candidate, result.annotations, context)).toMatchObject({ ready: true });
+    const lessonInput = JSON.parse(h.bodies()[2].messages[1].content);
+    expect(lessonInput.skills[0].resourceIds).toEqual(["ref-1"]);
+    expect(lessonInput.resources.find((r: { id: string }) => r.id === shared.id).skillIds).toEqual(["product-analytics"]);
+  });
+
+  it("drops a redundant trial with duplicate citation titles and preserves the full audit trail", async () => {
+    const { outline, units } = drafts();
+    outline.resources[3]!.format = "course";
+    const annotations = [...validAnnotations, { ...validAnnotations[3]!, url: validAnnotations[3]!.url + "?utm_source=test", title: "Free trial" }];
+    const h = harness([reply("grounded notes", annotations, 2), reply(outline), reply({ units })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    expect(result.annotations).toHaveLength(annotations.length);
+    expect(result.candidate!.resources.some(r => r.id === "ref-4")).toBe(false);
+    expect(result.candidate!.skills[1]!.resourceIds).toEqual(["ref-3"]);
+    expect(result.candidate!.evidence).toHaveLength(5);
+    expect(h.bodies()[2].messages[1].content).not.toContain("ref-4");
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it.each(["conditional", "no-alternative", "trial-alternative", "unlinked", "reference"] as const)(
+    "stops without extra calls if no safe primary remains (%s)", async problem => {
+      const { outline } = drafts();
+      const source = outline.resources[2]!;
+      const other = outline.resources[3]!;
+      source.cost = "mixed";
+      if (problem === "conditional") Object.assign(source, { title: "Private course — free for 7 days", format: "course", cost: "free" });
+      if (problem === "trial-alternative") Object.assign(other, { title: "Private course — free trial", format: "practice" });
+      if (problem === "no-alternative") other.cost = "paid";
+      if (problem === "reference") other.purpose = "reference";
+      if (problem === "unlinked") {
+        outline.skills[1]!.resourceIds = [source.id];
+        outline.skills[0]!.resourceIds.push(other.id);
+      }
+      const h = harness([discovery(), reply(outline)]);
+      const detail = problem === "conditional" || problem === "trial-alternative" ? "unverified-free-access" : "missing-free-alternative";
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: detail, retryable: false, charged: true, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(String(h.warn.mock.calls[0]![0]))).toMatchObject({ stage: "outline", reason: detail, calls: 2 });
+      expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/Private course|https:|product-analytics|ref-3/);
+    });
+
+  it("never repairs away the only core authority or an unknown source", async () => {
+    for (const mutation of ["core", "unseen", "duplicate"]) {
+      const { outline } = drafts();
+      Object.assign(outline.resources[3]!, { purpose: "primary", cost: "paid", sourceTier: "institutional" });
+      if (mutation === "core") outline.resources[2]!.sourceTier = "practitioner";
+      if (mutation === "unseen") outline.skills[1]!.resourceIds.push("ref-99");
+      if (mutation === "duplicate") outline.resources.push({ ...outline.resources[3]! });
+      const h = harness([discovery(), reply(outline)]);
+      await expect(h.run()).rejects.toMatchObject({ retryable: false, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("searches for accessible teaching and makes free alternatives explicit for each skill", async () => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units })]);
+    await h.run();
+    const [search, plan] = h.bodies();
+    expect(search.tools[0].parameters.allowed_domains).toContain("hci.stanford.edu");
+    expect(search.messages[0].content).toContain("hci.stanford.edu");
+    expect(plan.messages[0].content).toContain("hci.stanford.edu");
+    expect(search.messages[0].content).toContain("free trials");
+    expect(plan.messages[0].content).toContain("purpose=alternative");
+    expect(plan.messages[0].content).toContain("cost=free");
+    expect(plan.messages[0].content).toContain("same skill");
+  });
+
   it("supplies each generation with its exact output contract, including a partial lesson patch", async () => {
     const { outline, units } = drafts();
     const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }), reply({ units: units.slice(0, 1) })]);
@@ -163,7 +250,7 @@ describe("production staged Research", () => {
     if (reason === "graph") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
     const h = harness([discovery(), reply({ outline }), reply({ units: [] })]);
     await expect(h.run()).rejects.toMatchObject({ draftFailure: reason === "graph" ? "outline-skills"
-      : reason === "lessons" ? "lesson-content" : "source-evidence", retryable: false });
+      : reason === "access" ? "missing-free-alternative" : reason === "lessons" ? "lesson-content" : "source-evidence", retryable: false });
     expect(h.fetch).toHaveBeenCalledTimes(reason === "lessons" ? 3 : 2);
   });
 
@@ -352,6 +439,44 @@ describe("production staged Research", () => {
   });
 });
 
+it.each(["unverified-free-access", "missing-free-alternative"] as const)(
+  "preserves %s on recovery and downgrades safely for older clients", async detail => {
+    const { outline } = drafts();
+    if (detail === "unverified-free-access") {
+      Object.assign(outline.resources[2]!, { title: "Synthetic trial — free for 7 days", format: "course" });
+    } else {
+      outline.resources[0]!.cost = "paid";
+      outline.resources[1]!.purpose = "reference";
+    }
+    const responses = [discovery(), reply(outline)];
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
+    const f = await createResearchPublicFixture({ stagedFetch: fetch });
+    try {
+      const mutation = { ...request, mutationId: "source-access-summary-01" };
+      const start = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+      const { run } = researchSuccessEnvelopeSchema.parse(await start.json());
+      const job = await f.ownedJob("owner-a", run.id);
+      expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+      await f.reopen();
+      await f.runCron();
+      for (const version of ["2", "1", "unrecognized"]) {
+        const recovery = f.request("/api/intelligence/research/recover", { kind: "start", ...mutation });
+        recovery.headers.set("x-arc-research-draft-detail", version);
+        const body = await (await f.dispatch(recovery, "owner-a")).json();
+        const restored = researchSuccessEnvelopeSchema.parse(body).run;
+        expect(restored).toMatchObject({ state: "failed", failureCategory: "invalid-result", retryable: false, id: run.id });
+        if (version === "unrecognized") expect(restored).not.toHaveProperty("failureDetail");
+        else expect(restored).toMatchObject({ failureDetail: version === "2" ? detail : "source-evidence" });
+        expect(JSON.stringify(body)).not.toMatch(/Synthetic trial|invalid-transport|usage|ref-3/);
+      }
+      expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+        .toEqual({ status: "settled", settled_micros: 20000 });
+      expect(f.businessCounts()).toMatchObject({ research_packages: 0, ai_runs: 1, research_runs: 1, research_site_imports: 1 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(f.workflowCreates()).toBe(1);
+    } finally { await f.dispose(); }
+  }, 30000);
+
 it("recovers the exact outline failure for opted-in clients and settles once without retrying", async () => {
   const responses = [discovery(), reply({ targetRole: "Private echo", locale: "en-US", notes: "Private diagnostic" })];
   const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
@@ -445,7 +570,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v3");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v4");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -456,7 +581,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

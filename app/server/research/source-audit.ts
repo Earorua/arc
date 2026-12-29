@@ -82,7 +82,10 @@ export type ResearchSourceCoverageDiagnostic = Readonly<{
 export type ResearchSourceCoverageObserver = (diagnostic: ResearchSourceCoverageDiagnostic) => unknown;
 
 export function auditResearchSources(candidate: ResearchCandidate, annotations: unknown, observedAt: string,
-  onCoverage?: ResearchSourceCoverageObserver): { sources: AuditedSource[]; unverifiedFreeAccess: boolean; unverifiedSourceAuthority: boolean } {
+  onCoverage?: ResearchSourceCoverageObserver): {
+    sources: AuditedSource[]; unverifiedFreeAccess: boolean; unverifiedFreeResourceIds: ReadonlySet<string>;
+    unverifiedSourceAuthority: boolean;
+  } {
   if (!calendarDateSchema.safeParse(observedAt).success) throw new SourcePolicyError("invalid-schema");
   const parsed = annotationListSchema.safeParse(readBoundedResearchJson(annotations));
   if (!parsed.success) throw new SourcePolicyError("invalid-schema");
@@ -112,7 +115,7 @@ export function auditResearchSources(candidate: ResearchCandidate, annotations: 
   }
 
   const sources: AuditedSource[] = [];
-  let unverifiedFreeAccess = false;
+  const unverifiedFreeResourceIds = new Set<string>();
   let unverifiedSourceAuthority = false;
   const seen = new Set<string>();
   for (const resource of candidate.resources) {
@@ -122,7 +125,7 @@ export function auditResearchSources(candidate: ResearchCandidate, annotations: 
     if (!hasVerifiedLearningAuthority({ ...resource, url: canonicalUrl })) unverifiedSourceAuthority = true;
     if (resource.cost === "free" && (resource.format === "course" || resource.format === "practice")
       && (hasConditionalFreeOffer(resource.title) || conditionalAccessUrls.has(canonicalUrl))) {
-      unverifiedFreeAccess = true;
+      unverifiedFreeResourceIds.add(resource.id);
     }
     if (seen.has(canonicalUrl)) continue;
     seen.add(canonicalUrl);
@@ -131,7 +134,7 @@ export function auditResearchSources(candidate: ResearchCandidate, annotations: 
       citationHash: fingerprint({ canonicalUrl }),
     });
   }
-  return { sources, unverifiedFreeAccess, unverifiedSourceAuthority };
+  return { sources, unverifiedFreeAccess: unverifiedFreeResourceIds.size > 0, unverifiedFreeResourceIds, unverifiedSourceAuthority };
 }
 
 /** Snapshot untrusted JSON before schema parsing: never invoke getters/toJSON or retain controls. */

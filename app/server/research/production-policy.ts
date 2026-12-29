@@ -100,12 +100,13 @@ export const RESEARCH_CONFIGURATION_VERSIONS = Object.freeze({
 });
 
 export const STAGED_VERSIONS = Object.freeze({
-  ...RESEARCH_CONFIGURATION_VERSIONS, promptVersion: "research-staged-v3", modelConfigVersion: "research-staged-model-v1",
+  ...RESEARCH_CONFIGURATION_VERSIONS, promptVersion: "research-staged-v4", modelConfigVersion: "research-staged-model-v1",
 });
 
-// Admission and recovery must enforce search for in-flight v1 and v2 jobs as well.
+// In-flight jobs retain the search requirement across prompt upgrades.
 export function isStagedPrompt(version: string) {
-  return version === "research-staged-v1" || version === "research-staged-v2" || version === STAGED_VERSIONS.promptVersion;
+  return version === "research-staged-v1" || version === "research-staged-v2"
+    || version === "research-staged-v3" || version === STAGED_VERSIONS.promptVersion;
 }
 
 const POLICY = Object.freeze({

@@ -214,8 +214,14 @@ function responseRun(run: unknown, request: Request): ResearchRunPublicView {
   if (!parsed.success) throw new ResearchRouteUnavailableError();
   const view = parsed.data;
   if (view.state === "failed" && view.failureDetail) {
-    const header = researchDraftFailureSchema.safeParse(view.failureDetail).success ? researchDraftDetailHeader : researchStartupDetailHeader;
-    if (request.headers.get(header) !== "1") delete view.failureDetail;
+    if (researchDraftFailureSchema.safeParse(view.failureDetail).success) {
+      const version = request.headers.get(researchDraftDetailHeader);
+      if (version === "1") {
+        if (view.failureDetail === "unverified-free-access" || view.failureDetail === "missing-free-alternative") {
+          view.failureDetail = "source-evidence";
+        }
+      } else if (version !== "2") delete view.failureDetail;
+    } else if (request.headers.get(researchStartupDetailHeader) !== "1") delete view.failureDetail;
   }
   return view;
 }

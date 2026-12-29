@@ -28,6 +28,8 @@ const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { sta
   "outline-format": "The generated outline didn’t match the required format. " + planUnchanged,
   "outline-skills": "Arc couldn’t confirm the skill sequence and prerequisites in the outline. " + planUnchanged,
   "source-evidence": "Arc couldn’t verify the course sources or access requirements for this role. " + planUnchanged,
+  "unverified-free-access": "A course marked as free appears to have trial or limited access. " + planUnchanged,
+  "missing-free-alternative": "A course requiring payment had no verified free alternative for the same skill. " + planUnchanged,
   "lesson-content": "The generated lessons were incomplete or didn’t match the outline. " + planUnchanged,
   "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC, or use the curated path.",
   "site-budget": "Arc couldn’t reserve enough of the site’s research budget to start this request. Try again later or use the curated path.",
@@ -103,7 +105,11 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
     {run?.state === "needs-review" && <div role="alert"><ul>{run.quality.issueCodes.map((issue) => <li key={issue}>{issueCopy[issue]}</li>)}</ul></div>}
     {run?.state === "failed" && <p role="alert">{run.failureDetail ? failureDetailCopy[run.failureDetail] : failureCopy[run.failureCategory]}</p>}
     {showError && <p role="alert">{error.name === "LocalResearchStorageError" ? "Arc could not save recovery information on this device. Allow device storage and try again." : localizedErrors[error.message] ?? error.message}</p>}
-    {requestId && (showError || terminal) && <details className="research-diagnostics"><summary>Details</summary><p className="research-request-id">Request ID: {requestId}</p></details>}
+    {(terminal || (requestId && showError)) && <details className="research-diagnostics">
+      <summary>Details</summary>
+      {terminal && <p className="research-request-id">Research ID: {run.id}</p>}
+      {requestId && <p className="research-request-id">Request ID: {requestId}</p>}
+    </details>}
     <div className="setup-actions research-actions">
       {canStart && <button className="setup-next research-action" onClick={onStart} type="button">Research this role</button>}
       {run?.state === "ready" && <button className="setup-next research-action" disabled={busy} onClick={() => onUse(run.id)} type="button">Use research results</button>}

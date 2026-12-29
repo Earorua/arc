@@ -14,7 +14,7 @@ type Authority = {
 // bounded initial catalog, not a claim that every page is current, free or relevant.
 // Add publishers only with an official provenance check; never trust model labels,
 // an entire marketplace, arbitrary university subdomains or community content.
-const authorities: readonly Authority[] = [
+const legacyPromptAuthorities: readonly Authority[] = [
   { publisher: "MIT", publisherCountry: "US", aliases: ["MIT", "MIT OpenCourseWare", "MIT OCW", "Massachusetts Institute of Technology", "麻省理工学院"], hosts: ["ocw.mit.edu", "www.ocw.mit.edu"], path: /^\/courses\/[^/]+(?:\/|$)/u, kind: "university-course", scope: "/courses/<course>/" },
   { publisher: "Harvard University", publisherCountry: "US", aliases: ["Harvard", "Harvard University", "Harvard CS50", "CS50", "哈佛大学"], hosts: ["cs50.harvard.edu"], path: /^\/(?:x|ai|python|sql|web|r|business|cybersecurity)\/(?:$|[^~])/u, kind: "university-course", scope: "/x/, /ai/, /python/, /sql/, /web/, /r/, /business/, /cybersecurity/" },
   { publisher: "Stanford University", publisherCountry: "US", aliases: ["Stanford", "Stanford University", "Stanford Engineering Everywhere", "Stanford SEE", "Stanford CS229", "斯坦福大学"], hosts: ["see.stanford.edu"], path: /^\/Course\/[a-z]+\d+(?:\/|$)/iu, kind: "university-course", scope: "/Course/<course-code>" },
@@ -28,6 +28,15 @@ const authorities: readonly Authority[] = [
   { publisher: "dbt Labs", publisherCountry: "US", aliases: ["dbt", "dbt Labs", "dbt Developer Hub"], hosts: ["docs.getdbt.com"], path: /^\/(?:docs|guides|best-practices|reference)\/[^/]+(?:\/|$)/u, kind: "official-reference", scope: "/docs/, /guides/, /best-practices/, /reference/ (dbt-specific instruction only)" },
   { publisher: "Kimball Group", publisherCountry: "US", aliases: ["Kimball Group", "The Kimball Group", "Ralph Kimball"], hosts: ["www.kimballgroup.com", "kimballgroup.com"], path: /^\/data-warehouse-business-intelligence-resources\/kimball-techniques(?:\/|$)/u, kind: "official-reference", scope: "/data-warehouse-business-intelligence-resources/kimball-techniques/ (original dimensional modeling reference)" },
   { publisher: "Alibaba Cloud", publisherCountry: "CN", aliases: ["Alibaba Cloud", "Alibaba Cloud Academy", "阿里云", "阿里云学院"], hosts: ["edu.alibabacloud.com"], path: /^\/course\/\d+(?:\/info)?\/?$/u, kind: "company-course", scope: "/course/<id> or /course/<id>/info (official Academy course; keep the exact searched URL and verify lessons and separate cloud-service costs)" },
+];
+
+const authorities: readonly Authority[] = [
+  ...legacyPromptAuthorities,
+  // CS147 also hosts student projects. Only the reviewed course and teaching files qualify.
+  { publisher: "Stanford University", publisherCountry: "US", aliases: ["Stanford", "Stanford University", "Stanford CS147", "Stanford CS 147", "斯坦福大学"],
+    hosts: ["hci.stanford.edu"],
+    path: /^\/courses\/cs147\/2026\/au\/(?:calendar\.html|lectures\/(?:02-design-discovery|12-heuristic-evaluation|14-usability-testing)\.pdf)?$/u,
+    kind: "university-course", scope: "/courses/cs147/2026/au/ (course page, calendar.html and lectures/02-design-discovery.pdf, 12-heuristic-evaluation.pdf, 14-usability-testing.pdf only)" },
 ];
 
 export const RESEARCH_SEARCH_HOSTS = Object.freeze([...new Set(authorities.flatMap(item => item.hosts))]);
@@ -53,11 +62,14 @@ export function hasVerifiedLearningAuthority(resource: ResearchCandidateResource
     && (authority.kind !== "official-reference" || (resource.format !== "course" && resource.format !== "practice")));
 }
 
-// The exact catalog used by validation also guides search, so the provider does
-// not have to guess which publishers or teaching surfaces the app can verify.
-export const RESEARCH_SOURCE_AUTHORITY_POLICY = "Learning-resource authority is mandatory for every primary, alternative and reference resource. "
+// The single-call provider pins its request bytes. Only the versioned staged
+// provider gets new retrieval guidance. Both paths check the full catalog.
+const authorityPolicy = (catalog: readonly Authority[]) => "Learning-resource authority is mandatory for every primary, alternative and reference resource. "
   + "Prefer free open courses from leading universities in the United States for foundations. For official company courses, prefer US-headquartered technology companies first, then leading Chinese technology companies. Both free and paid company courses are eligible; verify their actual cost and access. This is a preference among comparably suitable courses: relevance, level and accessible teaching content take precedence over geography. Publisher country is independent of course language, URL locale and hosting location; use the verified catalog metadata, never infer nationality from an English name or a .com/.cn address. Match the actual skill and prerequisites; never add a prestigious but irrelevant course. "
   + "Use only the verified publisher and teaching/reference surfaces below, with the listed publisher label. Official technical references supplement courses where appropriate; they are not substitutes for a missing course syllabus. "
   + "Reject woshipm.com training, unverified bootcamps, marketing enrollment pages, unofficial mirrors, personal/community posts and course aggregators. Coursera, edX or YouTube alone does not establish the course publisher; use a verified official teaching entry instead. "
   + "A catalog match is publisher provenance only: still verify actual lessons, current access, cost and relevance. Paid company courses are allowed with truthful cost=paid or mixed and a verified free alternative. Do not invent a URL to fit this catalog. If credible coverage is unavailable, preserve the gap for review. "
-  + JSON.stringify(authorities.map(({ publisher, publisherCountry, hosts, scope, kind }) => ({ publisher, publisherCountry, hosts, scope, kind })));
+  + JSON.stringify(catalog.map(({ publisher, publisherCountry, hosts, scope, kind }) => ({ publisher, publisherCountry, hosts, scope, kind })));
+
+export const RESEARCH_SOURCE_AUTHORITY_POLICY = authorityPolicy(legacyPromptAuthorities);
+export const STAGED_SOURCE_AUTHORITY_POLICY = authorityPolicy(authorities);

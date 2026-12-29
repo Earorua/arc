@@ -265,7 +265,9 @@ const needsReviewResearchRunPublicViewSchema = z.object({
 export const researchStartupDetailHeader = "x-arc-research-startup-detail";
 
 export const researchDraftDetailHeader = "x-arc-research-draft-detail";
-export const researchDraftFailureSchema = z.enum(["outline-format", "outline-skills", "source-evidence", "lesson-content"]);
+export const researchDraftFailureSchema = z.enum([
+  "outline-format", "outline-skills", "source-evidence", "lesson-content", "unverified-free-access", "missing-free-alternative",
+]);
 export type ResearchDraftFailure = z.infer<typeof researchDraftFailureSchema>;
 
 export const researchPublicFailureCategorySchema = z.enum([

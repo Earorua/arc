@@ -26,7 +26,8 @@ type Slot = z.infer<typeof slotSchema>;
 type Outline = Omit<ResearchCandidate, "unitTemplates">;
 
 export class DraftError extends Error {
-  constructor(readonly reason: "no-sources" | "citation" | "authority" | "access" | "graph"
+  constructor(readonly reason: "no-sources" | "citation" | "authority" | "graph"
+    | "unverified-free-access" | "missing-free-alternative"
     | "incomplete" | "unexpected-slot" | "invalid-patch") { super("Research draft rejected"); }
 }
 
@@ -71,45 +72,72 @@ export class DraftSchemaError extends Error {
   constructor(readonly shape: string, readonly validation: z.ZodError) { super("Invalid research draft structure"); }
 }
 
+// A source can be shared. Remove only links that cannot be used for this
+// particular skill. Never promote a reference, copy a link or change a price.
+function filterAccess(skills: Outline["skills"], resources: Outline["resources"], restricted: ReadonlySet<string>) {
+  const byId = new Map(resources.map(resource => [resource.id, resource]));
+  if (byId.size !== resources.length) throw new DraftError("graph");
+  const kept = skills.map(skill => {
+    const linked = skill.resourceIds.map(id => {
+      const resource = byId.get(id);
+      if (!resource) throw new DraftError("citation");
+      return resource;
+    });
+    const usable = linked.filter(r => !restricted.has(r.id));
+    const hasAlternative = usable.some(r => r.purpose === "alternative" && r.cost === "free");
+    const remaining = usable.filter(r => r.purpose !== "primary" || r.cost === "free" || hasAlternative);
+    if (!remaining.some(r => r.purpose === "primary")) {
+      if (linked.some(r => r.purpose !== "reference" && restricted.has(r.id))) throw new DraftError("unverified-free-access");
+      if (usable.length !== remaining.length) throw new DraftError("missing-free-alternative");
+      throw new DraftError("incomplete");
+    }
+    return { ...skill, resourceIds: remaining.map(r => r.id) };
+  });
+  const used = resources.flatMap(resource => {
+    const skillIds = kept.filter(s => s.resourceIds.includes(resource.id)).map(s => s.id);
+    return skillIds.length ? [{ ...resource, skillIds }] : [];
+  });
+  return { skills: kept, resources: used };
+}
+
 export function readOutline(content: string, sources: ReturnType<typeof citedMaterials>,
   annotations: ProviderCitationAnnotation[], observedAt: string): Outline {
   const draft = parseDraft(content, outlineSchema, "outline");
   const byId = new Map(sources.map(item => [item.id, item]));
-  const skills = draft.skills.map(s => ({ ...s, resourceIds: [...new Set(s.resourceIds)] }));
-  const resources = draft.resources.map(resource => {
+  const proposed = draft.skills.map(s => ({ ...s, resourceIds: [...new Set(s.resourceIds)] }));
+  const resolved = draft.resources.map(resource => {
     const source = byId.get(resource.id);
     if (!source) throw new DraftError("citation");
-    const skillIds = skills.filter(s => s.resourceIds.includes(resource.id)).map(s => s.id);
+    const skillIds = proposed.filter(s => s.resourceIds.includes(resource.id)).map(s => s.id);
     return researchCandidateResourceSchema.parse({ ...resource, provider: source.publisher, url: source.url, skillIds });
   });
+  // Resolve and audit every proposed source first, including duplicate citation
+  // titles. Only access issues can be recovered by removing redundant links.
+  const audit = auditResearchSources({ ...draft, resources: resolved, evidence: [], unitTemplates: [] }, annotations, observedAt);
+  if (audit.unverifiedSourceAuthority) throw new DraftError("authority");
+  const { skills, resources } = filterAccess(proposed, resolved, audit.unverifiedFreeResourceIds);
   const evidence = skills.flatMap(s => s.resourceIds.map(resourceId => ({ skillId: s.id, resourceId })))
     .map((pair, i) => ({ ...pair, id: "evidence-" + (i + 1) }));
-  const outline = { ...draft, skills, resources, evidence };
-  // Keep all original titles, including duplicate URLs with conditional offers.
-  const audit = auditResearchSources({ ...outline, unitTemplates: [] }, annotations, observedAt);
-  if (audit.unverifiedSourceAuthority) throw new DraftError("authority");
-  if (audit.unverifiedFreeAccess) throw new DraftError("access");
   const ids = new Set(skills.map(s => s.id));
-  const coverage = outline.stages.flatMap(stage => stage.skillIds);
+  const coverage = draft.stages.flatMap(stage => stage.skillIds);
   if (evidence.length > 512 || coverage.length !== skills.length || new Set(coverage).size !== skills.length
-    || outline.prerequisiteEdges.some(e => !ids.has(e.skillId) || !ids.has(e.prerequisiteSkillId))) throw new DraftError("graph");
+    || draft.prerequisiteEdges.some(e => !ids.has(e.skillId) || !ids.has(e.prerequisiteSkillId))) throw new DraftError("graph");
   const graph = validateRoleBlueprint({
     ...draft.role, version: "2026.09.1", status: "ready", updatedAt: observedAt, languagePolicy: "english-first",
     skills: skills.map(s => ({ ...s, confidence: 0.75,
       prerequisiteIds: draft.prerequisiteEdges.filter(e => e.skillId === s.id).map(e => e.prerequisiteSkillId) })),
     resources: resources.map(r => ({ ...r, lastVerifiedAt: observedAt })), phases: draft.stages,
   });
-  if (graph.issues.some(issue => issue.code === "free-alternative-required")) throw new DraftError("access");
+  if (graph.issues.some(issue => issue.code === "free-alternative-required")) throw new DraftError("missing-free-alternative");
   if (graph.issues.some(issue => issue.code === "missing-resource")) throw new DraftError("citation");
   if (!graph.valid) throw new DraftError("graph");
   for (const skill of skills) {
     const linked = resources.filter(r => skill.resourceIds.includes(r.id));
-    if (!linked.some(r => r.purpose === "primary")) throw new DraftError("incomplete");
     if (skill.importance === "core" && !linked.some(r => r.sourceTier === "primary" || r.sourceTier === "institutional")) {
       throw new DraftError("authority");
     }
   }
-  return outline;
+  return { ...draft, skills, resources, evidence };
 }
 
 function minutes(steps: { minutes: number }[]) {
