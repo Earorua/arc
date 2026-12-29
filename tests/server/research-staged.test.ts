@@ -93,6 +93,59 @@ describe("production staged Research", () => {
       expect(h.fetch).toHaveBeenCalledTimes(2);
     });
 
+  it("supplies each generation with its exact output contract, including a partial lesson patch", async () => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }), reply({ units: units.slice(0, 1) })]);
+    await h.run();
+    const [search, plan, lessons, patch] = h.bodies();
+    const marker = "\nOUTPUT_CONTRACT_JSON:\n";
+    expect(search.messages[0].content).not.toContain(marker);
+    for (const body of [plan, lessons, patch]) {
+      const system = body.messages[0].content as string;
+      const parts = system.split(marker);
+      expect(parts.length).toBe(2);
+      expect(JSON.parse(parts[1]!)).toEqual(body.response_format.json_schema.schema);
+      expect(system).not.toContain(request.role);
+      expect(body.response_format.json_schema.strict).toBe(true);
+      expect(body.tools).toBeUndefined();
+    }
+    expect(JSON.parse(plan.messages[1].content)).toMatchObject({ targetRole: request.role, locale: request.locale });
+    expect(JSON.parse(plan.messages[1].content)).not.toHaveProperty("role");
+    expect(plan.messages[0].content).toContain("role is an object");
+    expect(plan.messages[0].content).toContain("stages[].skillIds");
+    const schema = plan.response_format.json_schema.schema;
+    expect(schema.required.sort()).toEqual(["prerequisiteEdges", "resources", "role", "skills", "stages"]);
+    expect(schema.properties.role.type).toBe("object");
+    expect(schema.properties.stages.items.properties.skillIds.type).toBe("array");
+    expect(schema.properties.resources.items.properties).not.toHaveProperty("url");
+    expect(lessons.response_format.json_schema.schema.required).toEqual(["units"]);
+    expect(patch.response_format).toEqual(lessons.response_format);
+  });
+
+  it("identifies a mirrored role and nested skills without logging content or paying for another call", async () => {
+    const { outline } = drafts();
+    const nested = {
+      role: request.role, locale: request.locale, summary: "Synthetic private summary",
+      stages: [{ id: "first", title: "Draft", summary: "Notes", skills: [{ slug: "one", name: "Example" }] }],
+      resources: [{ id: "ref-1", url: validAnnotations[0]!.url, publisher: "Example", kind: "guide", cost: "free" }],
+      coverageGaps: [], "unknown-private-field": "never-log",
+    };
+    const h = harness([discovery(), reply(nested), reply(outline)]);
+    await expect(h.run()).rejects.toMatchObject({
+      code: "invalid-transport", charged: true, retryable: false, usage: { costMicros: 20000, webSearchRequests: 3 },
+    });
+    expect(h.fetch).toHaveBeenCalledTimes(2);
+    expect(h.warn).toHaveBeenCalledOnce();
+    const line = String(h.warn.mock.calls[0]![0]);
+    expect(line).not.toMatch(/Data Product|https:|synthetic-staged-key|coverageGaps|private|never-log|slug/);
+    expect(JSON.parse(line)).toMatchObject({ event: "arc.research.stage-rejected", calls: 2, stage: "outline",
+      reason: "invalid-structure", diagnostic: { reason: "schema-rejected", issues: expect.arrayContaining([
+        { path: "role", code: "invalid-type" }, { path: "skills", code: "invalid-type" },
+        { path: "prerequisiteEdges", code: "invalid-type" }, { path: "stages[].skillIds", code: "invalid-type" },
+        { path: "resources[]", code: "unrecognized-keys" },
+      ]) } });
+  });
+
   it("keeps the first valid authored slot and only requests the missing one after a duplicate", async () => {
     const { outline, units } = drafts();
     const input = [units[0], { ...units[0], title: "Do not overwrite" }, ...units.slice(2)];
@@ -315,7 +368,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v1");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v2");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -326,12 +379,12 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it("checks search evidence a second time at the Site while preserving pre-upgrade receipt recovery", async () => {
+it.each(["research-staged-v1", "research-staged-v2"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);
     expect(prepareSiteImport(f.execution, receipt).decision.kind).toBe("ready");
-    const job = { ...f.execution, validationContext: { ...f.execution.validationContext, promptVersion: "research-staged-v1" } };
+    const job = { ...f.execution, validationContext: { ...f.execution.validationContext, promptVersion } };
     expect(prepareSiteImport(job, receipt)).toMatchObject({ decision: { kind: "failed" }, settlement: { kind: "actual" } });
     expect(prepareSiteImport(job, { ...receipt, outcome: { ...receipt.outcome, usage: null } }))
       .toMatchObject({ decision: { kind: "failed" }, settlement: { kind: "unknown" } });

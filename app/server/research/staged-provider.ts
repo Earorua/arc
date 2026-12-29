@@ -5,6 +5,7 @@ import { failedJobCost } from "./openrouter-billing";
 import { sendResearchCompletion, type ProviderResponseRejectionDiagnostic } from "./openrouter-provider";
 import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as policy, ResearchProviderError,
   type ProviderResearchRequest, type ProviderResearchResult } from "./provider";
+import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { RESEARCH_SEARCH_HOSTS, RESEARCH_SOURCE_AUTHORITY_POLICY } from "./source-authority";
 import { authorUnits, citedMaterials, DraftError, lessonsSchema, outlineSchema, readOutline } from "./staged-drafts";
@@ -26,7 +27,13 @@ const searchPrompt = untrusted + "Use web search before answering. Identify the 
   + "Cite each suitable teaching page with the exact URL from the search results. Never invent a link or infer access from a landing page. "
   + "Return short factual source notes with inline citations, at most 4000 characters. No plan or JSON yet. "
   + RESEARCH_SOURCE_AUTHORITY_POLICY;
-const outlinePrompt = untrusted + "Design a complete role outline from the cited materials. Return one instance of the requested JSON schema. "
+const outlinePrompt = untrusted + "Design a complete role outline from the cited materials. "
+  + "The input targetRole is a job title. In the output, role is an object with id, name and summary. "
+  + "Write only role, skills, prerequisiteEdges, stages and resources at the top level. "
+  + "Define skills once in the top-level skills array. Use stages[].skillIds to reference them by ID. "
+  + "List each prerequisite in prerequisiteEdges as skillId and prerequisiteSkillId. Use [] if none. "
+  + "Source URLs, publishers, country, kind and notes are input evidence only. Arc resolves them by resource ID. "
+  + "For official-reference sources choose an accurate documentation, guide or reference format. "
   + "Cover all necessary skills with specific mastery criteria and unique slug IDs. Set a meaningful role summary of at least 20 characters. "
   + "Use acyclic prerequisites and put each skill in exactly one stage. Use only exact ref-N IDs from sources for resources and skill.resourceIds. "
   + "A resource declares one real lesson or reference. Include only used resources, each once. Each skill needs a relevant primary resource. "
@@ -34,6 +41,7 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + "Never infer price, promote a source tier or fill a coverage gap from memory. "
   + RESEARCH_SOURCE_AUTHORITY_POLICY;
 const lessonPrompt = untrusted + "Author exactly one distinct substantive unit for each supplied skillId and kind pair in slots. "
+  + "The only top-level field is units. Use steps with label and minutes. Arc supplies IDs, totals, checkpoints and alternatives. "
   + "Return only the requested JSON object. Use the exact primaryResourceId of a linked primary resource. "
   + "Teach the specified skill, assess independent application in calibrate, and transfer it to a fresh problem in reinforce. "
   + "Include specific exercises, observable outputs, completion criteria, evidence and scoring rubrics. "
@@ -44,8 +52,17 @@ const lessonPrompt = untrusted + "Author exactly one distinct substantive unit f
 function format(name: string, schema: z.ZodType) {
   return { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { target: "draft-7" }) } };
 }
-const outlineFormat = format("arc_outline", outlineSchema);
-const lessonFormat = format("arc_units", lessonsSchema);
+// Some completions are valid JSON but mirror the input fields despite strict mode.
+// Derive both instructions and provider constraints from the same validator.
+function generation(name: string, schema: z.ZodType, prompt: string) {
+  const response_format = format(name, schema);
+  const system = prompt + " Return one complete JSON instance. Include all required fields and no extra keys. "
+    + "Check the types, allowed values and references before answering. Do not return the schema itself."
+    + "\nOUTPUT_CONTRACT_JSON:\n" + JSON.stringify(response_format.json_schema.schema);
+  return { system, options: { response_format } };
+}
+const planRequest = generation("arc_outline", outlineSchema, outlinePrompt);
+const unitRequest = generation("arc_units", lessonsSchema, lessonPrompt);
 const searchOnly = {
   tool_choice: "required", max_tool_calls: policy.maxUses,
   tools: [{ type: "openrouter:web_search", parameters: {
@@ -53,6 +70,10 @@ const searchOnly = {
     max_total_results: policy.maxTotalResults, max_characters: policy.maxCharacters, allowed_domains: RESEARCH_SEARCH_HOSTS,
   } }],
 };
+const requests = {
+  search: { system: searchPrompt, options: searchOnly },
+  outline: planRequest, lessons: unitRequest, completion: unitRequest,
+} satisfies Record<Stage, { system: string; options: object }>;
 const prices = { prompt: 3, completion: 16, request: 0 };
 const tokenLimits = { search: 4096, outline: 8192, lessons: 24576, completion: 4096 };
 
@@ -88,8 +109,15 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
   let calls = 0;
   let reported = false;
-  function failure(reason: string, code: ResearchProviderError["code"] = "invalid-transport"): never {
-    if (!reported) warn({ stage, reason, calls });
+  function failure(reason: string, code: ResearchProviderError["code"] = "invalid-transport", error?: unknown): never {
+    if (!reported) {
+      let diagnostic;
+      try {
+        if (error instanceof z.ZodError) diagnostic = buildResearchCandidateDiagnostic("schema-rejected", error.issues);
+        else if (error instanceof SyntaxError) diagnostic = buildResearchCandidateDiagnostic("json-syntax");
+      } catch { /* Preserve the original failure and the accumulated charge. */ }
+      warn({ stage, reason, calls, diagnostic });
+    }
     throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null });
   }
   function remaining() {
@@ -97,16 +125,18 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= profile.researchTimeoutMs) failure("deadline", "timeout");
     return Math.floor(profile.researchTimeoutMs - elapsed);
   }
-  async function call(next: Stage, system: string, data: object) {
+  async function call(next: Stage, data: object) {
     stage = next;
     const searching = next === "search";
+    const { system, options } = requests[next];
+    const input = searching ? request : { targetRole: request.role, locale: request.locale };
     const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens);
     if (tokens < 512 || calls >= 4) failure("generation-limit");
     const body = JSON.stringify({
       model: profile.model, stream: false, max_tokens: tokens, reasoning: { effort: profile.reasoningEffort },
       provider: { data_collection: "deny", zdr: true, require_parameters: true, max_price: prices },
-      messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ ...request, ...data }) }],
-      ...(searching ? searchOnly : { response_format: next === "outline" ? outlineFormat : lessonFormat }),
+      messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ ...input, ...data }) }],
+      ...options,
     });
     // Preflight at the selected endpoint price ceilings. The search allowance
     // also reserves room for tool messages. Always reconcile reported cost.
@@ -166,17 +196,17 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   }
 
   try {
-    const search = await call("search", searchPrompt, { observedAt });
+    const search = await call("search", { observedAt });
     const sources = citedMaterials(search.annotations);
     if (!sources.length) throw new DraftError("no-sources");
     const notes = readBoundedResearchJson(search.content);
-    const plan = await call("outline", outlinePrompt, { sources, notes });
+    const plan = await call("outline", { sources, notes });
     const outline = readOutline(plan.content, sources, search.annotations, observedAt);
     const unitTemplates = await authorUnits(outline, async (slots, patch) => {
       const ids = new Set(slots.map(slot => slot.skillId));
       const skills = outline.skills.filter(s => ids.has(s.id));
       const resources = outline.resources.filter(r => r.skillIds.some(id => ids.has(id)));
-      const result = await call(patch ? "completion" : "lessons", lessonPrompt, { skills, resources, slots });
+      const result = await call(patch ? "completion" : "lessons", { skills, resources, slots });
       return result.content;
     });
     const content = JSON.stringify({ ...outline, unitTemplates });
@@ -186,6 +216,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     return { candidate, content, actualModel, usage: total, annotations: search.annotations };
   } catch (error) {
     if (error instanceof ResearchProviderError) throw error;
-    return failure(error instanceof DraftError ? error.reason : error instanceof SourcePolicyError ? error.code : "invalid-structure");
+    if (error instanceof DraftError) return failure(error.reason);
+    if (error instanceof SourcePolicyError) return failure(error.code);
+    return failure("invalid-structure", "invalid-transport", error);
   }
 }

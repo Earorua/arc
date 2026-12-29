@@ -7,7 +7,7 @@ import { bytes, validateCandidate, validatePackage, validateQuality } from "./d1
 import { BRIDGE_AUTH_PROTOCOL } from "./executor/auth";
 import { matchBridgeProviderReceipt, type BridgeProviderErrorOutcome, type BridgeReceiptMetadata, type BridgeProviderReceipt } from "./executor/receipt";
 import { parseResearchValidationContext, validateResearchCandidate, type ResearchValidationContext, type ResearchValidationResult } from "./package-validator";
-import { STAGED_VERSIONS } from "./production-policy";
+import { isStagedPrompt } from "./production-policy";
 import { candidateFromContent } from "./provider";
 import { extractResearchJson } from "./research-content";
 import { ResearchRepositoryError } from "./repository";
@@ -170,7 +170,7 @@ export function receiptSettlement({ outcome }: BridgeProviderReceipt | BridgeRec
  * Only existing allowlisted diagnostic DTOs and quality codes/counts reach logs. */
 function validateResponse(outcome: Extract<BridgeProviderReceipt["outcome"], { kind: "response" }>,
   context: ResearchValidationContext): SiteImportDecision {
-  if (context.promptVersion === STAGED_VERSIONS.promptVersion
+  if (isStagedPrompt(context.promptVersion)
     && (!outcome.usage?.webSearchRequests || !outcome.annotations.length)) {
     return { kind: "failed", quality: null, errorCode: "invalid-result", failureCategory: "invalid-result", retryable: false };
   }
