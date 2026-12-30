@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { PlanningHistory } from "../../contracts/planning-history";
+import type { HistoryView as HistoryTab, HistoryChange, PlanningHistory, SavedWork } from "../../contracts/planning-history";
 import type { PlanningWorkspaceResponse } from "../../contracts/planning-api";
 import { planningHistoryClient, type PlanningHistoryClient } from "../../lib/planning-history-client";
-import { getRoleDisplayName } from "../../lib/personalized-plan";
+import { HistoryList, WorkList } from "./history-list";
 import { ArcApiError } from "../../lib/cloud-client";
 import { AdaptivePath } from "./adaptive-path";
 import { updatePageQuery, usePageQuery } from "../../lib/use-page-query";
 import { signInHref } from "../../lib/navigation-context";
 
-type Result = { kind: "list"; value: PlanningHistory } | { kind: "plan"; value: PlanningWorkspaceResponse };
+type Result = { kind: "work"; value: SavedWork } | { kind: "list"; value: PlanningHistory } | { kind: "plan"; value: PlanningWorkspaceResponse };
 
 export function PlanHistory({ ownerId, client = planningHistoryClient }: { ownerId: string; client?: PlanningHistoryClient }) {
   // Remount before rendering any response from a different account.
@@ -20,37 +20,62 @@ export function PlanHistory({ ownerId, client = planningHistoryClient }: { owner
 
 function OwnedPlanHistory({ client, ownerId }: { client: PlanningHistoryClient; ownerId: string }) {
   const query = usePageQuery();
-  const goal = query.get("goal") || null;
-  const raw = query.get("offset") ?? "0";
-  const offset = /^\d{1,6}$/.test(raw) ? Math.floor(Number(raw) / 20) * 20 : 0;
-  return <HistoryView key={`${goal}:${offset}`} client={client} goal={goal} offset={offset} ownerId={ownerId} />;
+  const tab = query.get("view");
+  const view = tab === "trash" || tab === "work" ? tab : "plans";
+  const goal = view === "trash" ? null : query.get("goal") || null;
+  const page = (key: string) => {
+    const raw = query.get(key) ?? "0";
+    return /^\d{1,6}$/.test(raw) && Number(raw) <= 100000 ? Math.floor(Number(raw) / 20) * 20 : 0;
+  };
+  const offset = page("offset");
+  const workOffset = page("workOffset");
+  return <HistoryView key={JSON.stringify([view,goal,offset,workOffset])} client={client} goal={goal} view={view}
+    offset={offset} workOffset={workOffset} ownerId={ownerId} />;
 }
 
-function HistoryView({ client, goal, offset, ownerId }: { client: PlanningHistoryClient; goal: string | null; offset: number; ownerId: string }) {
-  const positionKey = `arc-history-position:${JSON.stringify([ownerId, offset])}`;
+const tabs = { plans: "Plans", trash: "Trash", work: "Saved work" };
+const descriptions = {
+  plans: "Select past plans to move them to Trash, or resume one where you left off.",
+  trash: "Restore plans within 30 days. After that, only saved work and learning records remain available.",
+  work: "Completed units and proofs from past plans stay here, even after you delete a plan.",
+};
+const messages = {
+  rename: "Plan renamed.", activate: "Your current plan has changed.", trash: "Moved to Trash. You have 30 days to restore.",
+  restore: "Restored to Plans.", delete: "Removed from Trash. Your saved work is still available.",
+};
+type Notice = { action: HistoryChange["action"] } | { error: string };
+
+function HistoryView({ client, goal, offset, ownerId, view, workOffset }: {
+  client: PlanningHistoryClient; goal: string | null; offset: number; ownerId: string; view: HistoryTab; workOffset: number;
+}) {
+  const positionKey = `arc-history-position:${JSON.stringify([ownerId, view, offset])}`;
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<"sign-in" | "retry" | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     const load = async () => {
       try {
-        const next: Result = goal === null
-          ? { kind: "list", value: await client.list(offset, controller.signal) }
-          : { kind: "plan", value: await client.load(goal, controller.signal) };
-        if (!controller.signal.aborted) setResult(next);
+        let next: Result;
+        if (!goal) next = { kind: "list", value: view === "plans" ? await client.list(offset, signal) : await client.list(offset, signal, view) };
+        else if (view === "work" && client.work) next = { kind: "work", value: await client.work(goal, workOffset, signal) };
+        else next = { kind: "plan", value: await client.load(goal, signal) };
+        if (!signal.aborted) setResult(next);
       } catch (e) {
-        if (!controller.signal.aborted) setError(e instanceof ArcApiError && e.status === 401 ? "sign-in" : "retry");
+        if (!signal.aborted) setError(e instanceof ArcApiError && e.status === 401 ? "sign-in" : "retry");
       }
     };
     void load();
     return () => controller.abort();
-  }, [client, goal, offset, revision]);
+  }, [client, goal, offset, view, workOffset, revision]);
   useEffect(() => {
     if (result?.kind !== "list") return;
     let frame = 0;
     try {
       const saved: unknown = JSON.parse(sessionStorage.getItem(positionKey) ?? "null");
+      sessionStorage.removeItem(positionKey);
       if (saved && typeof saved === "object" && "y" in saved && typeof saved.y === "number" && Number.isFinite(saved.y) && saved.y >= 0) {
         const y = saved.y;
         const item = "goal" in saved && typeof saved.goal === "string" ? saved.goal : "";
@@ -66,26 +91,64 @@ function HistoryView({ client, goal, offset, ownerId }: { client: PlanningHistor
     if (goal === null && nextGoal) {
       try { sessionStorage.setItem(positionKey, JSON.stringify({ y: window.scrollY, goal: nextGoal })); } catch { /* The URL still restores the list page. */ }
     }
-    updatePageQuery({ goal: nextGoal, offset: nextOffset > 0 ? String(nextOffset) : null });
+    updatePageQuery({ goal: nextGoal, offset: nextOffset > 0 ? String(nextOffset) : null, workOffset: null });
   }
+  function refresh() {
+    setError(null);
+    setResult(null);
+    setRevision(value => value + 1);
+  }
+  async function change(input: HistoryChange, signal: AbortSignal) {
+    if (!client.change) return;
+    try {
+      await client.change(input, signal);
+      if (signal.aborted) return;
+      setNotice({ action: input.action });
+      if (input.action === "activate") window.dispatchEvent(new Event("arc:learning-changed"));
+    } catch (e) {
+      if (signal.aborted) return;
+      const status = e instanceof ArcApiError ? e.status : 0;
+      if (status === 401) { setResult(null); setNotice(null); setError("sign-in"); return; }
+      setNotice({ error: status === 409 || status === 404 ? "Your plans changed. Check the updated list before trying again."
+        : status === 429 ? "Too many changes. Wait a minute before trying again."
+        : "We couldn't confirm the change. Check the updated list before trying again." });
+    }
+    refresh();
+  }
+  function paginate(page: number) {
+    if (goal && view === "work") updatePageQuery({ workOffset: page ? String(page) : null });
+    else navigate(null, page);
+  }
+  const position = goal ? workOffset : offset;
+  const destination = new URLSearchParams({ ...(goal ? { goal } : {}), view, offset: String(offset), workOffset: String(workOffset) });
   return <section className="plan-history">
-    <div className="workspace-intro workspace-intro-with-return"><p className="eyebrow">Learning history</p><h1>Past learning plans</h1><p>Revisit saved goals, paths, and learning history. These records are read-only; your current plan is unchanged.</p>
+    <div className="workspace-intro workspace-intro-with-return"><p className="eyebrow">Learning history</p>
+      <h1>{goal && view === "work" ? "Saved work" : "Past learning plans"}</h1>
       {goal !== null ? <button className="workspace-return" type="button" onClick={() => navigate(null)}><span aria-hidden="true">←</span> Back to plan history</button> : <Link className="workspace-return" href="/path"><span aria-hidden="true">←</span> Back to current path</Link>}
       {goal !== null && <p className="history-current-return"><Link href="/path">Back to current path</Link></p>}
     </div>
-    {error === "sign-in" ? <p role="alert">Your session has expired. <Link href={signInHref(`/history?${new URLSearchParams({ ...(goal ? { goal } : {}), offset: String(offset) })}`, true)}>Sign in again</Link></p>
-      : error ? <p role="alert">Plan history is temporarily unavailable. <button type="button" onClick={() => { setError(null); setResult(null); setRevision(value => value + 1); }}>Retry</button></p>
+    {!goal && <>
+      <nav className="history-tabs" aria-label="Plan history">
+        {Object.entries(tabs).map(([key, label]) => <button type="button" key={key} aria-current={key === view ? "page" : undefined}
+          onClick={() => { if (view !== key) updatePageQuery({view:key === "plans" ? null : key, goal:null, offset:null, workOffset:null}); }}>
+          {label}</button>)}
+      </nav>
+      <p className="history-help">{descriptions[view]}</p>
+    </>}
+    {notice && ("error" in notice ? <p role="alert" className="history-notice danger">{notice.error}</p>
+      : <p role="status" className="history-notice">{messages[notice.action]}{notice.action === "activate" && <> <a href="/path">Open current path</a></>}</p>)}
+    {error === "sign-in" ? <p role="alert">Your session has expired. <Link href={signInHref(`/history?${destination}`, true)}>Sign in again</Link></p>
+      : error ? <p role="alert">Plan history is temporarily unavailable. <button type="button" onClick={refresh}>Retry</button></p>
       : !result ? <p role="status">Loading plan history…</p>
-      : result.kind === "list" ? <>
-        {result.value.goals.length === 0 ? <p>No past learning plans yet.</p> : <ul className="history-goals">{result.value.goals.map(item => <li key={item.id}>
-          <div><strong>{getRoleDisplayName(item.roleId)}</strong><p>{item.targetWeeks} weeks · {item.weeklyMinutes} min per week · {new Date(item.createdAt).toISOString().slice(0, 10)}</p>{item.progress ? <p className="history-progress">{item.progress.completedUnits} / {item.progress.totalUnits} learning units complete</p> : item.hasWorkspace && <p className="history-progress">Progress is temporarily unavailable</p>}</div>
-          {item.hasWorkspace ? <button type="button" data-goal={item.id} onClick={() => navigate(item.id)} aria-label={`View ${getRoleDisplayName(item.roleId)}`}>View plan ↗</button> : <span>No learning plan generated</span>}
-        </li>)}</ul>}
+      : result.kind === "plan" ? <SavedPlan value={result.value} /> : <>
+        {result.kind === "list"
+          ? <HistoryList value={result.value} view={view} open={navigate} submit={client.change ? change : undefined} />
+          : <WorkList value={result.value} />}
         <nav className="history-pagination" aria-label="Plan history pagination">
-          {offset > 0 && <button type="button" onClick={() => navigate(null, Math.max(0, offset - 20))}>Previous page</button>}
-          {result.value.nextOffset !== null && <button type="button" onClick={() => navigate(null, result.value.nextOffset!)}>Next page</button>}
+          {position > 0 && <button type="button" onClick={() => paginate(Math.max(0, position - 20))}>Previous page</button>}
+          {result.value.nextOffset !== null && <button type="button" onClick={() => paginate(result.value.nextOffset!)}>Next page</button>}
         </nav>
-      </> : <SavedPlan value={result.value} />}
+      </>}
   </section>;
 }
 

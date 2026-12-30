@@ -94,6 +94,15 @@ function harness(repo = new MemoryProofRepository()) {
 }
 
 describe("ProofService", () => {
+  it("rejects a draft from the previous plan even before its first proof is saved", async () => {
+    const { repo, service } = harness();
+    await expect(service.create("user-1", { ...createRequest(), expectedGoalId: "previous-plan" }))
+      .rejects.toMatchObject({ code: "CONFLICT" });
+    expect(repo.saves).toHaveLength(0);
+    await expect(service.create("user-1", { ...createRequest(), expectedGoalId: "goal-1" }))
+      .resolves.toMatchObject({ outcome: "demonstrated" });
+  });
+
   it("retains Flagship Proof behavior when a legacy goal has no planning workspace", async () => {
     const repo = new MemoryProofRepository();
     const service = new ProofService({

@@ -16,3 +16,57 @@
 .history-plan-version > ol > li { border-top: 1px solid var(--hairline); padding: 2rem 0; margin-top: 1rem; line-height: 1.75; }
 .history-sources { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .history-goals > li { align-items: flex-start; flex-direction: column; gap: .5rem; } }
+
+.plan-history { --history-error: #a03828; overflow-wrap: anywhere; }
+.plan-history .workspace-intro { margin-bottom: 24px; }
+.history-tabs, .history-selection, .history-actions, .history-dialog-actions,
+.history-summary, .history-check { display: flex; align-items: center; }
+.history-tabs { gap: clamp(16px, 3vw, 32px); border-bottom: 1px solid var(--hairline); }
+.plan-history .history-tabs button { font-weight: 600; border: none; color: var(--stone); padding-block: 10px; }
+.plan-history .history-tabs button[aria-current] { box-shadow: inset 0 -2px var(--action); color: var(--action); }
+.history-help, .history-current, .history-empty, .history-notice { font: 400 15px/1.6 var(--sans); color: var(--stone); margin: 18px 0; }
+.history-current strong { font-weight: 600; color: var(--charcoal); margin-left: 8px; }
+.history-selection { justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; }
+.history-check { gap: 10px; cursor: pointer; min-height: 44px; font: 500 14px/1.5 var(--sans); }
+.history-check input { width: 18px; height: 18px; margin: 0; flex: none; cursor: pointer; accent-color: var(--action); }
+.history-check input:focus-visible, .history-dialog input[type="text"]:focus { outline: 2px solid var(--action); outline-offset: 3px; }
+.plan-history .history-goals { margin: 8px 0 28px; }
+.plan-history .history-goals > li { border-top: 0; padding: 22px 0; }
+.plan-history .history-goals > .is-selected { background-color: #176b680a; }
+.history-summary { min-width: 0; align-items: flex-start; }
+.history-summary .history-check { min-width: 44px; margin-top: -9px; }
+.plan-history .history-goals strong { font: 600 18px/1.5 var(--sans); }
+.plan-history .history-goals p { margin: 4px 0 0; line-height: 1.65; font-size: 14px; white-space: pre-line; }
+.history-actions, .history-dialog-actions { flex-wrap: wrap; gap: 4px 22px; justify-content: flex-end; }
+.history-actions { flex: none; max-width: 100%; }
+.plan-history .history-actions button, .history-actions a, .history-notice a, .plan-history .history-goals > li > button {
+  border: 0; color: var(--action); font: 600 14px/1.5 var(--sans); text-underline-offset: .28em;
+}
+.plan-history .history-actions button:hover, .history-actions a, .history-notice a,
+.plan-history .history-goals > li > button:hover, .plan-history .history-tabs button:not([aria-current]):hover { text-decoration: underline; }
+.plan-history .history-actions .history-activate { border: 1px solid var(--action); border-radius: 24px; padding: 8px 16px; }
+.plan-history .history-actions button.history-activate:hover { background: var(--action); color: white; text-decoration: none; }
+.plan-history .danger, .plan-history .history-actions .danger { color: var(--history-error); }
+.history-notice { color: var(--action); border-left: 3px solid currentColor; padding-left: 12px; }
+.history-dialog { margin: auto; width: min(470px, 92vw); max-height: 88dvh; padding: clamp(20px, 4vw, 32px);
+  color: var(--charcoal); background: var(--chalk); border: 1px solid var(--hairline); border-radius: 16px; }
+.history-dialog::backdrop { background: #10242966; }
+.history-dialog h2 { font: 500 30px/1.16 var(--display); margin: 0 0 18px; }
+.history-dialog p, .history-dialog li { color: var(--stone); font: 400 15px/1.6 var(--sans); margin: 0 0 16px; }
+.history-dialog ul { max-height: 24dvh; overflow-y: auto; padding: 0; margin: 0 0 16px; }
+.history-dialog li { color: var(--charcoal); font-weight: 600; list-style: none; border-bottom: 1px solid var(--hairline); padding: 6px 0; margin: 0; }
+.history-dialog li span { font-weight: 400; color: var(--stone); }
+.history-dialog label { font-size: 14px; font-weight: 600; }
+.history-dialog input[type="text"] { display: block; margin: 8px 0; border: 1px solid var(--stone); border-radius: 6px; color: inherit;
+  background: white; width: 100%; font-size: 16px; padding: 12px; }
+.history-dialog #history-name-help { font-size: 13px; }
+.history-dialog-actions { margin-top: 24px; }
+.plan-history button.history-confirm { background: var(--action); color: white; font-weight: 600; padding: 10px 20px; border: none; border-radius: 24px; }
+.plan-history button.history-confirm.danger { background: var(--history-error); }
+.plan-history .history-dialog button:disabled { cursor: not-allowed; opacity: .55; }
+@media (max-width: 760px) {
+  .plan-history .history-goals > li { flex-direction: column; align-items: stretch; gap: 12px; padding: 18px 0; }
+  .plan-history .history-goals > li > button { align-self: flex-start; }
+  .history-actions { justify-content: flex-start; column-gap: 16px; }
+  .plan-history .history-activate { padding: 8px 12px; }
+}

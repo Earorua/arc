@@ -54,6 +54,15 @@ const input = {
 };
 
 describe("useProofLedger", () => {
+  it("sends the visible plan identity when creating the first proof", async () => {
+    const cloud = client({ loadWorkspace: vi.fn().mockResolvedValue(null) });
+    const planning = { goalId: "old-plan", dailyUnits: [], events: [] } as unknown as PlanningWorkspace;
+    const { result } = renderHook(() => useProofLedger({ planningWorkspace: planning, legacyProofs: [], client: cloud, useSession: session("user-1") }));
+    await waitFor(() => expect(result.current.source).toBe("cloud"));
+    await act(() => result.current.createProof(input));
+    expect(cloud.createProof).toHaveBeenCalledWith(expect.objectContaining({ expectedGoalId: "old-plan" }));
+  });
+
   it("projects the selected research skills and masks every source-derived projection during account change", async () => {
     const planning = { dailyUnits: [{ id: "daily-research", planVersionId: "plan-research", skillId: "data-modeling" }], events: [{ kind: "completed", unitId: "daily-research", targetPlanVersionId: "plan-research", occurredAt: "2026-09-05T00:00:00Z" }] } as unknown as PlanningWorkspace;
     const cloud = client({ loadWorkspace: vi.fn().mockResolvedValueOnce(null).mockImplementation(() => new Promise(() => {})) });

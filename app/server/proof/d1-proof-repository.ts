@@ -202,8 +202,9 @@ export class D1ProofRepository implements ProofRepository {
     statements.push(this.db.prepare(`INSERT INTO idempotency_records
       (id,user_id,scope,mutation_id,response_json,created_at)
       VALUES (?1,?2,?3,?4,
-        CASE WHEN (SELECT COUNT(DISTINCT mutation_id) FROM proof_review_events
-          WHERE user_id = ?2 AND goal_id = ?7) = ?8 THEN ?5 ELSE NULL END,?6)`)
+        CASE WHEN EXISTS (SELECT 1 FROM career_goals WHERE user_id=?2 AND id=?7 AND active_slot=1)
+          AND (SELECT COUNT(DISTINCT mutation_id) FROM proof_review_events
+            WHERE user_id = ?2 AND goal_id = ?7) = ?8 THEN ?5 ELSE NULL END,?6)`)
       .bind(`proof-mutation-${command.mutationId}`, command.ownerId, scopeFor(command.goalId),
         command.mutationId, serializeStoredMutation(command, result), now, command.goalId,
         result.workspace.revision));

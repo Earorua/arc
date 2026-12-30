@@ -91,6 +91,7 @@ function ProofGoalPage({ ownerKey, arc, planning }: { ownerKey: string; arc: Ret
       <section className="workspace-intro"><p className="eyebrow">Your work and skill evidence</p><h1>Proof</h1><p>Review your submitted work, add revisions, and choose who can see each item.</p></section>
       <ProofWorkspace
         ownerKey={ownerKey}
+        planGoalId={workspace?.goalId}
         profile={<ProofProfile projections={proof.projections} skills={blueprint.skills} />}
         canUpload={proof.source === "cloud"}
         createProof={proof.createProof}

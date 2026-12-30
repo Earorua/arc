@@ -76,7 +76,7 @@ export class ProofService {
 
   async create(userId: string, input: unknown): Promise<ProofLedgerMutationResult> {
     const request = parseRequest(createProofRequestSchema, input);
-    const scope = await this.resolveScope(userId);
+    const scope = await this.resolveScope(userId, request.expectedGoalId);
     const authority = await this.resolveAuthority(scope);
     const replay = await this.loadReplay(scope, request.mutationId);
     if (replay) return replay;
@@ -89,7 +89,7 @@ export class ProofService {
 
   async revise(userId: string, proofId: string, input: unknown): Promise<ProofLedgerMutationResult> {
     const request = parseRequest(reviseProofRequestSchema, input);
-    const scope = await this.resolveScope(userId);
+    const scope = await this.resolveScope(userId, request.expectedGoalId);
     const authority = await this.resolveAuthority(scope);
     const replay = await this.loadReplay(scope, request.mutationId);
     if (replay) return replay;
@@ -101,7 +101,7 @@ export class ProofService {
 
   async withdraw(userId: string, proofId: string, input: unknown): Promise<ProofLedgerMutationResult> {
     const request = parseRequest(withdrawProofRequestSchema, input);
-    const scope = await this.resolveScope(userId);
+    const scope = await this.resolveScope(userId, request.expectedGoalId);
     const authority = await this.resolveAuthority(scope);
     const replay = await this.loadReplay(scope, request.mutationId);
     if (replay) return replay;
@@ -125,7 +125,7 @@ export class ProofService {
 
   async setVisibility(userId: string, proofId: string, input: unknown): Promise<ProofLedgerMutationResult> {
     const request = parseRequest(setProofVisibilityRequestSchema, input);
-    const scope = await this.resolveScope(userId);
+    const scope = await this.resolveScope(userId, request.expectedGoalId);
     const authority = await this.resolveAuthority(scope);
     const replay = await this.loadReplay(scope, request.mutationId);
     if (replay) return replay;
@@ -284,13 +284,14 @@ export class ProofService {
     return this.parseWorkspace(workspace, scope);
   }
 
-  private async resolveScope(userId: string): Promise<ActiveProofGoal> {
+  private async resolveScope(userId: string, expectedGoalId?: string): Promise<ActiveProofGoal> {
     const owner = ownerSchema.safeParse(userId);
     if (!owner.success) throw new ProofServiceError("UNAVAILABLE");
     let scope: ActiveProofGoal | null;
     try { scope = await this.dependencies.repository.findActiveGoal(owner.data); }
     catch { throw new ProofServiceError("UNAVAILABLE"); }
     if (!scope || scope.ownerId !== owner.data || !scope.goalId) throw new ProofServiceError("NOT_FOUND");
+    if (expectedGoalId && scope.goalId !== expectedGoalId) throw new ProofServiceError("CONFLICT");
     return scope;
   }
 

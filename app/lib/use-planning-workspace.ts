@@ -363,7 +363,7 @@ export function usePlanningWorkspace(options: Partial<PlanningWorkspaceOptions> 
     return mutate(
       currentIdentity,
       (repository) => repository.appendEvent(request),
-      (client) => client.appendEvent(request),
+      (client) => client.appendEvent({ ...request, expectedGoalId: current.goalId }),
     );
   }, [currentIdentity, mutate, visibleIdentity]);
 
@@ -379,7 +379,10 @@ export function usePlanningWorkspace(options: Partial<PlanningWorkspaceOptions> 
     return mutate(
       currentIdentity,
       (repository) => kind === "accept" ? repository.accept(request) : repository.discard(request),
-      (client) => kind === "accept" ? client.acceptReplan(request) : client.discardReplan(request),
+      (client) => {
+        const scoped = { ...request, expectedGoalId: current.goalId };
+        return kind === "accept" ? client.acceptReplan(scoped) : client.discardReplan(scoped);
+      },
     );
   }, [currentIdentity, mutate, visibleIdentity]);
 
@@ -494,6 +497,7 @@ async function generateImportWorkspace(
 async function replayImportEvent(client: PlanningClient, workspace: PlanningWorkspace, event: PlanningEvent) {
   const request = {
     mutationId: event.mutationId,
+    expectedGoalId: workspace.goalId,
     baseVersionId: workspace.activePlanVersionId,
   };
   if (event.kind === "replan_accepted") {

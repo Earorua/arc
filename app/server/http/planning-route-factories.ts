@@ -58,9 +58,9 @@ type RouteOutcome = Readonly<{
 
 class InvalidPlanningBodyError extends Error {}
 
-async function parseBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+export async function parseBody<T>(request: Request, schema: z.ZodType<T>, maxBytes = MAX_PLANNING_REQUEST_BYTES): Promise<T> {
   try {
-    const raw = await readBoundedBody(request);
+    const raw = await readBoundedBody(request, maxBytes);
     const parsed = schema.safeParse(JSON.parse(raw) as unknown);
     if (!parsed.success) throw new InvalidPlanningBodyError();
     return parsed.data;
@@ -70,11 +70,11 @@ async function parseBody<T>(request: Request, schema: z.ZodType<T>): Promise<T> 
   }
 }
 
-async function readBoundedBody(request: Request): Promise<string> {
+async function readBoundedBody(request: Request, maxBytes: number): Promise<string> {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
     const parsed = Number(contentLength);
-    if (Number.isFinite(parsed) && parsed >= 0 && parsed > MAX_PLANNING_REQUEST_BYTES) {
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed > maxBytes) {
       await request.body?.cancel().catch(() => undefined);
       throw new InvalidPlanningBodyError();
     }
@@ -89,7 +89,7 @@ async function readBoundedBody(request: Request): Promise<string> {
       const { done, value } = await reader.read();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > MAX_PLANNING_REQUEST_BYTES) {
+      if (bytes > maxBytes) {
         await reader.cancel().catch(() => undefined);
         throw new InvalidPlanningBodyError();
       }

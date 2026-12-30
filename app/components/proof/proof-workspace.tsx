@@ -20,6 +20,7 @@ import { ProofContextReturn } from "./proof-context-return";
 
 type Props = {
   ownerKey?: string;
+  planGoalId?: string;
   profile?: ReactNode;
   canUpload: boolean;
   createProof: (input: ProofEditorInput) => Promise<boolean>;
@@ -80,7 +81,7 @@ function ProofWorkspaceContent(props: Props) {
   const unitId = query.get("unit");
   const contextualUnit = composing ? allowedUnits.find(({ id }) => id === unitId) : undefined;
   const returnTo = safeContextReturnTo(query.get("returnTo"), "/proof");
-  const draftScope = props.ownerKey ? `${props.ownerKey}:${props.workspace?.goalId ?? "new"}` : undefined;
+  const draftScope = props.ownerKey ? `${props.ownerKey}:${props.planGoalId ?? props.workspace?.goalId ?? "new"}` : undefined;
   const draftKey = draftScope ? `arc:proof-editor:v1:${draftScope}:${revising ? `revision:${latest?.id}` : `compose:${contextualUnit?.id ?? "general"}`}` : undefined;
 
   function navigate(values: Record<string, string>, focus: typeof focusTarget.current = "heading", replace = false) {

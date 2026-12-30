@@ -47,12 +47,14 @@ export const generatePlanningRequestSchema = z.union([
 ]);
 
 export const planningEventRequestSchema = z.object({
+  expectedGoalId: idSchema.optional(),
   mutationId: idSchema,
   baseVersionId: idSchema,
   event: planningEventInputSchema,
 }).strict();
 
 export const replanDecisionRequestSchema = z.object({
+  expectedGoalId: idSchema.optional(),
   mutationId: idSchema,
   baseVersionId: idSchema,
   candidatePlanVersionId: idSchema,

@@ -115,7 +115,7 @@ export const careerGoals = sqliteTable("career_goals", {
   level: text("level", { enum: ["new", "beginner", "intermediate", "advanced"] }).notNull(),
   weeklyMinutes: integer("weekly_minutes").notNull(),
   targetWeeks: integer("target_weeks").notNull(),
-  status: text("status", { enum: ["active", "archived"] }).notNull(),
+  status: text("status", { enum: ["active", "archived", "trashed", "deleted"] }).notNull(),
   activeSlot: integer("active_slot"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(nowMs),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(nowMs),

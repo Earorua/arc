@@ -156,25 +156,26 @@ export function useProofLedger(options: Options): ProofLedgerController {
     }
   }, [visibleIdentity]);
 
+  const expectedGoalId = options.planningWorkspace?.goalId ?? workspace?.goalId;
   const createProof = useCallback((input: CreateInput) => mutate(
     (repository, mutationId, baseRevision) => repository.createProof({ ...input, mutationId, baseRevision }),
-    (client, mutationId, baseRevision) => client.createProof({ ...input, mutationId, baseRevision }),
-  ), [mutate]);
+    (client, mutationId, baseRevision) => client.createProof({ ...input, mutationId, baseRevision, expectedGoalId }),
+  ), [mutate, expectedGoalId]);
 
   const reviseProof = useCallback((proofId: string, input: ReviseInput) => mutate(
     (repository, mutationId, baseRevision) => repository.reviseProof(proofId, { ...input, mutationId, baseRevision }),
-    (client, mutationId, baseRevision) => client.reviseProof(proofId, { ...input, mutationId, baseRevision }),
-  ), [mutate]);
+    (client, mutationId, baseRevision) => client.reviseProof(proofId, { ...input, mutationId, baseRevision, expectedGoalId }),
+  ), [mutate, expectedGoalId]);
 
   const withdrawProof = useCallback((proofId: string) => mutate(
     (repository, mutationId, baseRevision) => repository.withdrawProof(proofId, { mutationId, baseRevision }),
-    (client, mutationId, baseRevision) => client.withdrawProof(proofId, { mutationId, baseRevision }),
-  ), [mutate]);
+    (client, mutationId, baseRevision) => client.withdrawProof(proofId, { mutationId, baseRevision, expectedGoalId }),
+  ), [mutate, expectedGoalId]);
 
   const setVisibility = useCallback((proofId: string, visibility: ProofVisibility) => mutate(
     (repository, mutationId, baseRevision) => repository.setVisibility(proofId, { mutationId, baseRevision, visibility }),
-    (client, mutationId, baseRevision) => client.setVisibility(proofId, { mutationId, baseRevision, visibility }),
-  ), [mutate]);
+    (client, mutationId, baseRevision) => client.setVisibility(proofId, { mutationId, baseRevision, visibility, expectedGoalId }),
+  ), [mutate, expectedGoalId]);
 
   const isVisible = !session.isPending && visibleIdentity === identity;
   const exposedWorkspace = isVisible ? workspace : null;

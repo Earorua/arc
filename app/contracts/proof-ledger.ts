@@ -248,6 +248,7 @@ export const proofLedgerWorkspaceSchema = z.object({
 });
 
 const proofMutationBodyShape = {
+  expectedGoalId: idSchema.optional(),
   mutationId: idSchema,
   baseRevision: z.number().int().min(0),
   intent: proofMutationIntentSchema,
@@ -284,6 +285,7 @@ const proofMutationBodySchema = z.object(proofMutationBodyShape).strict()
 export const createProofRequestSchema = proofMutationBodySchema;
 export const reviseProofRequestSchema = proofMutationBodySchema;
 export const withdrawProofRequestSchema = z.object({
+  expectedGoalId: idSchema.optional(),
   mutationId: idSchema,
   baseRevision: z.number().int().min(0),
 }).strict();

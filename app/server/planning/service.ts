@@ -203,7 +203,7 @@ export class PlanningService {
   async appendEventResponse(userId: string, input: unknown): Promise<PlanningMutationResponse> {
     parseOwner(userId);
     const request = parseContract(planningEventRequestSchema, input);
-    return this.mutate(userId, request.mutationId, request.baseVersionId, request.event);
+    return this.mutate(userId, request.mutationId, request.baseVersionId, request.event, request.expectedGoalId);
   }
 
   async appendAgentEventResponse(userId: string, input: unknown,
@@ -223,7 +223,7 @@ export class PlanningService {
     return this.mutate(userId, request.mutationId, request.baseVersionId, {
       kind: "replan_accepted",
       candidatePlanVersionId: request.candidatePlanVersionId,
-    });
+    }, request.expectedGoalId);
   }
 
   async discardReplan(userId: string, input: unknown): Promise<PlanningMutationResult> {
@@ -236,7 +236,7 @@ export class PlanningService {
     return this.mutate(userId, request.mutationId, request.baseVersionId, {
       kind: "replan_discarded",
       candidatePlanVersionId: request.candidatePlanVersionId,
-    });
+    }, request.expectedGoalId);
   }
 
   private async mutate(
@@ -244,18 +244,20 @@ export class PlanningService {
     mutationId: string,
     baseVersionId: string,
     body: Record<string, unknown>,
-    expected?: { goalId: string; workspaceId: string; revision: number },
+    expected?: string | { goalId: string; workspaceId: string; revision: number },
   ): Promise<PlanningMutationResponse> {
     const ownerId = parseOwner(userId);
     const scope = await this.resolveScope(ownerId);
-    if (expected && scope.goalId !== expected.goalId) throw new PlanningConflictError();
+    // Identical schedules can share a version ID. Only the server selects the active goal.
+    const expectedGoal = typeof expected === "string" ? expected : expected?.goalId;
+    if (expectedGoal && scope.goalId !== expectedGoal) throw new PlanningConflictError();
     const replay = await this.loadReplay(scope, mutationId);
     if (replay) return replay;
     const stored = await repositoryRead(() => this.dependencies.repository.load(scope));
     if (!stored) throw new PlanningUnavailableError();
     const parsedStored = await this.parseOwnedWorkspace(stored, scope);
     const { workspace, sourceContext } = parsedStored;
-    if (expected && (workspace.id !== expected.workspaceId || workspace.revision !== expected.revision))
+    if (typeof expected === "object" && (workspace.id !== expected.workspaceId || workspace.revision !== expected.revision))
       throw new PlanningConflictError();
     if (workspace.activePlanVersionId !== baseVersionId) throw new PlanningConflictError();
     try {
