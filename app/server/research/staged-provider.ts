@@ -11,7 +11,7 @@ import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { canonicalizePublicCitationUrl, readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { lookupLearningPublisher, RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
 import { authorUnits, citedMaterials, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
-  LessonError, MAX_LESSON_BATCHES, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
+  LessonError, MAX_LESSON_BATCHES, LESSON_BATCH_SIZE, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
 
@@ -24,7 +24,11 @@ export type StagedProgress = {
   save(index: number, body: string, result: ProviderResearchResult): Promise<void>;
 };
 
+// Preserve the twelve-step Workflow ceiling. A second disjoint correction
+// batch can use an unused step, never extend the Workflow.
 export const MAX_RESEARCH_CALLS = 5 + MAX_LESSON_BATCHES + 1;
+const MIN_TOKENS_PER_ACTIVITY = 320;
+const minimumOutput = (slots: number) => Math.max(512, slots * MIN_TOKENS_PER_ACTIVITY);
 
 type Dependencies = {
   progress?: StagedProgress;
@@ -246,7 +250,9 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   let stage: Stage = "search";
   let seen = 0, removed = 0, repair = false;
   const stages = new Set<Stage>(["search"]);
-  const stats = (): SearchStats => ({ seen, removed, repair, stage, stages: [...stages] });
+  let lessons: SearchStats["lessons"];
+  const stats = (): SearchStats => ({ seen, removed, repair, stage, stages: [...stages],
+    ...(lessons && { lessons: { ...lessons } }) });
   let actualModel: string | null = null;
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
   let calls = 0;
@@ -278,16 +284,16 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= profile.researchTimeoutMs) failure("deadline", "timeout");
     return Math.floor(profile.researchTimeoutMs - elapsed);
   }
-  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0) {
+  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0, patchSize = 0) {
     stage = next;
     stages.add(stage);
     const searching = next === "search" || next === "supplement";
     const input = searching ? request : { targetRole: request.role, locale: request.locale };
     // Reserve space for later lessons. The actual cost and usage of every
-    // batch still count against the same request, including the final patch.
-    const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens - futureSlots * 320);
-    // Search, outline, up to two link passes, one supplemental search, lessons and one slot patch.
-    if (tokens < 512 || calls >= MAX_RESEARCH_CALLS) failure("generation-limit");
+    // batch still count against the same request, including every correction.
+    const reserve = futureSlots ? minimumOutput(futureSlots) : 0;
+    const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens - reserve);
+    if (tokens < minimumOutput(patchSize) || calls >= MAX_RESEARCH_CALLS) failure("generation-limit");
     const body = JSON.stringify({
       model: profile.model, stream: false, max_tokens: tokens, reasoning: { effort: profile.reasoningEffort },
       provider: { data_collection: "deny", zdr: true, require_parameters: true, max_price: prices },
@@ -303,6 +309,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     // shared deadline. Past calls never use the transport or reset the timer.
     const restored = progress ? await progress.load(calls, body) : null;
     if (next === "course-links" || next === "supplement" || next === "completion") repair = true;
+    if (next === "completion" && lessons) lessons.requested += patchSize;
     let reference: { id: string | null; micros: number | null } = { id: null, micros: null };
     async function incompleteCharge(code: ResearchProviderError["code"], model: string | null) {
       const billedMicros = await failedJobCost(reference, total.costMicros, {
@@ -417,8 +424,18 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         .map(r => ({ ...r, skillIds: r.skillIds.filter(id => ids.has(id)) }));
       const schema = lessonRequestSchema(slots, skills.flatMap(s => s.allowedPrimaryIds));
       const result = await call(corrections ? "completion" : "lessons", { skills, resources, slots, corrections },
-        generation("arc_units", schema, corrections ? correctionPrompt : lessonPrompt), futureSlots);
+        generation("arc_units", schema, corrections ? correctionPrompt : lessonPrompt), futureSlots,
+        corrections?.length);
       return result.content;
+    }, counts => {
+      const gaps = counts.expected - counts.accepted;
+      if (!gaps) return true;
+      lessons = { ...counts, requested: 0 };
+      const batches = Math.ceil(gaps / LESSON_BATCH_SIZE);
+      const tail = gaps - (batches - 1) * LESSON_BATCH_SIZE;
+      const minimum = (gaps - tail) * MIN_TOKENS_PER_ACTIVITY + minimumOutput(tail);
+      return batches <= 2 && calls + batches <= MAX_RESEARCH_CALLS
+        && total.completionTokens + minimum <= profile.maxOutputTokens;
     });
     const content = JSON.stringify({ ...outline, unitTemplates });
     const candidate = candidateFromContent(content);

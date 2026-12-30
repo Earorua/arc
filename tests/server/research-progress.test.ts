@@ -6,7 +6,7 @@ import { validAnnotations } from "../fixtures/research/valid-candidate";
 import { discovery, drafts, reply } from "../fixtures/research/staged-responses";
 import { sweepResearchProgress } from "../../worker/research-executor/research-progress";
 
-async function fixture(alias = false, firstSearch = discovery()) {
+async function fixture(alias = false, firstSearch = discovery(), partial = false) {
   const { outline, units } = drafts();
   const extra = { ...outline.skills[1]!, id: "measurement", name: "Measurement" };
   outline.skills.push(extra);
@@ -15,7 +15,10 @@ async function fixture(alias = false, firstSearch = discovery()) {
     .map(u => ({ ...u, skillId: extra.id, title: "Measurement " + u.kind }));
   const { prerequisiteEdges, ...fields } = outline;
   const plan = alias ? { arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } } : outline;
-  const responses = [firstSearch, reply(plan), reply({ units }), reply({ units: final })];
+  const pending = [...units.slice(1), ...final];
+  const responses = partial ? [firstSearch, reply(plan), reply({ units: units.slice(0, 1) }), reply({ units: [] }),
+    reply({ units: pending.slice(0, 9) }), reply({ units: pending.slice(9) })]
+    : [firstSearch, reply(plan), reply({ units }), reply({ units: final })];
   const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
   const f = await createResearchPublicFixture({ stagedFetch: fetch });
   try {
@@ -76,6 +79,30 @@ it.each([false, true])("recovers a verified outline and first lesson batch acros
       .toEqual({ status: "settled", settled_micros: 40000 });
     expect(f.businessCounts()).toMatchObject({ research_packages: 1, research_executor_results: 1 });
     expect(fetch).toHaveBeenCalledTimes(4);
+  } finally { await f.dispose(); }
+}, 45000);
+
+it("resumes between two disjoint lesson corrections and settles the six calls once", async () => {
+  const { f, fetch, step, jobId, mutation } = await fixture(false, discovery(), true);
+  try {
+    for (let turn = 0; turn < 5; turn++) {
+      expect(await step(turn)).toBe("saved-v8");
+      f.setWallNow(f.wallNow() + 1500);
+    }
+    await f.reopen();
+    expect(await step(4)).toBe("saved-v8");
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(await step(5)).toMatchObject({ state: "recorded", jobId });
+    expect(await step(5)).toMatchObject({ state: "recorded" });
+    await f.runCron();
+    const response = await f.dispatch(f.request("/api/intelligence/research/recover", { kind: "start", ...mutation }), "owner-a");
+    expect(researchSuccessEnvelopeSchema.parse(await response.json()).run.state).toBe("ready");
+    expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+      .toEqual({ status: "settled", settled_micros: 60000 });
+    const counters = f.siteDb.database.prepare(
+      "SELECT json_extract(receipt_metadata_json, '$.outcome.searchStats.lessons') AS details FROM research_site_imports").get();
+    expect(JSON.parse(String(counters?.details))).toEqual({ expected: 12, accepted: 1, matched: 1, requested: 11 });
+    expect(fetch).toHaveBeenCalledTimes(6);
   } finally { await f.dispose(); }
 }, 45000);
 

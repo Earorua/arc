@@ -780,6 +780,13 @@ describe("production staged Research", () => {
       expect(JSON.parse(partial.bodies().at(-1).messages[1].content).slots).toEqual(
         chunks.map(batch => ({ kind: "learn", skillId: batch[0]!.skillId })));
       expect(partial.fetch).toHaveBeenCalledTimes(chunks.length + 3);
+      if (units.length >= 21) {
+        const large = harness([reply("Notes", citations, 1), reply(outline),
+          ...chunks.map((_, i) => reply({ units: i ? [] : [units[0]] }))]);
+        await expect(large.run(role)).rejects.toMatchObject({ draftFailure: "lesson-content",
+          searchStats: { repair: false, lessons: { expected: units.length, accepted: 1, requested: 0 } } });
+        expect(large.fetch).toHaveBeenCalledTimes(chunks.length + 2);
+      }
       if (chunks.length === 2) {
         // A damaged envelope invalidates this batch only. The earlier lessons survive.
         const malformed = harness([reply("Notes", citations, 2), reply(outline),
@@ -984,6 +991,125 @@ describe("production staged Research", () => {
         { path: "prerequisiteEdges", code: "invalid-type" }, { path: "stages[].skillIds", code: "invalid-type" },
         { path: "resources[]", code: "unrecognized-keys" },
       ]) } });
+  });
+
+  describe("bounded lesson recovery", () => {
+    function twoBatches() {
+      const { outline, units } = drafts();
+      const extra = { ...outline.skills[1]!, id: "measurement", name: "Measurement" };
+      outline.skills.push(extra);
+      outline.stages.at(-1)!.skillIds.push(extra.id);
+      const last = units.filter(u => u.skillId === outline.skills[1]!.id)
+        .map(u => ({ ...u, skillId: extra.id, title: "Measurement " + u.kind }));
+      return { outline, units, last };
+    }
+
+    it("repairs a gap spanning two batches, preserving earlier valid lessons", async () => {
+      const { outline, units, last } = twoBatches();
+      const kept = { ...units[0]!, title: "Keep this verified lesson" };
+      const missing = [...units.slice(1), ...last];
+      const h = harness([discovery(), reply(outline), reply({ units: [kept] }), reply({ units: [] }),
+        reply({ units: missing.slice(0, 9) }), reply({ units: missing.slice(9) })]);
+      const result = await h.run();
+      expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+      expect(result.candidate?.unitTemplates[0]?.title).toBe(kept.title);
+      expect(result.searchStats).toMatchObject({ repair: true, stages: ["search", "outline", "lessons", "completion"],
+        lessons: { expected: 12, accepted: 1, matched: 1, requested: 11 } });
+      const patches = h.bodies().slice(4);
+      expect(patches).toHaveLength(2);
+      expect(patches.flatMap(p => JSON.parse(p.messages[1].content).slots))
+        .toEqual(outline.skills.flatMap(s => ["learn", "calibrate", "reinforce"].map(kind => ({ skillId: s.id, kind })))
+          .filter(s => s.skillId !== kept.skillId || s.kind !== kept.kind));
+      expect(patches.every(p => !p.tools && p.response_format.json_schema.schema.properties.units.maxItems <= 9)).toBe(true);
+      expect(JSON.stringify(patches)).not.toContain(kept.title);
+      expect(result.usage).toMatchObject({ costMicros: 60000, webSearchRequests: 3 });
+    });
+
+    it("repairs known slots even when every matched activity failed field validation", async () => {
+      const { outline, units, last } = twoBatches();
+      const damage = (batch: typeof units) => reply({ units: batch.map(u => ({ ...u, rubric: [], title: "private rejected text" })) });
+      const h = harness([discovery(), reply(outline), damage(units), damage(last), reply({ units }), reply({ units: last })]);
+      const result = await h.run();
+      expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+      const patches = h.bodies().slice(4);
+      expect(patches).toHaveLength(2);
+      expect(result.searchStats?.lessons).toEqual({ expected: 12, accepted: 0, matched: 12, requested: 12 });
+      expect(JSON.stringify(patches)).not.toContain("private rejected text");
+      const fixes = patches.flatMap(p => JSON.parse(p.messages[1].content).corrections);
+      expect(fixes).toHaveLength(12);
+      for (const fix of fixes) expect(fix).toMatchObject({ reason: "lesson-format", fields: ["rubric"] });
+    });
+
+    it("does not resend empty batches and reports counts without rejected content", async () => {
+      const { outline } = twoBatches();
+      const h = harness([discovery(), reply(outline), reply({ units: [] }), reply({ units: [] })]);
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-content",
+        searchStats: { repair: false, stage: "lessons", lessons: { expected: 12, accepted: 0, requested: 0 } } });
+      expect(h.fetch).toHaveBeenCalledTimes(4);
+    });
+
+    it("stops on a bad first patch without dispatching the second or hiding the original charge", async () => {
+      const { outline, units } = twoBatches();
+      const h = harness([discovery(), reply(outline), reply({ units: units.slice(0, 1) }), reply({ units: [] }),
+        reply({ units: [units[0]] })]);
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-slot", usage: { costMicros: 50000 },
+        searchStats: { repair: true, stage: "completion", lessons: { expected: 12, accepted: 1, requested: 9 } } });
+      expect(h.fetch).toHaveBeenCalledTimes(5);
+    });
+
+    it("never buys a full replacement for unrecognized or empty first drafts", async () => {
+      const { outline, units } = twoBatches();
+      const unrelated = units.map(u => ({ ...u, skillId: "unrelated" }));
+      for (const batch of [unrelated, [units[0], ...unrelated].map(u => ({ ...u, rubric: [] })),
+        units.map(({ skillId, kind }) => ({ skillId, kind }))]) {
+        const h = harness([discovery(), reply(outline), reply({ units: batch }), reply({ units: [] })]);
+        await expect(h.run()).rejects.toMatchObject({ retryable: false, searchStats: { repair: false,
+          lessons: { expected: 12, accepted: 0, requested: 0 } } });
+        expect(h.fetch).toHaveBeenCalledTimes(4);
+      }
+    });
+
+    it("keeps the final one-activity correction above the provider minimum", async () => {
+      const { outline, units, last } = twoBatches();
+      const first = await discovery().json() as { usage: { completion_tokens: number; total_tokens: number } };
+      first.usage.completion_tokens = 32768 - 3400 - 3 * 30;
+      first.usage.total_tokens = first.usage.completion_tokens + 20;
+      const missing = outline.skills.flatMap(s => ["learn", "calibrate", "reinforce"].map(kind =>
+        [...units, ...last].find(u => u.skillId === s.id && u.kind === kind)!)).filter(u => !units.slice(0, 2).includes(u));
+      const h = harness([Response.json(first), reply(outline), reply({ units: units.slice(0, 2) }), reply({ units: [] }),
+        reply({ units: missing.slice(0, 9) }), reply({ units: missing.slice(9) })]);
+      const result = await h.run();
+      expect(result.searchStats?.lessons?.requested).toBe(10);
+      expect(h.bodies()[4].max_tokens).toBe(3400 - 512);
+    });
+
+    it("reserves generation room for the entire repair before sending any part of it", async () => {
+      const { outline, units } = twoBatches();
+      const first = await discovery().json() as { usage: { completion_tokens: number; total_tokens: number } };
+      first.usage.completion_tokens = 30000;
+      first.usage.total_tokens = 30020;
+      const h = harness([Response.json(first), reply(outline), reply({ units: units.slice(0, 1) }), reply({ units: [] })]);
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-content",
+        searchStats: { repair: false, lessons: { expected: 12, accepted: 1, requested: 0 } } });
+      expect(h.fetch).toHaveBeenCalledTimes(4);
+    });
+
+    it("does not retry an outline-sized set of bare labels", async () => {
+      const { outline, units } = drafts();
+      const h = harness([discovery(), reply(outline), reply({ units: units.map(({ skillId, kind }) => ({ skillId, kind })) })]);
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-content", searchStats: {
+        repair: false, lessons: { accepted: 0, expected: 9, matched: 9, requested: 0 },
+      } });
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it("rechecks the shared three-dollar budget before a second correction", async () => {
+      const { outline, units, last } = twoBatches();
+      const h = harness([discovery(), reply(outline), reply({ units: units.slice(0, 1) }), reply({ units: [] }),
+        reply({ units: [...units.slice(1), last[0]] }, [], 0, 2.95)]);
+      await expect(h.run()).rejects.toMatchObject({ code: "balance", usage: { costMicros: 2990000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(5);
+    });
   });
 
   it("directs the one correction at failed lessons with safe reasons and skill-specific approved resources", async () => {
@@ -1423,7 +1549,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v10");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v11");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -1434,7 +1560,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9", "research-staged-v10"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9", "research-staged-v10", "research-staged-v11"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

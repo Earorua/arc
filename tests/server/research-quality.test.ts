@@ -10,6 +10,13 @@ import { searchStatsSchema } from "../../app/server/research/search-signals";
 it("validates a bounded set of stages and never accepts private fields or impossible counters", () => {
   const record = { stage: "outline", stages: ["search", "outline"], seen: 3, removed: 1, repair: false };
   expect(searchStatsSchema.safeParse(record).success).toBe(true);
+  const lessonStats = { ...record, stage: "lessons", stages: ["search", "outline", "lessons"] };
+  const lessons = { expected: 12, accepted: 1, matched: 4, requested: 0 };
+  expect(searchStatsSchema.safeParse({ ...lessonStats, lessons }).success).toBe(true);
+  for (const update of [{ matched: 13 }, { matched: 0 }, { accepted: 5 }, { requested: 12 },
+    { requested: 1 }, { expected: 13 }, { expected: 57 }, { title: "private" }]) {
+    expect(searchStatsSchema.safeParse({ ...lessonStats, lessons: { ...lessons, ...update } }).success).toBe(false);
+  }
   for (const invalid of [{ removed: 4 }, { seen: 513 }, { url: "private" }, { stage: "private" },
     { stages: [] }, { stages: ["search"] }, { stages: ["outline", "outline"] }]) {
     expect(searchStatsSchema.safeParse({ ...record, ...invalid }).success).toBe(false);

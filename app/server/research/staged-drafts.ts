@@ -382,14 +382,23 @@ function buildUnit(value: unknown, outline: Outline, index: number): ResearchCan
     completionCriteria: [...new Set(lesson.completionCriteria)], rubric: [...new Set(lesson.rubric)] };
 }
 
+// Recognizable work may have invalid secondary fields or timing. An echoed
+// slot, unknown course or empty response cannot justify a full correction.
+const groundedLesson = lessonSchema.pick({
+  title: true, objective: true, steps: true, proofRequirement: true, primaryResourceId: true,
+}).strip();
+
 export async function authorUnits(outline: Outline,
-  generate: (slots: Slot[], corrections: Correction[] | undefined, futureSlots: number) => Promise<string>): Promise<ResearchCandidateUnitTemplate[]> {
+  generate: (slots: Slot[], corrections: Correction[] | undefined, futureSlots: number) => Promise<string>,
+  plan: (counts: { expected: number; accepted: number; matched: number }) => boolean): Promise<ResearchCandidateUnitTemplate[]> {
   const all = outline.skills.flatMap(skill => (["learn", "calibrate", "reinforce"] as const)
     .map(kind => ({ skillId: skill.id, kind })));
   if (all.length > LESSON_BATCH_SIZE * MAX_LESSON_BATCHES) throw new DraftError("incomplete");
   const indices = new Map(all.map((slot, index) => [key(slot), index]));
   const accepted = new Map<string, ResearchCandidateUnitTemplate>();
   const issues = new Map<string, LessonIssue>();
+  const matched = new Set<string>();
+  const grounded = new Set<string>();
   async function fill(slots: Slot[], futureSlots: number, corrections?: Correction[]) {
     const pending = new Set(slots.map(key));
     function reject(issue: LessonIssue, slot?: Slot): never {
@@ -416,14 +425,19 @@ export async function authorUnits(outline: Outline,
       }
       const identity = key(slot.data);
       // Ignore unknown or already accepted slots on the first pass. Nothing
-      // from them is forwarded. Only missing, real slots can enter the one patch.
+      // from them is forwarded. Each real slot can enter at most one patch.
       if (!pending.has(identity)) {
         if (corrections) reject({ reason: "lesson-slot" });
         continue;
       }
+      if (!corrections) matched.add(identity);
       const result = buildUnit(raw, outline, indices.get(identity)!);
       if ("reason" in result) {
         if (corrections) reject(result, slot.data);
+        const evidence = groundedLesson.safeParse(raw);
+        if (evidence.success && primaryIds(outline, slot.data.skillId).includes(evidence.data.primaryResourceId)) {
+          grounded.add(identity);
+        }
         issues.set(identity, result);
       } else {
         accepted.set(identity, result);
@@ -436,12 +450,17 @@ export async function authorUnits(outline: Outline,
     const batch = all.slice(i, i + LESSON_BATCH_SIZE);
     await fill(batch, all.length - i - batch.length);
   }
-  if (!accepted.size) throw new DraftError("incomplete");
   const missing = all.filter(slot => !accepted.has(key(slot)));
-  if (missing.length > LESSON_BATCH_SIZE) throw new DraftError("incomplete");
-  if (missing.length) await fill(missing, 0, missing.map(slot => ({
-    ...slot, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
-    allowedPrimaryIds: primaryIds(outline, slot.skillId),
-  })));
+  const fits = plan({ expected: all.length, accepted: accepted.size, matched: matched.size });
+  if (!fits || (!accepted.size && grounded.size !== all.length)) throw new DraftError("incomplete");
+  // Freeze the gaps before correcting. No patch can overwrite an accepted
+  // lesson, include another batch's activity or request an activity twice.
+  for (let i = 0; i < missing.length; i += LESSON_BATCH_SIZE) {
+    const slots = missing.slice(i, i + LESSON_BATCH_SIZE);
+    await fill(slots, missing.length - i - slots.length, slots.map(slot => ({
+      ...slot, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
+      allowedPrimaryIds: primaryIds(outline, slot.skillId),
+    })));
+  }
   return all.map(slot => accepted.get(key(slot))!);
 }
