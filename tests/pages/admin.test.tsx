@@ -40,6 +40,23 @@ describe("Arc admin health view", () => {
     expect(await screen.findByText(/No daily Research limit on your account/)).toHaveTextContent(/rate and site budget limits still apply/i);
   });
 
+  it("shows exact spendable balances and UTC resets with a single per-run ceiling", () => {
+    const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchBudget: {
+      maximumMicros: 3_000_000, asOf: Date.parse("2026-12-30T12:00:00Z"),
+      day: { limitMicros: 5_000_000, settledMicros: 1_081_998, reservedMicros: 0, availableMicros: 3_918_002, resetsAt: Date.parse("2026-12-31T00:00:00Z") },
+      month: { limitMicros: 5_000_000, settledMicros: 1_508_619, reservedMicros: 1_000_000, availableMicros: 2_491_381, resetsAt: Date.parse("2027-01-01T00:00:00Z") },
+    } }} />);
+    expect(screen.getByRole("heading", { name: "Research budget" })).toBeVisible();
+    expect(container).toHaveTextContent(/\$3\.00 per request/i);
+    expect(container).toHaveTextContent(/Daily.*\$3\.918002.*\$5\.00/);
+    expect(container).toHaveTextContent(/Monthly.*\$2\.491381.*\$5\.00/);
+    expect(container).toHaveTextContent(/monthly budget.*below/i);
+    expect(container).toHaveTextContent(/\$1\.00 reserved/);
+    expect(container.querySelector('time[datetime="2026-12-31T00:00:00.000Z"]')).toBeVisible();
+    expect(container.querySelector('time[datetime="2027-01-01T00:00:00.000Z"]')).toBeVisible();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("shows five restrained read-only operational cards", () => {
     render(<AdminHealthView snapshot={snapshot} />);
 

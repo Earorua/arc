@@ -446,6 +446,20 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-intro { padding: clamp(72px, 10vw, 130px) 0 72px; }
 .admin-intro h1 { max-width: 920px; margin: 22px 0; font-family: var(--display); font-size: clamp(4rem, 8vw, 8rem); font-weight: 440; line-height: 0.86; letter-spacing: -0.06em; }
 .admin-intro > p:last-child, .admin-loading { color: var(--stone); line-height: 1.7; }
+.admin-budget { padding: 24px 0 30px; border-top: 1px solid var(--charcoal); font-variant-numeric: tabular-nums; }
+.admin-budget header { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 20px; flex-wrap: wrap; margin-bottom: 6px; }
+.admin-budget h2 { font: 500 22px/1.5 var(--sans); }
+.admin-budget p { color: var(--stone); font-size: 0.9rem; line-height: 1.65; }
+.admin-budget header p { font-size: 0.8rem; }
+.admin-budget-periods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 64px; margin-top: 24px; }
+.admin-budget-periods h3 { font-size: 1rem; font-weight: 650; }
+.admin-budget-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 6px; }
+.admin-budget-amount strong { font: 500 clamp(1.8rem, 3vw, 2.5rem)/1.3 var(--display); letter-spacing: -0.02em; color: var(--signal); overflow-wrap: anywhere; }
+.admin-budget-meter { background: var(--hairline); height: 5px; border-radius: 4px; margin: 8px 0 12px; }
+.admin-budget-meter div { background: var(--signal); height: 100%; border-radius: inherit; }
+.admin-budget .below-minimum strong, .admin-budget .admin-budget-warning { color: #923e18; }
+.admin-budget .admin-budget-warning { margin-top: 6px; font-weight: 600; }
+.below-minimum .admin-budget-meter div { background: #ab521e; }
 .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--charcoal); }
 .admin-card { min-height: 240px; border-bottom: 1px solid var(--hairline); padding: 26px 0 34px; }
 .admin-card:nth-child(odd) { border-right: 1px solid var(--hairline); padding-right: 34px; }
@@ -560,7 +574,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .admin-header { height: 62px; }
   .admin-intro { padding: 72px 0 52px; }
   .admin-intro h1 { font-size: clamp(3.7rem, 18vw, 6rem); }
-  .admin-grid { grid-template-columns: 1fr; }
+  .admin-grid, .admin-budget-periods { grid-template-columns: 1fr; }
   .admin-card, .admin-card:nth-child(odd), .admin-card:nth-child(even) { min-height: 210px; border-right: 0; padding-left: 0; padding-right: 0; }
   .admin-failures { grid-column: 1; }
   .admin-failures li { grid-template-columns: 1fr; gap: 8px; }

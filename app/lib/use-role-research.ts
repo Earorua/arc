@@ -366,6 +366,12 @@ function createController(initial: RoleResearchOptions, publish: (value: Snapsho
       const run = view.run;
       if (!available(caller, true) || operation || isPending(locator) || !run || !run.retryable
         || run.state !== "failed" && run.state !== "needs-review") return false;
+      // A legacy refusal never reached dispatch. A manual retry must use the
+      // current budget, not replay a stale configuration or the old mutation.
+      if (run.state === "failed" && run.failureDetail === "site-budget" && !run.backgroundAccepted
+        && run.failureCategory === "allowance-reached") {
+        return performStart(caller!, { role: run.role, locale: run.locale });
+      }
       let mutationId: string;
       try { mutationId = createMutationId(); }
       catch {

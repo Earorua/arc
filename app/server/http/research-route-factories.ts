@@ -229,7 +229,11 @@ function responseRun(run: unknown, request: Request): ResearchRunPublicView {
           view.failureDetail = "source-evidence";
         }
       } else if (version !== "2" && version !== "3" && version !== "4") delete view.failureDetail;
-    } else if (request.headers.get(researchStartupDetailHeader) !== "1") delete view.failureDetail;
+    } else {
+      const version = request.headers.get(researchStartupDetailHeader);
+      if (version !== "1" && version !== "2") delete view.failureDetail;
+      else if (version === "1" && view.failureDetail.startsWith("site-budget-")) view.failureDetail = "site-budget";
+    }
   }
   return view;
 }

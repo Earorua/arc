@@ -127,7 +127,7 @@ describe("remote public writes", () => {
     const held = (await s.f.budget.readReservation(ownerId, begun.budgetReservationId!))!;
     s.setWall(NOW + 61_000);
     const denied = await s.service.start(ownerId, { ...input, mutationId: "budget-denied-follow-up" }, gate);
-    expect(denied).toMatchObject({ state: "failed", failureDetail: "site-budget", retryable: true });
+    expect(denied).toMatchObject({ state: "failed", failureDetail: "site-budget-both", retryable: true });
     expect(s.fetch).toHaveBeenCalledOnce();
     const sql = reconciliationSql({ receipt: result.receiptHash, evidence: "c".repeat(64), model: raw.outcome.actualModel,
       first: begun.beganAt! + 5, last: raw.producedAt, created: held.createdAt, updated: held.updatedAt,
@@ -281,7 +281,7 @@ describe("remote public writes", () => {
       .toEqual(kind === "quota" ? null : expect.objectContaining({ finalStatus: "failed" }));
     expect(s.f.readCounts().aiBudgetReservations).toBe(kind === "quota" ? 0 : 1);
     expect(view).toMatchObject({ state: "failed", retryable: true, backgroundAccepted: false,
-      failureCategory: "allowance-reached", failureDetail: kind === "quota" ? "daily-quota" : "site-budget" });
+      failureCategory: "allowance-reached", failureDetail: kind === "quota" ? "daily-quota" : "site-budget-both" });
     expect(JSON.stringify(view)).not.toMatch(/micros|requestHash|owner-a|owner-b|errorCode|reservationId|jobId/i);
     expect(await s.service.get("owner-a", view.id)).toEqual(view);
     expect(await s.service.recover("owner-a", { ...input, kind: "start" })).toEqual(view);

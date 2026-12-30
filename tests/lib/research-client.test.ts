@@ -57,7 +57,7 @@ describe("Research client public boundary", () => {
     const recovery = { kind: "start" as const, ...input };
     await expect(createResearchClient({ fetch: fetcher }).recoverResearch(recovery, signal())).resolves.toMatchObject({ run, error: null });
     expect(fetcher).toHaveBeenCalledWith("/api/intelligence/research/recover", expect.objectContaining({
-      method: "POST", headers: { "content-type": "application/json", "x-arc-research-startup-detail": "1", "x-arc-research-draft-detail": "4" },
+      method: "POST", headers: { "content-type": "application/json", "x-arc-research-startup-detail": "2", "x-arc-research-draft-detail": "4" },
     }));
     expect(JSON.parse(fetcher.mock.calls[0]![1]!.body as string)).toEqual(recovery);
   });
@@ -87,7 +87,7 @@ describe("Research client public boundary", () => {
     await expect(client.startResearch(input, abortSignal)).resolves.toEqual({ ...success(), error: null });
     expect(fetcher).toHaveBeenCalledWith("/api/intelligence/research", expect.objectContaining({
       method: "POST", signal: abortSignal, credentials: "include", cache: "no-store", body: expect.any(String),
-      headers: { "content-type": "application/json", "x-arc-research-startup-detail": "1", "x-arc-research-draft-detail": "4" },
+      headers: { "content-type": "application/json", "x-arc-research-startup-detail": "2", "x-arc-research-draft-detail": "4" },
     }));
     expect(JSON.parse(fetcher.mock.calls[0]![1]!.body as string)).toEqual(input);
   });

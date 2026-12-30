@@ -19,13 +19,13 @@ const request = { role: "Data Product Manager", locale: "en-US" } as const;
 const context = { ...RESEARCH_PROVIDER_VERSIONS, packageId: "staged-package", blueprintVersion: "2026.09.1",
   registryVersion: "2026.09.1", templateVersion: "2026.09.1", observedAt: "2026-12-29", expiresAt: "2027-01-29" };
 
-function harness(responses: Array<Response | Error>, monoNow = () => 0) {
+function harness(responses: Array<Response | Error>, monoNow = () => 0, maximumMicros?: string) {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => {
     const next = responses.shift();
     if (!next || next instanceof Error) throw next ?? new Error("Unexpected call");
     return next;
   });
-  const environment = { ...TEST_BRIDGE_ENVIRONMENT, OPENROUTER_API_KEY: "synthetic-staged-key",
+  const environment = { ...TEST_BRIDGE_ENVIRONMENT, ARC_AI_RESEARCH_MAX_COST_MICROS: maximumMicros, OPENROUTER_API_KEY: "synthetic-staged-key",
     EXECUTOR_DB: { prepare: vi.fn() }, EXECUTOR_RECEIPTS: { get: vi.fn(), put: vi.fn(), delete: vi.fn() },
   } as unknown as ExecutorEnvironment;
   const { provider } = createExecutionRuntime(environment, { providerFetch: fetch, bridgeFetch: vi.fn(), monoNow });
@@ -1002,6 +1002,20 @@ describe("production staged Research", () => {
     expect(late.fetch).toHaveBeenCalledOnce();
   });
 
+  it("shares a three-dollar staged ceiling between site and executor and refuses larger settings", async () => {
+    const site = { ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000" };
+    expect(readResearchPolicyConfiguration(site)?.configuration.budget.maximumMicros).toBe(3_000_000);
+    expect(readResearchPolicyConfiguration({ ...site, ARC_AI_RESEARCH_MAX_COST_MICROS: "3000001" })).toBeNull();
+    const high = harness([discovery()], () => 0, "3000001");
+    await expect(high.run()).rejects.toMatchObject({ code: "unavailable", charged: false });
+    expect(high.fetch).not.toHaveBeenCalled();
+    for (const limit of [undefined, "3000000"]) {
+      const stopped = harness([reply("notes", validAnnotations, 1, 2.99)], () => 0, limit);
+      await expect(stopped.run()).rejects.toMatchObject({ code: "balance", charged: true, usage: { costMicros: 2_990_000 } });
+      expect(stopped.fetch).toHaveBeenCalledOnce();
+    }
+  });
+
   it("stops at the spending threshold and retains prior costs on explicit downstream rejection", async () => {
     const expensive = harness([reply("notes", validAnnotations, 1, 3.5)]);
     await expect(expensive.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 3500000 } });
@@ -1233,7 +1247,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
 
 it("isolates staged jobs from legacy cache identities and rejects unknown pipeline settings", () => {
   const legacy = readResearchPolicyConfiguration(TEST_PRODUCTION_ENVIRONMENT)!;
-  const staged = readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "staged-v1" })!;
+  const staged = readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000" })!;
   expect(staged.configuration.configFingerprint).not.toBe(legacy.configuration.configFingerprint);
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });

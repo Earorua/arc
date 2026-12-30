@@ -40,7 +40,7 @@ function allowed(result: BudgetDecision) { expect(result.allowed).toBe(true); if
 function balances(db: ReturnType<typeof createResearchD1>) { return db.database.prepare("SELECT period_kind,reserved_micros,settled_micros,version FROM ai_budget_buckets ORDER BY period_kind").all(); }
 
 describe("D1ResearchBudgetRepository", () => {
-  it.each([undefined, "quota", "budget"] as const)("releases an exact reserved budget after a known-unsent denial (%s)", async (deniedBy) => {
+  it.each([undefined, "quota", "budget", "budget-day", "budget-month", "budget-both"] as const)("releases an exact reserved budget after a known-unsent denial (%s)", async (deniedBy) => {
     const fixture = createSiteAdmissionFixture(); databases.push(fixture.db);
     const created = await fixture.createRemote();
     const decision = await fixture.budget.reserveRemote(fixture.budgetCommand(created.execution));
@@ -489,7 +489,7 @@ describe("D1ResearchBudgetRepository", () => {
     const second = await fixture.createRemote("owner-b", policy);
     await expect(fixture.budget.reserveRemote(fixture.budgetCommand(first.execution))).resolves.toMatchObject({ allowed: true, replayed: false });
     const before = fixture.db.database.prepare("SELECT period_kind,reserved_micros,settled_micros,version FROM ai_budget_buckets ORDER BY period_kind").all();
-    await expect(fixture.budget.reserveRemote(fixture.budgetCommand(second.execution))).resolves.toEqual({ allowed: false, reason: "budget" });
+    await expect(fixture.budget.reserveRemote(fixture.budgetCommand(second.execution))).resolves.toEqual({ allowed: false, reason: "budget", period: "both" });
     expect(fixture.db.database.prepare("SELECT period_kind,reserved_micros,settled_micros,version FROM ai_budget_buckets ORDER BY period_kind").all()).toEqual(before);
     expect(fixture.db.database.prepare("SELECT count(*) count FROM ai_budget_reservations").get()).toEqual({ count: 1 });
   });

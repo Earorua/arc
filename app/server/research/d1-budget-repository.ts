@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ResearchBudgetError, type ResearchBudgetRepository, type RemoteResearchBudgetRepository, type BudgetReserveCommand, type RemoteBudgetReserveCommand, type RemoteBudgetReleaseBeforeBeginCommand, type BudgetDecision, type BudgetReservation, type BudgetSettlement, type BudgetBucket } from "./budget";
+import { denialFromCode } from "./site-execution-repository";
+import { researchBudgetPeriods as periods, researchBudgetResets as periodEnds, ResearchBudgetError, type ResearchBudgetRepository, type RemoteResearchBudgetRepository, type BudgetReserveCommand, type RemoteBudgetReserveCommand, type RemoteBudgetReleaseBeforeBeginCommand, type BudgetDecision, type BudgetReservation, type BudgetSettlement, type BudgetBucket } from "./budget";
 import { siteCloseFailure, siteOpenAdmissionSql } from "./d1-site-execution-repository";
 import { readBoundedResearchJson } from "./source-audit";
 
@@ -15,6 +16,7 @@ const remoteCommandSchema = commandSchema.extend({
   dailyBudgetMicros: integer.min(1),
   monthlyBudgetMicros: integer.min(1),
 }).strict();
+const shortfallSchema = z.object({ daily: integer.max(1), monthly: integer.max(1) }).strict();
 const remoteReleaseCommandSchema = z.object({
   ownerId: identifier,
   runId: identifier,
@@ -56,14 +58,6 @@ async function guarded<T>(operation: () => Promise<T>): Promise<T> {
   try { return await operation(); } catch (error) { if (error instanceof ResearchBudgetError) throw error; return unavailable(); }
 }
 function parse<T>(schema: z.ZodType<T>, input: unknown): T { const result = schema.safeParse(input); return result.success ? result.data : unavailable(); }
-function periods(now: number) {
-  const date = new Date(now);
-  return { day: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()), month: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) };
-}
-function periodEnds(period: { day: number; month: number }) {
-  const month = new Date(period.month);
-  return { day: period.day + 86_400_000, month: Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1) };
-}
 function mapBucket(input: unknown): BudgetBucket {
   const row = parse(bucketSchema, input);
   if (row.period_start % 86_400_000 !== 0 || (row.period_kind === "month" && new Date(row.period_start).getUTCDate() !== 1) || !Number.isSafeInteger(row.reserved_micros + row.settled_micros)) unavailable();
@@ -213,6 +207,18 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
       `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, period.day, period.month, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month);
       const increment = (column: "day_bucket_id" | "month_bucket_id") => this.db.prepare(`UPDATE ai_budget_buckets SET reserved_micros=reserved_micros+?1,version=version+1,updated_at=${sqlNow} WHERE id=(SELECT ${column} FROM ai_budget_reservations WHERE id=?2) AND changes()=1`).bind(command.maximumMicros, id);
       const assertion = this.db.prepare("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM ai_budget_reservations WHERE id=?1) OR changes()=1 THEN 1 ELSE json('') END AS lifecycle_assertion").bind(id);
+      // Read the reason in the reservation transaction. A concurrent settlement
+      // cannot relabel a denial. Never guess a period for a closed or expired run.
+      const shortfall = this.db.prepare(`
+        SELECT d.reserved_micros > ?8-d.settled_micros-?4 AS daily,
+               m.reserved_micros > ?9-m.settled_micros-?4 AS monthly
+        FROM ai_budget_buckets d JOIN ai_budget_buckets m ON m.scope=d.scope
+        WHERE d.scope='site' AND d.period_kind='day' AND d.period_start=?6 AND m.period_kind='month' AND m.period_start=?7
+          AND ${sqlNow}<?5 AND ${sqlNow}>=?6 AND ${sqlNow}<?13 AND ${sqlNow}>=?7 AND ${sqlNow}<?14
+          AND NOT EXISTS (SELECT 1 FROM ai_budget_reservations WHERE id=?1 OR request_id=?2)
+          AND ${insertOpen}
+      `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, period.day, period.month,
+        command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month);
       const result = await this.db.batch([
         createBucket("day", period.day, ends.day),
         createBucket("month", period.month, ends.month),
@@ -220,9 +226,15 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
         increment("day_bucket_id"),
         increment("month_bucket_id"),
         assertion,
+        shortfall,
       ]);
       const saved = await this.byRequest(command.ownerId, command.requestId);
-      if (!saved) return { allowed: false, reason: "budget" };
+      if (!saved) {
+        const row = shortfallSchema.safeParse(result[6]?.results?.[0]);
+        if (!row.success || !(row.data.daily || row.data.monthly)) return { allowed: false, reason: "budget" };
+        const shortage = row.data.daily ? (row.data.monthly ? "both" : "day") : "month";
+        return { allowed: false, reason: "budget", period: shortage };
+      }
       const replay = await this.replayRemote(saved, command);
       if (result[2]?.meta.changes !== 1) return replay;
       if (result[3]?.meta.changes !== 1 || result[4]?.meta.changes !== 1 || saved.id !== id) unavailable();
@@ -371,8 +383,7 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
       || context.close_reason === "cached" || context.close_reason === null) {
       throw new ResearchBudgetError("CONFLICT");
     }
-    const deniedBy = context.error_code === "quota-denied" ? "quota"
-      : context.error_code === "budget-denied" ? "budget" : undefined;
+    const deniedBy = denialFromCode(context.error_code);
     const expectedFailure = siteCloseFailure(context.close_reason, deniedBy);
     if (context.run_state !== "failed" || context.retryable !== 1
       || context.active_slot !== null || context.active_expires_at !== null

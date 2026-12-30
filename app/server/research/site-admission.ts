@@ -8,7 +8,7 @@ import type { RemoteResearchCreationRepository, ResearchRepository, ResearchRunR
 import { ResearchRepositoryError } from "./repository";
 import { isStagedPrompt } from "./production-policy";
 import { readBoundedResearchJson } from "./source-audit";
-import type { SiteAdmissionResult, SiteExecutionIdentity, SiteExecutionRecord, SiteExecutionRepository } from "./site-execution-repository";
+import type { AdmissionDenial, SiteAdmissionResult, SiteExecutionIdentity, SiteExecutionRecord, SiteExecutionRepository } from "./site-execution-repository";
 import { observeSiteRun, SiteExecutionReadSkew, type SiteRunReadObservation } from "./site-execution-repository";
 
 /** Internal provenance from the initial before-begin read only, never from reservation/mutation errors. */
@@ -127,7 +127,8 @@ export class SiteAdmissionCoordinator {
       } catch {
         return this.closeAndReconcile(storedIdentity, closeReason(pair.execution, this.now()));
       }
-      if (!budgetDecision.allowed) return this.closeAndReconcile(storedIdentity, "denied", "budget");
+      if (!budgetDecision.allowed) return this.closeAndReconcile(storedIdentity, "denied",
+        budgetDecision.period ? `budget-${budgetDecision.period}` : "budget");
 
       let durable: Readonly<{ quota: ResearchQuotaReservation | null; budget: BudgetReservation | null }>;
       try {
@@ -212,7 +213,7 @@ export class SiteAdmissionCoordinator {
   private async closeAndReconcile(
     identity: SiteExecutionIdentity,
     reason: "denied" | "expired" | "interrupted",
-    deniedBy?: "quota" | "budget",
+    deniedBy?: AdmissionDenial,
   ): Promise<SiteAdmissionResult> {
     const closed = await this.dependencies.executions.closeBeforeBegin({ ...identity, reason, ...(deniedBy && { deniedBy }) });
     return this.reconcile(identity, closed);

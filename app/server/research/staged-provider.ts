@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { providerUsageSchema, type ProviderUsage, type ResearchDraftFailure } from "../../contracts/research";
-import { KIMI_RESEARCH_EXECUTION_POLICY as profile } from "./execution-policy";
+import { KIMI_RESEARCH_EXECUTION_POLICY as profile, STAGED_RESEARCH_MAX_MICROS } from "./execution-policy";
 import { failedJobCost } from "./openrouter-billing";
 import { sendResearchCompletion, type ProviderResponseRejectionDiagnostic } from "./openrouter-provider";
 import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as policy, ResearchProviderError,
@@ -187,8 +187,8 @@ function warn(fields: object) {
  * No transport retries. Only uncovered skills and missing lesson slots receive additional calls. */
 export async function stagedResearch(input: ProviderResearchRequest, deps: Dependencies): Promise<ProviderResearchResult> {
   const request = parseProviderRequest(input);
-  const ceiling = deps.maximumMicros ?? "3500000";
-  if (!/^[1-9][0-9]{0,6}$/u.test(ceiling) || Number(ceiling) > 3_500_000) {
+  const ceiling = deps.maximumMicros ?? String(STAGED_RESEARCH_MAX_MICROS);
+  if (!/^[1-9][0-9]{0,6}$/u.test(ceiling) || Number(ceiling) > STAGED_RESEARCH_MAX_MICROS) {
     throw new ResearchProviderError("unavailable", false, false);
   }
   const start = deps.monoNow();

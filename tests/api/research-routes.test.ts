@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createResearchClient } from "../../app/lib/research-client";
-import { researchCandidateSchema, type ResearchRunPublicView } from "../../app/contracts/research";
+import { researchCandidateSchema, researchRunPublicViewSchema, type ResearchRunPublicView } from "../../app/contracts/research";
 import {
   createResearchGetHandler,
   createResearchRecoverHandler,
@@ -196,14 +196,55 @@ function expectSafety(response: Response) {
 }
 
 describe("remote production Research HTTP composition", () => {
+  it.each([
+    [2_000_001, 0, "site-budget-day"],
+    [1_081_998, 2_000_001, "site-budget-month"],
+    [2_000_001, 2_000_001, "site-budget-both"],
+    [1_081_998, 1_508_619, null],
+    [2_000_000, 2_000_000, null],
+  ] as const)("applies the staged ceiling against both periods (%s, %s)", async (day, month, detail) => {
+    const s = remoteRouteFixture();
+    try {
+      Object.assign(s.environment, { ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_USER_DAILY_QUOTA: "1",
+        ARC_AI_SITE_DAILY_BUDGET_MICROS: "5000000", ARC_AI_SITE_MONTHLY_BUDGET_MICROS: "5000000",
+        ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000" });
+      const insert = s.f.db.database.prepare("INSERT INTO ai_budget_buckets (id,scope,period_kind,period_start,settled_micros,created_at,updated_at) VALUES (?1,'site',?1,?2,?3,?2,?2)");
+      insert.run("day", Date.parse("2026-09-15T00:00:00Z"), day);
+      insert.run("month", Date.parse("2026-09-01T00:00:00Z"), month);
+      const request = mutationRequest();
+      request.headers.set("x-arc-research-startup-detail", "2");
+      const response = await createResearchStartHandler(s.deps)(request);
+      const run = researchRunPublicViewSchema.parse((await json(response)).run);
+      if (!detail) {
+        expect(response.status).toBe(200);
+        expect(s.f.db.database.prepare("SELECT maximum_reserved_micros FROM ai_budget_reservations").get())
+          .toEqual({ maximum_reserved_micros: 3_000_000 });
+        expect(s.bridgeFetch).toHaveBeenCalledOnce();
+        return;
+      }
+      expect(response.status).toBe(429);
+      expect(run).toMatchObject({ state: "failed", failureDetail: detail, backgroundAccepted: false, retryable: true });
+      expect(JSON.stringify(run)).not.toMatch(/micros|balance|[0-9]{7}|owner-|budget-denied/);
+      expect(s.f.readCounts().aiBudgetReservations).toBe(0);
+      s.f.db.database.exec("UPDATE ai_budget_buckets SET settled_micros=0");
+      for (const version of ["2", "1", "unsupported"]) {
+        const req = new Request(origin + "/api/intelligence/research/" + run.id, { headers: { "x-arc-research-startup-detail": version } });
+        const reread = await createResearchGetHandler(s.deps, run.id)(req);
+        const saved = researchRunPublicViewSchema.parse((await json(reread)).run);
+        expect(saved.state === "failed" && saved.failureDetail).toBe(version === "2" ? detail : version === "1" ? "site-budget" : undefined);
+      }
+      expect(s.bridgeFetch).not.toHaveBeenCalled();
+    } finally { s.dispose(); }
+  });
+
   it("keeps startup diagnostics optional across old tabs, new clients, retries and recovery", async () => {
     const s = remoteRouteFixture();
     try {
       Object.assign(s.environment, { ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_USER_DAILY_QUOTA: "1",
         ARC_AI_SITE_DAILY_BUDGET_MICROS: "5000000", ARC_AI_SITE_MONTHLY_BUDGET_MICROS: "5000000",
-        ARC_AI_RESEARCH_MAX_COST_MICROS: "3500000" });
+        ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000" });
       const now = Date.parse("2026-09-15T12:00:00Z");
-      s.f.db.database.prepare("INSERT INTO ai_budget_buckets (id,scope,period_kind,period_start,settled_micros,created_at,updated_at) VALUES ('test-month','site','month',?1,2000000,?2,?2)")
+      s.f.db.database.prepare("INSERT INTO ai_budget_buckets (id,scope,period_kind,period_start,settled_micros,created_at,updated_at) VALUES ('test-month','site','month',?1,2000001,?2,?2)")
         .run(Date.parse("2026-09-01T00:00:00Z"), now);
       const mutation = { role: "Data Product Manager", locale: "en-US" as const, mutationId: "startup-budget-test" };
       const client = createResearchClient({ fetch: async (path, init) => {
@@ -218,7 +259,7 @@ describe("remote production Research HTTP composition", () => {
       const signal = new AbortController().signal;
       const result = await client.startResearch(mutation, signal);
       expect(result.error).toMatchObject({ code: "ALLOWANCE_REACHED", status: 429 });
-      expect(result.run).toMatchObject({ state: "failed", failureDetail: "site-budget", backgroundAccepted: false });
+      expect(result.run).toMatchObject({ state: "failed", failureDetail: "site-budget-month", backgroundAccepted: false });
       const old = await createResearchGetHandler(s.deps, result.run.id)(new Request(origin + "/api/intelligence/research/" + result.run.id));
       expect(old.status).toBe(200);
       expect((await json(old)).run).not.toHaveProperty("failureDetail");
@@ -229,7 +270,7 @@ describe("remote production Research HTTP composition", () => {
       expect((await client.recoverResearch({ kind: "start", ...mutation }, signal)).run).toEqual(result.run);
       const retry = await client.retryResearch(result.run.id, { mutationId: "startup-budget-retry" }, signal);
       expect(retry.run.id).not.toBe(result.run.id);
-      expect(retry.run).toMatchObject({ state: "failed", failureDetail: "site-budget" });
+      expect(retry.run).toMatchObject({ state: "failed", failureDetail: "site-budget-month" });
       expect(s.bridgeFetch).not.toHaveBeenCalled();
       expect(s.f.readCounts()).toMatchObject({ researchRuns: 2, aiBudgetReservations: 0 });
     } finally { s.dispose(); }

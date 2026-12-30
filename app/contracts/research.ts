@@ -311,7 +311,7 @@ const failedResearchRunPublicViewSchema = z.object({
   state: z.literal("failed"),
   failureCategory: researchPublicFailureCategorySchema,
   retryable: z.boolean(),
-  failureDetail: z.enum(["daily-quota", "site-budget", "start-interrupted", "start-blocked", ...researchDraftFailureSchema.options]).optional(),
+  failureDetail: z.enum(["daily-quota", "site-budget", "site-budget-day", "site-budget-month", "site-budget-both", "start-interrupted", "start-blocked", ...researchDraftFailureSchema.options]).optional(),
   failureSkill: researchFailureSkillSchema.optional(),
 }).strict().refine((run) => {
   if (run.failureSkill !== undefined && !canNameMissingSkill(run.failureDetail)) return false;
@@ -319,7 +319,7 @@ const failedResearchRunPublicViewSchema = z.object({
   if (researchDraftFailureSchema.safeParse(run.failureDetail).success) {
     return !run.retryable && run.backgroundAccepted && run.failureCategory === "invalid-result";
   }
-  const limit = run.failureDetail === "daily-quota" || run.failureDetail === "site-budget";
+  const limit = run.failureDetail === "daily-quota" || run.failureDetail.startsWith("site-budget");
   return run.retryable && !run.backgroundAccepted
     && run.failureCategory === (limit ? "allowance-reached" : "service-unavailable");
 }, "Research details require a matching failure and acceptance state");

@@ -11,8 +11,59 @@ type LoadState =
   | { status: "ready"; snapshot: AdminHealthSnapshot; unlimitedDailyResearch: boolean }
   | { status: "failed"; signIn: boolean; forbidden: boolean };
 
+const usd = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 6,
+});
+const dollars = (micros: number) => usd.format(micros / 1_000_000);
+
+function BudgetTime({ at, local = false }: { at: number; local?: boolean }) {
+  const date = new Date(at);
+  const iso = date.toISOString();
+  const localTime = local && date.getTimezoneOffset() !== 0
+    ? date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    : null;
+  return <time dateTime={iso}>
+    {iso.slice(0, 10)} {iso.slice(11, 16)} UTC{localTime && ` (${localTime} local)`}
+  </time>;
+}
+
+function ResearchBudget({ budget }: { budget: NonNullable<AdminHealthSnapshot["researchBudget"]> }) {
+  return (
+    <section className="admin-budget" aria-labelledby="research-budget">
+      <header>
+        <h2 id="research-budget">Research budget</h2>
+        <p>As of <BudgetTime at={budget.asOf} /></p>
+      </header>
+      <p>Arc reserves up to {dollars(budget.maximumMicros)} per request against both site budgets. Unused funds return after settlement.</p>
+      <div className="admin-budget-periods">
+        {(["day", "month"] as const).map((key) => {
+          const name = key === "day" ? "Daily" : "Monthly";
+          const period = budget[key];
+          const low = period.availableMicros < budget.maximumMicros;
+          return (
+            <article key={key} className={low ? "below-minimum" : undefined}>
+              <h3>{name} balance</h3>
+              <p className="admin-budget-amount">
+                <strong>{dollars(period.availableMicros)}</strong> available of {dollars(period.limitMicros)}
+              </p>
+              <div className="admin-budget-meter" aria-hidden="true">
+                <div style={{ width: `${100 * period.availableMicros / period.limitMicros}%` }} />
+              </div>
+              <p>{dollars(period.settledMicros)} spent · {dollars(period.reservedMicros)} reserved</p>
+              <p>Resets <BudgetTime at={period.resetsAt} local /></p>
+              {low && <p className="admin-budget-warning">{name} budget is below the amount needed for a new request.</p>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function AdminHealthView({ snapshot, unlimitedDailyResearch }: { snapshot: AdminHealthSnapshot; unlimitedDailyResearch?: boolean }) {
   return (
+    <>
+    {snapshot.researchBudget && <ResearchBudget budget={snapshot.researchBudget} />}
     <section className="admin-grid" aria-label="Arc operational health">
       <article className="admin-card admin-service">
         <p className="section-index">01 / System</p>
@@ -54,6 +105,7 @@ export function AdminHealthView({ snapshot, unlimitedDailyResearch }: { snapshot
         )}
       </article>
     </section>
+    </>
   );
 }
 
@@ -91,7 +143,7 @@ export default function AdminPage() {
       <div className="admin-intro">
         <p className="eyebrow">Operational health</p>
         <h1>Site health at a glance</h1>
-        <p>Review service status, usage, migrations, and recent failures.</p>
+        <p>Review research budgets, service status, usage, migrations, and recent failures.</p>
       </div>
       {load.status === "loading" && <p className="admin-loading" role="status">Loading site health…</p>}
       {load.status === "failed" && (

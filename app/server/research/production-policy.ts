@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AdminAccessEnvironment } from "../admin/access";
 import { fingerprint } from "../../lib/planning/fingerprint";
 import { parseResearchBudgetEnvironment, type ResearchBudgetLimits } from "./budget";
-import { KIMI_RESEARCH_EXECUTION_POLICY, resolveResearchExecutionPolicy } from "./execution-policy";
+import { KIMI_RESEARCH_EXECUTION_POLICY, resolveResearchExecutionPolicy, STAGED_RESEARCH_MAX_MICROS } from "./execution-policy";
 import { BRIDGE_AUTH_PROTOCOL } from "./executor/auth";
 import type { ResearchBridgeEnvironment } from "./executor/connection-config";
 import { BRIDGE_EXECUTOR_MODE, BRIDGE_QUEUE_TTL_MS } from "./executor/job";
@@ -201,6 +201,7 @@ export function readResearchPolicyConfiguration(
       || !budget.dailyBudgetMicros
       || !budget.monthlyBudgetMicros
       || !budget.researchMaximumMicros
+      || (pipeline && budget.maximumMicros > STAGED_RESEARCH_MAX_MICROS)
     ) return null;
     const executionProfile = resolveResearchExecutionPolicy(parsed.data.ARC_AI_RESEARCH_PROFILE);
     if (executionProfile === null) return null;

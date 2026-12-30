@@ -133,6 +133,9 @@ function startupDetail(run: ResearchRunRecord, execution: SiteExecutionRecord) {
   if (run.failureCategory !== "allowance-reached") return undefined;
   if (run.errorCode === "quota-denied") return "daily-quota";
   if (run.errorCode === "budget-denied") return "site-budget";
+  if (run.errorCode === "budget-day-denied") return "site-budget-day";
+  if (run.errorCode === "budget-month-denied") return "site-budget-month";
+  if (run.errorCode === "budget-both-denied") return "site-budget-both";
   return undefined;
 }
 

@@ -1,3 +1,7 @@
+// Shared by the staged site admission policy and private executor. Historical
+// jobs and legacy pipelines keep their original accounting contracts.
+export const STAGED_RESEARCH_MAX_MICROS = 3_000_000;
+
 export const KIMI_RESEARCH_EXECUTION_POLICY = Object.freeze({
   profileId: "kimi-low-output32k-v3",
   model: "moonshotai/kimi-k3",

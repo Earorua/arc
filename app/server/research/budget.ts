@@ -19,8 +19,18 @@ export type BudgetReservation = {
   expiresAt: number; createdAt: number; updatedAt: number;
 };
 export type BudgetBucket = { id: string; scope: "site"; periodKind: "day" | "month"; periodStart: number; reservedMicros: number; settledMicros: number; version: number; createdAt: number; updatedAt: number };
+export type BudgetShortfall = "day" | "month" | "both";
+export function researchBudgetPeriods(now: number) {
+  const date = new Date(now);
+  return { day: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()), month: Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) };
+}
+export function researchBudgetResets(period: { day: number; month: number }) {
+  const month = new Date(period.month);
+  return { day: period.day + 86_400_000, month: Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1) };
+}
+
 export type BudgetDecision =
-  | { allowed: false; reason: "budget" }
+  | { allowed: false; reason: "budget"; period?: BudgetShortfall }
   | { allowed: true; reservation: BudgetReservation; replayed: true; providerAttemptAllowed: false }
   | { allowed: true; reservation: BudgetReservation; replayed: false; providerAttemptAllowed: boolean };
 export interface ResearchBudgetRepository {

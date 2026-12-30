@@ -4,6 +4,12 @@ import type { RemoteCreationPolicy } from "./repository";
 import type { ResearchRunRecord } from "./repository";
 import { ResearchRepositoryError } from "./repository";
 
+export const admissionDenials = ["quota", "budget", "budget-day", "budget-month", "budget-both"] as const;
+export type AdmissionDenial = typeof admissionDenials[number];
+export function denialFromCode(code: string | null) {
+  return admissionDenials.find(reason => code === reason + "-denied");
+}
+
 export type SiteExecutionIdentity = Readonly<{
   ownerId: string;
   runId: string;
@@ -70,6 +76,6 @@ export interface SiteExecutionRepository {
   }>): Promise<SiteExecutionRecord>;
   closeBeforeBegin(command: SiteExecutionIdentity & Readonly<{
     reason: "denied" | "expired" | "interrupted";
-    deniedBy?: "quota" | "budget";
+    deniedBy?: AdmissionDenial;
   }>): Promise<SiteAdmissionResult>;
 }

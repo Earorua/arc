@@ -43,7 +43,10 @@ const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { sta
   "lesson-slot": "A lesson didn’t match a requested skill and activity, or repeated one already completed. " + planUnchanged,
   "lesson-content": "The generated lessons were incomplete or didn’t match the outline. " + planUnchanged,
   "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC, or use the curated path.",
-  "site-budget": "Arc couldn’t reserve enough of the site’s research budget to start this request. Try again later or use the curated path.",
+  "site-budget": "Arc couldn’t reserve enough of the site’s research budget. Research didn’t start. You can retry or use the curated path.",
+  "site-budget-day": "The site’s daily Research budget couldn’t cover this request. Research didn’t start. Try again when funds are released or after the daily reset at 00:00 UTC.",
+  "site-budget-month": "The site’s monthly Research budget couldn’t cover this request. Research didn’t start. Try again when funds are released or after the reset on the first day of the month at 00:00 UTC.",
+  "site-budget-both": "The site’s daily and monthly Research budgets couldn’t cover this request. Research didn’t start. Both balances must recover before you retry. The daily budget resets at 00:00 UTC and the monthly budget resets on the first day of the month at 00:00 UTC.",
   "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again, or use the curated path.",
   "start-blocked": "Research stopped during startup checks. Arc didn’t record which check failed. Try again later or use the curated path.",
 };

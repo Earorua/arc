@@ -38,7 +38,11 @@ Run `npx vitest run tests/server/research-staged.test.ts tests/server/research-p
 
 ## Staged Research
 
-For the private Workflow executor, publish the staged executor before setting `ARC_AI_RESEARCH_PIPELINE=staged-v1` on the site. Match the executor's `ARC_AI_RESEARCH_MAX_COST_MICROS` to the site reservation (up to 3,500,000 micros). Preserve existing service bindings, admission settings, daily limits, and secrets. A new request uses a separate configuration fingerprint and skips the shared package cache. Replaying an existing mutation or recovering a job retains the original job and receipt.
+The site reserves the full per-request ceiling against both the current UTC day and the current UTC calendar month. For staged Research, configure the same ceiling on the site and executor and keep the separate repair allocation at zero. When lowering this ceiling, drain active jobs and publish the executor first. A personal daily quota exemption does not bypass either site budget.
+
+The read-only admin view reports each remaining balance as the configured limit less actual spending and outstanding reservations, including conservative holds. Missing buckets have zero usage. New clients request startup detail version 2, which identifies daily, monthly or simultaneous shortages without publishing amounts. Version 1 clients receive the original generic budget refusal. Existing refusals are never resubmitted automatically.
+
+For the private Workflow executor, publish the staged executor before setting `ARC_AI_RESEARCH_PIPELINE=staged-v1` on the site. Match the executor's `ARC_AI_RESEARCH_MAX_COST_MICROS` to the site reservation (up to 3,000,000 micros). Preserve existing service bindings, admission settings, daily limits, and secrets. A new request uses a separate configuration fingerprint and skips the shared package cache. Replaying an existing mutation or recovering a job retains the original job and receipt.
 
 1. The executor requires web search and checks reported search usage and URL citations. Only citations that match the publisher catalog become numbered source options. The catalog provides no substitute for search evidence.
 2. The model chooses sources by ID for a skill outline. The server resolves links and publishers from those options, builds reciprocal evidence, and checks access, prerequisites and coverage before requesting lessons.

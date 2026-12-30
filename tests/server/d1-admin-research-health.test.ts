@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAdminHealthHandler } from "../../app/api/admin/health/route";
+import { adminHealthSnapshotSchema } from "../../app/server/admin/repository";
 import { D1AdminRepository } from "../../app/server/admin/d1-admin-repository";
 import type { AdminEnvironment } from "../../app/server/admin/policy";
 import { createResearchD1, seedUser } from "../helpers/sqlite-d1";
@@ -128,6 +129,40 @@ function preparedQuery(db: ReturnType<typeof createResearchD1>, marker: string):
 }
 
 describe("D1 admin Research Beta health", () => {
+  it("returns both site balances net of reservations and holds, with exact calendar resets", async () => {
+    const db = database();
+    seedBuckets(db);
+    let now = NOW;
+    const handler = createAdminHealthHandler({
+      requireUser: async () => ({ id: "admin", name: "Admin", email: "owner@example.com" }),
+      isVerifiedAccount: async () => true,
+      environment: validResearchEnvironment,
+      repository: new D1AdminRepository(db as unknown as D1Database, () => new Date(now)),
+    });
+    async function readBudget() {
+      const response = await handler(new Request("https://arc.example/api/admin/health"));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      const body = await response.json() as { health: unknown };
+      return adminHealthSnapshotSchema.parse(body.health).researchBudget!;
+    }
+    expect(await readBudget()).toEqual({
+      maximumMicros: 1500, asOf: NOW,
+      day: { limitMicros: 10000, reservedMicros: 1900, settledMicros: 430, availableMicros: 7670, resetsAt: DAY_END },
+      month: { limitMicros: 100000, reservedMicros: 1900, settledMicros: 5430, availableMicros: 92670, resetsAt: Date.parse("2026-10-01T00:00:00Z") },
+    });
+    db.database.exec("UPDATE ai_budget_buckets SET settled_micros=10000 WHERE id='day-current'");
+    expect((await readBudget()).day.availableMicros).toBe(0);
+    now = DAY_END;
+    expect(await readBudget()).toMatchObject({ day: { availableMicros: 10000, reservedMicros: 0 }, month: { availableMicros: 92670 } });
+    for (const [date, next] of [["2026-12-31", "2027-01-01"], ["2028-02-29", "2028-03-01"]]) {
+      now = Date.parse(date + "T23:59:59Z");
+      const resetsAt = Date.parse(next + "T00:00:00Z");
+      expect(await readBudget()).toMatchObject({ day: { resetsAt, availableMicros: 10000 }, month: { resetsAt, availableMicros: 100000 } });
+    }
+    expect(db.database.prepare("SELECT COUNT(*) AS n FROM ai_budget_buckets").get()).toEqual({ n: 3 });
+  });
+
   it("returns zeroed aggregate research health for an empty database", async () => {
     const db = database();
     const snapshot = await new D1AdminRepository(
@@ -185,13 +220,13 @@ describe("D1 admin Research Beta health", () => {
 
     const stateSql = preparedQuery(db, "FROM research_runs");
     const exposureSql = preparedQuery(db, "ai_budget_reservations");
-    const settledSql = preparedQuery(db, "SELECT settled_micros");
+    const settledSql = preparedQuery(db, "AS month_reserved");
     expect(stateSql).toMatch(/updated_at\s*>=\s*\?1\s+AND updated_at\s*<\s*\?2/);
     expect(exposureSql).toMatch(/JOIN ai_budget_reservations/);
     const queryPlans = [
       db.database.prepare(`EXPLAIN QUERY PLAN ${stateSql}`).all(DAY, DAY_END),
       db.database.prepare(`EXPLAIN QUERY PLAN ${exposureSql}`).all(DAY),
-      db.database.prepare(`EXPLAIN QUERY PLAN ${settledSql}`).all(DAY),
+      db.database.prepare(`EXPLAIN QUERY PLAN ${settledSql}`).all(DAY, MONTH),
     ].flat().map((row) => JSON.stringify(row)).join("\n");
     expect(queryPlans).toMatch(/research_runs_updated_state_idx/);
     expect(queryPlans).toMatch(/ai_budget_reservations_day_status_idx/);

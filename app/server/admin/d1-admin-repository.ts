@@ -3,13 +3,17 @@ import {
   type AdminHealthSnapshot,
   type AdminRepository,
 } from "./repository";
+import { researchBudgetPeriods, researchBudgetResets, type ResearchBudgetLimits } from "../research/budget";
 
 type FlagRow = { enabled: number };
 type AiRow = { calls_today: number; accepted_today: number };
 type BudgetRow = { budget_units_today: number };
 type ResearchStateRow = { state: unknown; total: unknown };
 type ResearchExposureRow = { status: unknown; total_micros: unknown; invalid_rows: unknown };
-type ResearchSettledRow = { settled_micros: unknown };
+type ResearchBalanceRow = {
+  settled_micros: unknown; day_reserved: unknown;
+  month_settled: unknown; month_reserved: unknown;
+};
 type MigrationRow = { pending: number; failed_24h: number; completed_24h: number };
 type FailureRow = {
   request_id: string;
@@ -17,10 +21,6 @@ type FailureRow = {
   result_code: string;
   occurred_at: number;
 };
-
-function utcDayStart(date: Date): number {
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-}
 
 function requiredCount(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
@@ -33,13 +33,21 @@ function count(value: unknown): number {
   return value === null || value === undefined ? 0 : requiredCount(value);
 }
 
+function budgetPeriod(limitMicros: number, settled: unknown, reserved: unknown, resetsAt: number) {
+  const settledMicros = requiredCount(settled);
+  // The bucket counter already includes conservative holds, just as it does at admission.
+  const reservedMicros = requiredCount(reserved);
+  const availableMicros = Math.max(0, limitMicros - settledMicros - reservedMicros);
+  return { limitMicros, settledMicros, reservedMicros, availableMicros, resetsAt };
+}
+
 const researchStates = ["queued", "researching", "validating", "ready", "needs-review", "failed"] as const;
 const reservationStatuses = ["reserved", "settled", "conservative-hold", "released"] as const;
 
 function researchSnapshot(
   states: ResearchStateRow[],
   exposures: ResearchExposureRow[],
-  settled: ResearchSettledRow | null,
+  settled: ResearchBalanceRow | null,
 ) {
   const stateCounts = new Map<string, number>();
   for (const row of states) {
@@ -81,14 +89,15 @@ export class D1AdminRepository implements AdminRepository {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async getHealthSnapshot(): Promise<AdminHealthSnapshot> {
-    const now = this.now();
-    const nowMs = now.getTime();
-    const today = utcDayStart(now);
-    const tomorrow = today + 24 * 60 * 60 * 1000;
+  async getHealthSnapshot(limits?: ResearchBudgetLimits | null): Promise<AdminHealthSnapshot> {
+    const nowMs = this.now().getTime();
+    const period = researchBudgetPeriods(nowMs);
+    const reset = researchBudgetResets(period);
+    const today = period.day;
+    const tomorrow = reset.day;
     const since24h = nowMs - 24 * 60 * 60 * 1000;
 
-    const [flag, ai, budget, researchStateResult, researchExposureResult, researchSettled, migrations, failureResult] = await Promise.all([
+    const [flag, ai, budget, researchStateResult, researchExposureResult, balances, migrations, failureResult] = await Promise.all([
       this.db.prepare(`
         SELECT enabled
         FROM feature_flags
@@ -144,11 +153,15 @@ export class D1AdminRepository implements AdminRepository {
         ORDER BY reservation.status
       `).bind(today).all<ResearchExposureRow>(),
       this.db.prepare(`
-        SELECT settled_micros
+        SELECT
+          COALESCE(MAX(CASE WHEN period_kind = 'day' THEN settled_micros END), 0) AS settled_micros,
+          COALESCE(MAX(CASE WHEN period_kind = 'day' THEN reserved_micros END), 0) AS day_reserved,
+          COALESCE(MAX(CASE WHEN period_kind = 'month' THEN settled_micros END), 0) AS month_settled,
+          COALESCE(MAX(CASE WHEN period_kind = 'month' THEN reserved_micros END), 0) AS month_reserved
         FROM ai_budget_buckets
-        WHERE scope = 'site' AND period_kind = 'day' AND period_start = ?1
-        LIMIT 1
-      `).bind(today).first<ResearchSettledRow>(),
+        WHERE (scope = 'site' AND period_kind = 'day' AND period_start = ?1)
+           OR (scope = 'site' AND period_kind = 'month' AND period_start = ?2)
+      `).bind(today, period.month).first<ResearchBalanceRow>(),
       this.db.prepare(`
         SELECT
           COALESCE(SUM(CASE WHEN status = 'started' THEN 1 ELSE 0 END), 0) AS pending,
@@ -187,8 +200,16 @@ export class D1AdminRepository implements AdminRepository {
       research: researchSnapshot(
         researchStateResult.results ?? [],
         researchExposureResult.results ?? [],
-        researchSettled,
+        balances,
       ),
+      ...(limits && balances && limits.dailyBudgetMicros > 0 && limits.monthlyBudgetMicros > 0 && limits.maximumMicros > 0 && {
+        researchBudget: {
+          asOf: nowMs,
+          maximumMicros: limits.maximumMicros,
+          day: budgetPeriod(limits.dailyBudgetMicros, balances.settled_micros, balances.day_reserved, reset.day),
+          month: budgetPeriod(limits.monthlyBudgetMicros, balances.month_settled, balances.month_reserved, reset.month),
+        },
+      }),
       migrations: migrationSnapshot,
       failures,
     });

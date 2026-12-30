@@ -12,6 +12,7 @@ import {
   type AdminRepository,
 } from "../../../server/admin/repository";
 import { requireArcUser, UnauthenticatedError, type ArcUser } from "../../../server/auth/session";
+import { parseResearchBudgetEnvironment } from "../../../server/research/budget";
 import { apiError, apiJson } from "../../../server/http/api-response";
 
 export type AdminHealthRouteDependencies = {
@@ -34,7 +35,7 @@ export function createAdminHealthHandler(deps: AdminHealthRouteDependencies) {
         || !await deps.isVerifiedAccount(user.id, email)) {
         return apiError("FORBIDDEN", "This Arc account cannot access operations.", 403, requestId);
       }
-      const health = await deps.repository.getHealthSnapshot();
+      const health = await deps.repository.getHealthSnapshot(parseResearchBudgetEnvironment(deps.environment));
       const effectiveHealth = adminHealthSnapshotSchema.parse({
         ...health,
         ai: {

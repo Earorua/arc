@@ -185,7 +185,7 @@ export async function createResearchPublicFixture(options: { publicOrigin?: stri
       executions = new D1SiteExecutionRepository(siteDb as unknown as D1Database, research);
       budget = new D1ResearchBudgetRepository(siteDb as unknown as D1Database, { now: () => wall });
       siteEnvironment = { ...TEST_PRODUCTION_ENVIRONMENT,
-        ...(options.stagedFetch ? { ARC_AI_RESEARCH_PIPELINE: "staged-v1" } : {}),
+        ...(options.stagedFetch ? { ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000" } : {}),
         ARC_AI_RESEARCH_ENABLED: newCallsAllowed ? "true" : "false",
         ...(bridgeEnabled ? {} : { ARC_AI_RESEARCH_EXECUTOR_URL: undefined }) };
       Object.defineProperty(siteEnvironment, "OPENROUTER_API_KEY", { enumerable: true, get: () => { keyReads++; throw new Error("Site Provider key forbidden"); } });

@@ -76,6 +76,24 @@ describe("role Research controller", () => {
     expect(await timerCount()).toBe(0);
   });
 
+  it("uses current settings on an explicit retry of a legacy budget denial that never began", async () => {
+    const denied: ResearchRunPublicView = { ...failed, state: "failed", failureCategory: "allowance-reached",
+      failureDetail: "site-budget", backgroundAccepted: false, retryable: true };
+    const startResearch = vi.fn<ResearchClient["startResearch"]>()
+      .mockResolvedValueOnce(response(denied)).mockResolvedValueOnce(response({ ...active, id: "research-run-2" }));
+    const client = fakeClient({ startResearch });
+    const hook = renderHook(() => useRoleResearch({ ...options(client),
+      createMutationId: vi.fn().mockReturnValueOnce("before-change").mockReturnValueOnce("after-change") }));
+    await flush();
+    await act(() => hook.result.current.start(input));
+    expect(startResearch).toHaveBeenCalledOnce();
+    await act(() => hook.result.current.retry());
+    expect(startResearch).toHaveBeenCalledTimes(2);
+    expect(startResearch.mock.calls[1]?.[0]).toEqual({ ...input, mutationId: "after-change" });
+    expect(client.retryResearch).not.toHaveBeenCalled();
+    expect(hook.result.current.run?.id).toBe("research-run-2");
+  });
+
   it("recovers a lost Retry successor before querying its failed source", async () => {
     const lost = deferred<ReturnType<typeof response>>();
     const successor = { ...ready, id: "research-run-2" };

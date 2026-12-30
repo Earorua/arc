@@ -88,7 +88,7 @@ describe("production Research factory remote integration", () => {
   }
 
   it("lets only the verified pinned administrator retry after using the daily slot, with accounting intact", async () => {
-    const s = setup({ ...admin, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_RESEARCH_UNLIMITED_ADMIN: undefined });
+    const s = setup({ ...admin, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000", ARC_RESEARCH_UNLIMITED_ADMIN: undefined });
     s.f.db.database.exec("UPDATE users SET email_verified=1");
     await useDailySlot(s, "owner-a");
     const denied = await s.factory.createNewCallService()!.start("owner-a", input, gate);
@@ -138,7 +138,7 @@ describe("production Research factory remote integration", () => {
     const result = await s.factory.createNewCallService()!.start("owner-a", input, {
       cohortEnabled: kind !== "cohort", rateAllowed: kind !== "rate",
     });
-    expect(result).toMatchObject({ state: "failed", failureDetail: kind === "budget" ? "site-budget" : "start-blocked" });
+    expect(result).toMatchObject({ state: "failed", failureDetail: kind === "budget" ? "site-budget-day" : "start-blocked" });
     expect(s.bridgeFetch).not.toHaveBeenCalled();
   });
 

@@ -9,7 +9,7 @@ import type { ResearchRepository, ResearchRunRecord } from "./repository";
 import { ResearchRepositoryError } from "./repository";
 import { readBoundedResearchJson } from "./source-audit";
 import type { SiteAdmissionResult, SiteExecutionIdentity, SiteExecutionRecord, SiteExecutionRepository } from "./site-execution-repository";
-import { SiteExecutionReadSkew } from "./site-execution-repository";
+import { admissionDenials, type AdmissionDenial, SiteExecutionReadSkew } from "./site-execution-repository";
 import { siteReservedBudgetSql, siteSqlNow } from "./site-execution-sql";
 
 type Row = Record<string, unknown>;
@@ -66,7 +66,7 @@ const closeCommandSchema = z.object({
   jobId: z.uuid(),
   requestHash: hashSchema,
   reason: z.enum(["denied", "expired", "interrupted"]),
-  deniedBy: z.enum(["quota", "budget"]).optional(),
+  deniedBy: z.enum(admissionDenials).optional(),
 }).strict().refine(({ reason, deniedBy }) => deniedBy === undefined || reason === "denied");
 
 export class D1SiteExecutionRepository implements SiteExecutionRepository {
@@ -160,7 +160,7 @@ export class D1SiteExecutionRepository implements SiteExecutionRepository {
 
   async closeBeforeBegin(input: SiteExecutionIdentity & Readonly<{
     reason: "denied" | "expired" | "interrupted";
-    deniedBy?: "quota" | "budget";
+    deniedBy?: AdmissionDenial;
   }>): Promise<SiteAdmissionResult> {
     const command = parseContract(closeCommandSchema, input);
     const before = await this.readRecord(command.ownerId, command.runId, false);
@@ -456,11 +456,10 @@ function hasExactIdentity(
 }
 
 // Keep the closure, replay and known-unsent release checks on the same exact code/category pairs.
-export function siteCloseFailure(reason: "denied" | "expired" | "interrupted", deniedBy?: "quota" | "budget") {
+export function siteCloseFailure(reason: "denied" | "expired" | "interrupted", deniedBy?: AdmissionDenial) {
   if (reason === "expired") return { errorCode: "interrupted", category: "timeout" } as const;
   if (reason === "interrupted") return { errorCode: "interrupted", category: "service-unavailable" } as const;
-  if (deniedBy === "quota") return { errorCode: "quota-denied", category: "allowance-reached" } as const;
-  if (deniedBy === "budget") return { errorCode: "budget-denied", category: "allowance-reached" } as const;
+  if (deniedBy) return { errorCode: `${deniedBy}-denied`, category: "allowance-reached" } as const;
   return { errorCode: "admission-denied", category: "service-unavailable" } as const;
 }
 

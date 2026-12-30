@@ -18,6 +18,9 @@ describe("RoleResearchPanel", () => {
   it.each([
     ["daily-quota", "allowance-reached", /daily research slot/i],
     ["site-budget", "allowance-reached", /site.*research budget/i],
+    ["site-budget-day", "allowance-reached", /daily.*budget.*00:00 UTC/i],
+    ["site-budget-month", "allowance-reached", /monthly.*budget.*first day.*00:00 UTC/i],
+    ["site-budget-both", "allowance-reached", /daily and monthly.*budget.*first day.*00:00 UTC/i],
     ["start-interrupted", "service-unavailable", /interrupted before research began/i],
     ["start-blocked", "service-unavailable", /startup checks/i],
   ] as const)("explains %s with a collapsed request reference and no automatic retry", async (failureDetail, failureCategory, expected) => {

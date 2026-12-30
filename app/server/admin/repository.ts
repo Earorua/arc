@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ResearchBudgetLimits } from "../research/budget";
 
 const boundedIntegerSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
@@ -14,6 +15,16 @@ export const adminResearchHealthSchema = z.object({
   conservativeHoldMicros: boundedIntegerSchema,
 }).strict();
 
+const budgetPeriodSchema = z.object({
+  limitMicros: boundedIntegerSchema.positive(),
+  reservedMicros: boundedIntegerSchema,
+  settledMicros: boundedIntegerSchema,
+  availableMicros: boundedIntegerSchema,
+  resetsAt: boundedIntegerSchema,
+}).strict().refine(period =>
+  period.availableMicros === Math.max(0, period.limitMicros - period.settledMicros - period.reservedMicros),
+);
+
 export const adminHealthSnapshotSchema = z.object({
   service: z.enum(["ok", "degraded"]),
   ai: z.object({
@@ -23,6 +34,12 @@ export const adminHealthSnapshotSchema = z.object({
     budgetUnitsToday: boundedIntegerSchema,
   }).strict(),
   research: adminResearchHealthSchema,
+  researchBudget: z.object({
+    maximumMicros: boundedIntegerSchema.positive(),
+    asOf: boundedIntegerSchema,
+    day: budgetPeriodSchema,
+    month: budgetPeriodSchema,
+  }).strict().optional(),
   migrations: z.object({
     pending: boundedIntegerSchema,
     failed24h: boundedIntegerSchema,
@@ -39,5 +56,5 @@ export const adminHealthSnapshotSchema = z.object({
 export type AdminHealthSnapshot = z.infer<typeof adminHealthSnapshotSchema>;
 
 export interface AdminRepository {
-  getHealthSnapshot(): Promise<AdminHealthSnapshot>;
+  getHealthSnapshot(limits?: ResearchBudgetLimits | null): Promise<AdminHealthSnapshot>;
 }
