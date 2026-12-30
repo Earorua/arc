@@ -36,6 +36,74 @@ function harness(responses: Array<Response | Error>, monoNow = () => 0, maximumM
 
 afterEach(() => { vi.restoreAllMocks(); });
 describe("production staged Research", () => {
+  const excluded = { ...validAnnotations[0]!, title: "Excluded marker", url: "http://ocw.mit.edu/courses/excluded/" };
+
+  it.each([excluded.url, "https://127.0.0.1/excluded/", "https://user:opaque@ocw.mit.edu/courses/excluded/"])(
+    "isolates rejected URLs before assigning references without buying another search (%s)", async url => {
+      const { outline, units } = drafts();
+      const notes = "Keep this access note " + validAnnotations[0]!.url + "\nExcluded marker " + url;
+      const h = harness([reply(notes, [{ ...excluded, url }, ...validAnnotations], 3), reply(outline), reply({ units })]);
+      const result = await h.run();
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+      expect(result.usage).toMatchObject({ costMicros: 30000, webSearchRequests: 3 });
+      expect(result.annotations).toEqual(validAnnotations);
+      expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+      expect(h.bodies()[1].messages[1].content).toContain("Keep this access note");
+      expect(JSON.stringify(h.bodies().slice(1))).not.toMatch(/excluded|opaque/i);
+      expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/excluded|opaque|https?:/i);
+    });
+
+  it("keeps access warnings on duplicate citations and only attributes notes to exact retained links", async () => {
+    const { outline, units } = drafts();
+    outline.resources[3]!.format = "course";
+    const duplicate = { ...validAnnotations[3]!, url: validAnnotations[3]!.url + "?utm_source=demo", title: "Free trial" };
+    const notes = [
+      "Not the same page " + validAnnotations[0]!.url + "-unrelated",
+      "Mixed line " + validAnnotations[0]!.url + " " + excluded.url,
+      "Open notes [lesson](" + validAnnotations[1]!.url + ")",
+    ].join("\n");
+    const h = harness([reply(notes, [...validAnnotations, excluded, duplicate], 2), reply(outline), reply({ units })]);
+    const result = await h.run();
+    expect(JSON.parse(h.bodies()[1].messages[1].content).notes).toBe(notes.split("\n")[2]);
+    expect(result.annotations).toEqual([...validAnnotations, duplicate]);
+    expect(result.candidate!.resources.some(r => r.id === "ref-4")).toBe(false);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.warn).toHaveBeenCalledOnce();
+    expect(JSON.parse(h.warn.mock.calls[0]![0])).toEqual({
+      event: "arc.research.citations-filtered", stage: "search", received: validAnnotations.length + 2, dropped: 1,
+    });
+  });
+
+  it("stops before the outline if none of the retained citations have an approved publisher", async () => {
+    const other = { ...validAnnotations[0]!, url: "https://ocw.mit.edu.example.com/courses/x/" };
+    const h = harness([reply("notes", [excluded, other], 1)]);
+    await expect(h.run("GIS Analyst")).rejects.toMatchObject({
+      draftFailure: "no-approved-sources", charged: true, retryable: false, usage: { costMicros: 10000 },
+    });
+    expect(h.fetch).toHaveBeenCalledOnce();
+    expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/GIS Analyst|https?:|Excluded marker/);
+  });
+
+  it.each(["notes", "title"])("checks the whole %s payload before discarding a URL", async field => {
+    const dangerous = "<script>unsafe</script>";
+    const bad = field === "title" ? { ...excluded, title: dangerous } : excluded;
+    const h = harness([reply(field === "notes" ? dangerous + bad.url : "notes", [bad, ...validAnnotations], 1)]);
+    await expect(h.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 10000 } });
+    expect(h.fetch).toHaveBeenCalledOnce();
+    expect(JSON.stringify(h.warn.mock.calls)).toContain("unsafe-content");
+  });
+
+  it("isolates rejected supplemental links while preserving the original source references", async () => {
+    const { outline, units, extra, patch } = gap();
+    const h = harness([discovery(), reply(outline), reply(excluded.url, [excluded, extra], 2), reply(patch), reply({ units })]);
+    const result = await h.run();
+    expect(result.annotations).toEqual([...validAnnotations, extra]);
+    expect(h.bodies()[3].messages[1].content).toContain(extra.url);
+    expect(h.bodies()[3].messages[1].content).not.toContain(excluded.url);
+    expect(result.usage).toMatchObject({ costMicros: 50000, webSearchRequests: 5 });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
   it("requires real search before a verified outline and authored lessons, producing one valid receipt payload", async () => {
     const { outline, units } = drafts();
     const h = harness([discovery(), reply(outline), reply({ units })]);

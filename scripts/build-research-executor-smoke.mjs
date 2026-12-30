@@ -19,7 +19,7 @@ const reviewed = {
   "app/server/research/openrouter-billing.ts": "43080f19e73b33d520769710f0dfce1b666cd7254068c96427756c2621ac489c",
   "app/server/research/openrouter-provider.ts": "211604f4a1ae4b5e9dd7b7c27b8d616652dae1464ce4dfa1ef3b8cb684550363",
   "app/server/research/staged-drafts.ts": "ffc44da59c9f1494706987edcc9b046d449d10e3cb644f729abbea9be88ded07",
-  "app/server/research/staged-provider.ts": "96a20830256864cdf92df74c6f2e5f983b5f0f4c616567f7216c40450f7c2d44",
+  "app/server/research/staged-provider.ts": "562b5c7ab71a62d9556eb5cdd8eac80af73c33ceeb89cd9c00762f4718b127de",
   "app/server/research/source-authority.ts": "a0eaff20b51901bdf0260d8b1f250ed8007a9491dcae4b4c34361e53f38b91ec",
   "worker/research-executor/research-progress.ts": "6dbe56b3a18a310ba75753b99e06e26c5c60e2d0bb3c1ac31f529268a1f829b3",
   "worker/research-executor/execute-job.ts": "d0a64cec6b6460a8c1d395e453507eee42b31a6c940649ecfb7cbfa4a352972c",

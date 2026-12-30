@@ -2,10 +2,11 @@
 import { expect, it, vi } from "vitest";
 import { researchSuccessEnvelopeSchema } from "../../app/contracts/research";
 import { createResearchPublicFixture } from "../helpers/research-public-fixture";
+import { validAnnotations } from "../fixtures/research/valid-candidate";
 import { discovery, drafts, reply } from "../fixtures/research/staged-responses";
 import { sweepResearchProgress } from "../../worker/research-executor/research-progress";
 
-async function fixture(alias = false) {
+async function fixture(alias = false, firstSearch = discovery()) {
   const { outline, units } = drafts();
   const extra = { ...outline.skills[1]!, id: "measurement", name: "Measurement" };
   outline.skills.push(extra);
@@ -14,7 +15,7 @@ async function fixture(alias = false) {
     .map(u => ({ ...u, skillId: extra.id, title: "Measurement " + u.kind }));
   const { prerequisiteEdges, ...fields } = outline;
   const plan = alias ? { arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } } : outline;
-  const responses = [discovery(), reply(plan), reply({ units }), reply({ units: final })];
+  const responses = [firstSearch, reply(plan), reply({ units }), reply({ units: final })];
   const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
   const f = await createResearchPublicFixture({ stagedFetch: fetch });
   try {
@@ -27,6 +28,23 @@ async function fixture(alias = false) {
     return { f, fetch, mutation, step, jobId, list };
   } catch (error) { await f.dispose(); throw error; }
 }
+
+it("filters mixed citations before saving and resumes without repeating the search", async () => {
+  const bad = { ...validAnnotations[0]!, title: "Excluded marker", url: "http://ocw.mit.edu/courses/excluded/" };
+  const { f, fetch, step, list } = await fixture(false, reply(bad.url, [bad, ...validAnnotations], 2));
+  try {
+    expect(await step(0)).toBe("saved-v8");
+    const saved = (await list()).find(o => o.key.endsWith(".json"))!.key;
+    const stored = await (await f.bucket.get(saved))!.text();
+    expect(stored).not.toMatch(/excluded/i);
+    expect(JSON.parse(stored).annotations).toEqual(validAnnotations);
+    f.setWallNow(f.wallNow() + 1500);
+    await f.reopen();
+    expect(await step(1)).toBe("saved-v8");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetch.mock.calls[1]![1]!.body)).response_format.json_schema.name).toBe("arc_outline");
+  } finally { await f.dispose(); }
+}, 30000);
 
 it.each([false, true])("recovers a verified outline and first lesson batch across restarts, settling each stage once (alias %s)", async alias => {
   const { f, fetch, step, jobId, list, mutation } = await fixture(alias);

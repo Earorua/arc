@@ -6,8 +6,8 @@ import { sendResearchCompletion, type ProviderResponseRejectionDiagnostic } from
 import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as policy, ResearchProviderError,
   type ProviderResearchRequest, type ProviderResearchResult } from "./provider";
 import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
-import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
-import { RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
+import { canonicalizePublicCitationUrl, readBoundedResearchJson, SourcePolicyError } from "./source-audit";
+import { lookupLearningPublisher, RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
 import { authorUnits, citedMaterials, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
   LessonError, MAX_LESSON_BATCHES, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
 
@@ -153,6 +153,39 @@ function addUsage(total: ProviderUsage, usage: ProviderUsage | null) {
   return sum.success ? sum.data : null;
 }
 
+// Search annotations are candidates, not yet package evidence. Screen the
+// entire response for unsafe content before isolating individual URL failures.
+function screenSearch(result: ProviderResearchResult, stage: "search" | "supplement", restored: boolean) {
+  readBoundedResearchJson(result.annotations);
+  readBoundedResearchJson(result.content);
+  const rejected: typeof result.annotations = [];
+  const annotations = result.annotations.filter(item => {
+    try { canonicalizePublicCitationUrl(item.url); }
+    catch (error) {
+      if (!(error instanceof SourcePolicyError) || error.code !== "unsafe-url") throw error;
+      rejected.push(item);
+      return false;
+    }
+    return true;
+  });
+  if (!rejected.length) return result;
+  if (!restored) {
+    warn({ stage, received: result.annotations.length, dropped: rejected.length }, "arc.research.citations-filtered");
+  }
+
+  // Numbered footnotes can shift when a citation is removed. Keep only notes
+  // tied to a surviving official URL, without a discarded link or its label.
+  // Keep all safe annotations, including duplicates, for the later access audit.
+  const retained = new Set(annotations.filter(item => lookupLearningPublisher(canonicalizePublicCitationUrl(item.url)))
+    .map(item => item.url));
+  const content = result.content.split(/\r\n?|\n/u).filter(line => {
+    const links = line.match(/https?:\/\/[^\s<>"\])]+/giu);
+    return links?.every(link => retained.has(link))
+      && !rejected.some(item => line.includes(item.url) || line.includes(item.title));
+  }).join("\n").trim() || "No attributable search notes. Do not infer price, access or duration.";
+  return { ...result, annotations, content, candidate: null };
+}
+
 function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undefined {
   if (error instanceof LessonError) return error.detail;
   if (error instanceof DraftError) {
@@ -178,8 +211,8 @@ function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undef
   return undefined;
 }
 
-function warn(fields: object) {
-  try { console.warn(JSON.stringify({ event: "arc.research.stage-rejected", ...fields })); }
+function warn(fields: object, event = "arc.research.stage-rejected") {
+  try { console.warn(JSON.stringify({ event, ...fields })); }
   catch { /* Observation must not change settlement. */ }
 }
 
@@ -301,11 +334,12 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (next === "search" && !result.usage.webSearchRequests) failure("search-not-executed");
     if (searching && result.usage.webSearchRequests > requests[next].options.max_tool_calls) failure("search-limit");
     if (!searching && (result.usage.webSearchRequests || result.annotations.length)) failure("unexpected-search");
+    const checked = searching ? screenSearch(result, next, !!restored) : result;
     if (progress && !restored) {
-      try { await progress.save(calls - 1, body, result); }
+      try { await progress.save(calls - 1, body, checked); }
       catch { failure("progress-storage", "unavailable"); }
     }
-    return result;
+    return checked;
   }
 
   try {
