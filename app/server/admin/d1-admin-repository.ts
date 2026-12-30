@@ -5,6 +5,8 @@ import {
 } from "./repository";
 import { researchBudgetPeriods, researchBudgetResets, type ResearchBudgetLimits } from "../research/budget";
 
+import { readResearchQuality } from "./research-quality";
+
 type FlagRow = { enabled: number };
 type AiRow = { calls_today: number; accepted_today: number };
 type BudgetRow = { budget_units_today: number };
@@ -97,7 +99,7 @@ export class D1AdminRepository implements AdminRepository {
     const tomorrow = reset.day;
     const since24h = nowMs - 24 * 60 * 60 * 1000;
 
-    const [flag, ai, budget, researchStateResult, researchExposureResult, balances, migrations, failureResult] = await Promise.all([
+    const [flag, ai, budget, researchStateResult, researchExposureResult, balances, migrations, failureResult, researchQuality] = await Promise.all([
       this.db.prepare(`
         SELECT enabled
         FROM feature_flags
@@ -176,6 +178,7 @@ export class D1AdminRepository implements AdminRepository {
         ORDER BY occurred_at DESC
         LIMIT 12
       `).bind(since24h).all<FailureRow>(),
+      readResearchQuality(this.db, nowMs),
     ]);
 
     const migrationSnapshot = {
@@ -197,6 +200,7 @@ export class D1AdminRepository implements AdminRepository {
         acceptedToday: count(ai?.accepted_today),
         budgetUnitsToday: count(budget?.budget_units_today),
       },
+      researchQuality,
       research: researchSnapshot(
         researchStateResult.results ?? [],
         researchExposureResult.results ?? [],

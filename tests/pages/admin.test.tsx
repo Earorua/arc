@@ -57,6 +57,27 @@ describe("Arc admin health view", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("shows denominators, stage rates and reasons separately from the budget", () => {
+    const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchQuality: {
+      total: 5, ready: 4, measured: 4, seen: 20, removed: 3, attempts: 2, repaired: 1, blocked: 2,
+      spentMicros: 600000, costs: 3, durationMs: 370000, timed: 2, asOf: 1797900000000,
+      stages: [{ stage: "search", reached: 4, failed: 1 }], reasons: [{ reason: "no-approved-sources", count: 1 }],
+    } }} />);
+    expect(screen.getByRole("heading", { name: "Research quality" })).toBeVisible();
+    for (const value of ["80%", "15%", "50%", "$0.20", "3m 05s", "25%", "No approved course sources",
+      "4 of 5", "Last 7 days", "2 blocked"]) expect(container).toHaveTextContent(value);
+  });
+
+  it("does not show false zero rates when legacy jobs lack telemetry", () => {
+    const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchQuality: {
+      total: 1, ready: 1, measured: 0, seen: 0, removed: 0, attempts: 0, repaired: 0, blocked: 0,
+      spentMicros: 0, costs: 0, durationMs: 0, timed: 0, asOf: 1797900000000, stages: [], reasons: [],
+    } }} />);
+    expect(container).toHaveTextContent("100%");
+    expect(container).toHaveTextContent("No samples");
+    expect(container).not.toHaveTextContent(/\$0\.00|\b0%|NaN|Infinity/);
+  });
+
   it("shows five restrained read-only operational cards", () => {
     render(<AdminHealthView snapshot={snapshot} />);
 

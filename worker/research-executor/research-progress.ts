@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { searchStatsSchema } from "../../app/server/research/search-signals";
 import { providerCitationAnnotationSchema, providerUsageSchema } from "../../app/contracts/research";
 import { RESEARCH_PROVIDER_LIMITS, type ProviderResearchResult } from "../../app/server/research/provider";
 import { MAX_RESEARCH_CALLS, ProgressUnavailable, StepSaved, type StagedProgress } from "../../app/server/research/staged-provider";
@@ -13,6 +14,7 @@ const resultSchema = z.object({
   annotations: z.array(providerCitationAnnotationSchema).max(256),
   actualModel: z.string().min(1).max(128),
   usage: providerUsageSchema,
+  searchStats: searchStatsSchema.optional(),
 }).strict();
 const createOnly = { onlyIf: { etagDoesNotMatch: "*" } };
 
@@ -54,7 +56,7 @@ export function researchProgress(bucket: R2Bucket, id: string, hash: string, sta
     },
     async save(index, body, result) {
       const { content, annotations, actualModel, usage } = result;
-      const bytes = JSON.stringify(resultSchema.parse({ content, annotations, actualModel, usage }));
+      const bytes = JSON.stringify(resultSchema.parse({ content, annotations, actualModel, usage, searchStats: result.searchStats }));
       if (encoder.encode(bytes).byteLength > maxBytes) throw new ProgressUnavailable();
       const signature = await identity(index, body);
       const checksum = await digest(signature + "\n" + bytes);

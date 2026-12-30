@@ -5,6 +5,7 @@ import { validReceipt } from "../helpers/site-import-fixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fingerprint } from "../../app/lib/planning/fingerprint";
 import { D1EntitlementRepository } from "../../app/server/entitlements/d1-entitlement-repository";
+import { D1AdminRepository } from "../../app/server/admin/d1-admin-repository";
 import { D1ResearchBudgetRepository } from "../../app/server/research/d1-budget-repository";
 import { D1ResearchRepository } from "../../app/server/research/d1-repository";
 import { D1SiteBridgeRepository } from "../../app/server/research/d1-site-bridge-repository";
@@ -129,6 +130,10 @@ describe("remote public writes", () => {
     const denied = await s.service.start(ownerId, { ...input, mutationId: "budget-denied-follow-up" }, gate);
     expect(denied).toMatchObject({ state: "failed", failureDetail: "site-budget-both", retryable: true });
     expect(s.fetch).toHaveBeenCalledOnce();
+    const monitor = new D1AdminRepository(s.f.db as unknown as D1Database, () => new Date(NOW + 61_000));
+    expect((await monitor.getHealthSnapshot()).researchQuality).toMatchObject({
+      total: 1, blocked: 1, measured: 0, attempts: 0, ready: 0, costs: 0, spentMicros: 0,
+    });
     const sql = reconciliationSql({ receipt: result.receiptHash, evidence: "c".repeat(64), model: raw.outcome.actualModel,
       first: begun.beganAt! + 5, last: raw.producedAt, created: held.createdAt, updated: held.updatedAt,
       maximum: limits.maximumMicros, dayVersion: 1, monthVersion: 1, nanoUsd: 1234567 });

@@ -18,11 +18,13 @@ const reviewed = {
   "worker/research-executor/workflow-policy.ts": "81464e2661d154a18108df30c20d036356a94c4eb0d6c135e424e9289de8b0e1",
   "app/server/research/openrouter-billing.ts": "43080f19e73b33d520769710f0dfce1b666cd7254068c96427756c2621ac489c",
   "app/server/research/openrouter-provider.ts": "211604f4a1ae4b5e9dd7b7c27b8d616652dae1464ce4dfa1ef3b8cb684550363",
-  "app/server/research/staged-drafts.ts": "ffc44da59c9f1494706987edcc9b046d449d10e3cb644f729abbea9be88ded07",
-  "app/server/research/staged-provider.ts": "562b5c7ab71a62d9556eb5cdd8eac80af73c33ceeb89cd9c00762f4718b127de",
+  "app/server/research/staged-drafts.ts": "0590a270d07906dd3e099ed892f4f0f254706b883af54c84470022e724ce17d4",
+  "app/server/research/staged-provider.ts": "9eb2c2633655b3689e75892d1de6ad7f8e05df19c46e54c1168f87f9bdc47f42",
+  "app/server/research/course-search.ts": "3f478033e4a3351d7df902f6763e4fb2e70abd6ebdcbf3427c2d982e84687f68",
+  "app/server/research/search-signals.ts": "2ef138d6aeb45f5961cb11c4b47409bff2f53a60919fbcf651d79fb982919073",
   "app/server/research/source-authority.ts": "a0eaff20b51901bdf0260d8b1f250ed8007a9491dcae4b4c34361e53f38b91ec",
-  "worker/research-executor/research-progress.ts": "6dbe56b3a18a310ba75753b99e06e26c5c60e2d0bb3c1ac31f529268a1f829b3",
-  "worker/research-executor/execute-job.ts": "d0a64cec6b6460a8c1d395e453507eee42b31a6c940649ecfb7cbfa4a352972c",
+  "worker/research-executor/research-progress.ts": "bb638a555d6a764653cd09d22f8316fb2213644fd51ee872b1af82c61c6977db",
+  "worker/research-executor/execute-job.ts": "dfa3b71e46c90dd45baa9b32cb2f8510d89305854a1e4b4617daf7eabad19042",
   [cloudTiming]: "7ed8d3e62efe459ac1121b9e14777093f1ab42e77071cc06e524a229adec9610",
 };
 const portable = path => relative(root, resolve(root, path)).split(sep).join("/");

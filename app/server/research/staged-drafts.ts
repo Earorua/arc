@@ -43,7 +43,8 @@ export function courseRequestSchema(input?: RepairInputs) {
     additions: z.array(z.object({ skillId, resource }).strict()).max(input?.skills.length ?? 64),
   }).strict();
 }
-const courseLinksSchema = courseRequestSchema();
+const courseAddition = courseRequestSchema().shape.additions.element;
+const courseLinksSchema = z.object({ additions: z.array(z.unknown()).max(64) }).strict();
 
 const lessonSchema = researchCandidateUnitTemplateSchema.omit({
   id: true, alternativeResourceIds: true, checkpoints: true, estimatedMinutes: true, steps: true,
@@ -148,6 +149,7 @@ export class DraftSchemaError extends Error {
 function filterAccess(skills: Outline["skills"], resources: Outline["resources"], restricted: ReadonlySet<string>) {
   const byId = new Map(resources.map(resource => [resource.id, resource]));
   if (byId.size !== resources.length) throw new DraftError("graph");
+  const accessGaps = new Map<string, "unverified-free-access" | "missing-free-alternative">();
   const kept = skills.map(skill => {
     const linked = skill.resourceIds.map(id => {
       const resource = byId.get(id);
@@ -158,8 +160,8 @@ function filterAccess(skills: Outline["skills"], resources: Outline["resources"]
     const hasAlternative = usable.some(r => r.purpose === "alternative" && r.cost === "free");
     const remaining = usable.filter(r => r.purpose !== "primary" || r.cost === "free" || hasAlternative);
     if (!remaining.some(r => r.purpose === "primary")) {
-      if (linked.some(r => r.purpose !== "reference" && restricted.has(r.id))) throw new DraftError("unverified-free-access");
-      if (usable.length !== remaining.length) throw new DraftError("missing-free-alternative");
+      if (linked.some(r => r.purpose !== "reference" && restricted.has(r.id))) accessGaps.set(skill.id, "unverified-free-access");
+      else if (usable.length !== remaining.length) accessGaps.set(skill.id, "missing-free-alternative");
     }
     return { ...skill, resourceIds: remaining.map(r => r.id) };
   });
@@ -167,7 +169,7 @@ function filterAccess(skills: Outline["skills"], resources: Outline["resources"]
     const skillIds = kept.filter(s => s.resourceIds.includes(resource.id)).map(s => s.id);
     return skillIds.length ? [{ ...resource, skillIds }] : [];
   });
-  return { skills: kept, resources: used };
+  return { skills: kept, resources: used, accessGaps };
 }
 
 type Draft = z.infer<typeof outlineSchema>;
@@ -185,7 +187,7 @@ function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitat
   // titles. Only access issues can be recovered by removing redundant links.
   const audit = auditResearchSources({ ...draft, resources: resolved, evidence: [], unitTemplates: [] }, annotations, observedAt);
   if (audit.unverifiedSourceAuthority) throw new DraftError("authority");
-  const { skills, resources } = filterAccess(proposed, resolved, audit.unverifiedFreeResourceIds);
+  const { skills, resources, accessGaps } = filterAccess(proposed, resolved, audit.unverifiedFreeResourceIds);
   const evidence = skills.flatMap(s => s.resourceIds.map(resourceId => ({ skillId: s.id, resourceId })))
     .map((pair, i) => ({ ...pair, id: "evidence-" + (i + 1) }));
   const ids = new Set(skills.map(s => s.id));
@@ -212,35 +214,45 @@ function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitat
       throw new DraftError("authority");
     }
   }
-  return { outline: { ...draft, skills, resources, evidence }, gaps };
+  return { outline: { ...draft, skills, resources, evidence }, gaps, accessGaps };
 }
 
 type Gap = Pick<Outline["skills"][number], "id" | "name" | "masteryCriteria"> & { hasFreeAlternative: boolean };
 type RepairInputs = { skills: Gap[]; sources: Sources; notes: unknown };
 type RepairCallbacks = {
   choose: (input: RepairInputs) => Promise<string>;
-  search: (skills: Gap[]) => Promise<{ annotations: ProviderCitationAnnotation[]; content: string }>;
+  search?: (skills: Gap[]) => Promise<{ annotations: ProviderCitationAnnotation[]; content: string }>;
 };
 
 // A patch only appends links from unused teaching citations. A resource's
 // original price, purpose and skill links cannot be rewritten by the model.
-function appendCourses(draft: Draft, gaps: Outline["skills"], options: Sources, content: string) {
+function appendCourses(draft: Draft, gaps: Outline["skills"], options: Sources, content: string, allowEmpty: boolean) {
   const { additions } = parseDraft(content, courseLinksSchema, "courses");
+  if (additions.length > gaps.length) throw new DraftError("outline-repair");
   const pending = new Map(gaps.map(s => [s.id, s]));
   const allowed = new Set(options.map(s => s.id));
   const links = new Map<string, string>();
   const added = new Map<string, z.infer<typeof courseSchema>>();
-  for (const { skillId, resource } of additions) {
+  // Validate each proposal in isolation. Only unambiguous corrections for
+  // known gaps can survive. Contradictory edits to the same item still fail.
+  const addressed = new Set<string>();
+  for (const value of additions) {
+    const parsed = courseAddition.safeParse(value);
+    if (!parsed.success) continue;
+    const { skillId, resource } = parsed.data;
+    if (addressed.has(skillId)) throw new DraftError("outline-repair");
+    addressed.add(skillId);
     const skill = pending.get(skillId);
     const previous = added.get(resource.id);
-    if (!skill || links.has(skillId) || !allowed.has(resource.id)
-      || (previous && JSON.stringify(previous) !== JSON.stringify(resource))
+    if (previous && JSON.stringify(previous) !== JSON.stringify(resource)) throw new DraftError("outline-repair");
+    if (!skill || !allowed.has(resource.id)
       || hasConditionalFreeOffer(resource.title)
       || (resource.cost !== "free" && !draft.resources.some(r => skill.resourceIds.includes(r.id)
-        && r.purpose === "alternative" && r.cost === "free"))) throw new DraftError("outline-repair");
+        && r.purpose === "alternative" && r.cost === "free"))) continue;
     links.set(skillId, resource.id);
     added.set(resource.id, resource);
   }
+  if (additions.length && !links.size && !allowEmpty) throw new DraftError("outline-repair");
   return outlineSchema.parse({ ...draft, resources: [...draft.resources, ...added.values()],
     skills: draft.skills.map(skill => {
       const id = links.get(skill.id);
@@ -260,21 +272,21 @@ export async function completeOutline(content: string, original: Sources, citati
     id, name, masteryCriteria, hasFreeAlternative: checked.outline.resources.some(r =>
       resourceIds.includes(r.id) && r.purpose === "alternative" && r.cost === "free"),
   }));
-  async function fill(options: Sources, evidence: unknown) {
+  async function fill(options: Sources, evidence: unknown, allowEmpty = false) {
     const used = new Set(draft.resources.map(r => r.id));
     const limited = new Set(annotations.filter(a => hasConditionalFreeOffer(a.title)).map(a => canonicalizePublicCitationUrl(a.url)));
     const available = options.filter(s => !used.has(s.id) && s.kind !== "official-reference" && !limited.has(s.url));
     if (!available.length || draft.resources.length >= 50) return;
     const patch = await repair.choose({ skills: targets(), sources: available, notes: evidence });
     try {
-      draft = appendCourses(draft, checked.gaps, available, patch);
+      draft = appendCourses(draft, checked.gaps, available, patch, allowEmpty);
       checked = checkOutline(draft, sources, annotations, observedAt);
     } catch {
       throw new DraftError("outline-repair", checked.gaps[0]?.name);
     }
   }
-  if (checked.gaps.length) await fill(original, notes);
-  if (checked.gaps.length && draft.resources.length < 50 && annotations.length < 256) {
+  if (checked.gaps.length) await fill(original, notes, !!repair.search);
+  if (repair.search && checked.gaps.length && draft.resources.length < 50 && annotations.length < 256) {
     const label = checked.gaps[0]!.name;
     const more = await repair.search(targets());
     try {
@@ -292,7 +304,12 @@ export async function completeOutline(content: string, original: Sources, citati
     }
     await fill(sources.slice(original.length), readBoundedResearchJson(more.content));
   }
-  if (checked.gaps.length) throw new DraftError("missing-primary", checked.gaps[0]!.name);
+  if (checked.gaps.length) {
+    const gap = checked.gaps[0]!;
+    const reason = checked.accessGaps.get(gap.id);
+    if (reason) throw new DraftError(reason);
+    throw new DraftError("missing-primary", gap.name);
+  }
   return { outline: checked.outline, annotations };
 }
 

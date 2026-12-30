@@ -460,6 +460,26 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-budget .below-minimum strong, .admin-budget .admin-budget-warning { color: #923e18; }
 .admin-budget .admin-budget-warning { margin-top: 6px; font-weight: 600; }
 .below-minimum .admin-budget-meter div { background: #ab521e; }
+.quality-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; margin: 26px 0 30px; }
+.quality-summary dt, .quality-reports h3 { font-weight: 600; font-size: 0.98rem; }
+.quality-summary dd { margin: 0; }
+.quality-summary strong { display: block; color: var(--signal); font: 500 clamp(1.6rem, 2.7vw, 2.45rem)/1.3 var(--display); margin: 5px 0; overflow-wrap: anywhere; }
+.quality-summary span, .quality-reports .quality-ratio { color: var(--stone); font-size: 0.85rem; }
+.quality-reports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 64px; }
+.quality-reports ul { list-style: none; padding: 0; margin-top: 10px; }
+.quality-reports li { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 0.92rem; }
+.quality-reports li > span:first-child { flex: 1; }
+.quality-reports li strong { min-width: 4.25em; text-align: right; font-weight: 600; }
+.quality-reports .quality-line { position: absolute; left: 0; bottom: -1px; height: 2px; background: #ab521e; }
+.quality-reports .quality-empty { margin-top: 14px; }
+.admin-quality details { margin-top: 22px; max-width: 76ch; }
+.admin-quality summary { color: var(--signal); cursor: pointer; font-size: 0.9rem; }
+.admin-quality details p { margin-top: 10px; }
+@media (max-width: 1000px) { .quality-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .quality-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quality-reports { grid-template-columns: 1fr; }
+}
 .admin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--charcoal); }
 .admin-card { min-height: 240px; border-bottom: 1px solid var(--hairline); padding: 26px 0 34px; }
 .admin-card:nth-child(odd) { border-right: 1px solid var(--hairline); padding-right: 34px; }

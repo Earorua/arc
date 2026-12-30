@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SearchStats } from "./search-signals";
 import { canNameMissingSkill, researchFailureSkillSchema, providerCitationAnnotationSchema, providerUsageSchema, researchCandidateSchema, type ProviderCitationAnnotation, type ProviderUsage, type ResearchCandidate, type ResearchDraftFailure } from "../../contracts/research";
 import { buildResearchCandidateDiagnostic, type ResearchCandidateDiagnosticObserver,
   type ResearchCandidateDiagnosticReason } from "./result-diagnostic";
@@ -25,6 +26,7 @@ export interface ProviderRepairRequest extends ProviderResearchRequest {
   annotations: ProviderCitationAnnotation[];
 }
 export interface ProviderAuditMetadata {
+  searchStats?: SearchStats;
   actualModel: string | null;
   usage: ProviderUsage | null;
   /** Complete charge for a failed job, even if the usage counters are unusable. */
@@ -46,11 +48,13 @@ export class ResearchProviderError extends Error {
   readonly actualModel: string | null;
   readonly usage: ProviderUsage | null;
   readonly billedMicros?: number;
+  readonly searchStats?: SearchStats;
   readonly draftFailure?: ResearchDraftFailure;
   readonly failureSkill?: string;
   constructor(readonly code: ResearchProviderErrorCode, readonly retryable: boolean, readonly charged: boolean | "unknown", audit: ProviderAuditMetadata & { draftFailure?: ResearchDraftFailure; failureSkill?: string } = { actualModel: null, usage: null }) {
     super(`Research provider failure: ${code}`);
     this.name = "ResearchProviderError";
+    if (audit.searchStats) this.searchStats = audit.searchStats;
     this.actualModel = typeof audit.actualModel === "string" && audit.actualModel.length <= 128
       && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/u.test(audit.actualModel) ? audit.actualModel : null;
     const parsed = providerUsageSchema.safeParse(audit.usage);

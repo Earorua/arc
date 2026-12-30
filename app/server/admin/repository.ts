@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { researchReasons, researchStages } from "../../lib/research-quality-labels";
 import type { ResearchBudgetLimits } from "../research/budget";
 
 const boundedIntegerSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -25,7 +26,29 @@ const budgetPeriodSchema = z.object({
   period.availableMicros === Math.max(0, period.limitMicros - period.settledMicros - period.reservedMicros),
 );
 
+const qualityStage = z.enum(Object.keys(researchStages) as (keyof typeof researchStages)[]);
+const qualityReason = z.enum(Object.keys(researchReasons) as (keyof typeof researchReasons)[]);
+export const researchQualitySchema = z.object({
+  asOf: boundedIntegerSchema, total: boundedIntegerSchema, ready: boundedIntegerSchema,
+  blocked: boundedIntegerSchema, measured: boundedIntegerSchema, attempts: boundedIntegerSchema,
+  repaired: boundedIntegerSchema, seen: boundedIntegerSchema, removed: boundedIntegerSchema,
+  spentMicros: boundedIntegerSchema, costs: boundedIntegerSchema, durationMs: boundedIntegerSchema, timed: boundedIntegerSchema,
+  stages: z.array(z.object({
+    stage: qualityStage, reached: boundedIntegerSchema.positive(), failed: boundedIntegerSchema,
+  }).strict()).max(qualityStage.options.length),
+  reasons: z.array(z.object({
+    reason: qualityReason, count: boundedIntegerSchema.positive(),
+  }).strict()).max(qualityReason.options.length),
+}).strict().refine(q => q.ready <= q.total && q.measured <= q.total && q.attempts <= q.measured
+  && q.repaired <= Math.min(q.ready, q.attempts) && q.removed <= q.seen
+  && q.costs <= q.total && q.timed <= q.total && q.seen <= 512 * q.measured
+  && q.stages.every(s => s.failed <= s.reached && s.reached <= q.measured)
+  && new Set(q.stages.map(s => s.stage)).size === q.stages.length
+  && new Set(q.reasons.map(s => s.reason)).size === q.reasons.length
+  && q.reasons.reduce((n, r) => n + r.count, 0) === q.total - q.ready);
+
 export const adminHealthSnapshotSchema = z.object({
+  researchQuality: researchQualitySchema.optional(),
   service: z.enum(["ok", "degraded"]),
   ai: z.object({
     enabled: z.boolean(),

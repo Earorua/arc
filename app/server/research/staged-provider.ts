@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { courseSearch } from "./course-search";
+import type { SearchStats } from "./search-signals";
 import { providerUsageSchema, type ProviderUsage, type ResearchDraftFailure } from "../../contracts/research";
 import { KIMI_RESEARCH_EXECUTION_POLICY as profile, STAGED_RESEARCH_MAX_MICROS } from "./execution-policy";
 import { failedJobCost } from "./openrouter-billing";
@@ -40,7 +42,12 @@ const durationEvidence = "For each course cite the publisher's total study time 
 const durationRule = "For format=course, estimatedMinutes is the full course duration in whole minutes, even above 720. "
   + "Use the cited provider's stated duration for the linked course or module only. Convert hours to minutes. "
   + "If no single duration is supported, use null. Never guess or substitute a daily budget. ";
-const searchPrompt = untrusted + "Use web search before answering. Identify the core skills for the requested role. "
+const retrieval = "Use courseLeads and queries only as search hints, never as evidence. "
+  + "Check relevant leads via live search before expanding to other approved teaching pages. "
+  + "Prefer US university open materials, then US company courses, then Chinese company courses when equally suitable. "
+  + "If coverage is thin, search the broader subject, equivalent terms and hands-on exercises. "
+  + "Report only pages returned in this search. Put each course and its exact URL on one line. ";
+const searchPrompt = untrusted + retrieval + "Use web search before answering. Identify the core skills for the requested role. "
   + "Search for their actual official lessons, syllabus, level, current price, access and free alternatives. " + durationEvidence
   + "For each skill find a directly accessible teaching resource first. Look for open lecture notes and assignments. "
   + "Search by skill, its synonyms and the practical tasks a learner must perform. Try subject names used in course syllabi. "
@@ -51,6 +58,8 @@ const searchPrompt = untrusted + "Use web search before answering. Identify the 
   + "Return short factual source notes with inline citations, at most 4000 characters. No plan or JSON yet. "
   + STAGED_SOURCE_AUTHORITY_POLICY;
 const outlinePrompt = untrusted + "Design a complete role outline from the cited materials. "
+  + "suggestedIds rank teaching pages from this search. Prefer the first relevant, verified match for each skill. "
+  + "Skip unsuitable matches and use other sources when they cover the skill better. "
   + "The input targetRole is a job title. In the output, role is an object with id, name and summary. "
   + "Write only role, skills, prerequisiteEdges, stages and resources at the top level. "
   + "Start with the role object. Use the following structure, replacing every placeholder with a grounded value. "
@@ -78,7 +87,7 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + "in that same skill's resourceIds. If missing, omit the paid option and use a cited open primary covering that skill. "
   + "Never infer price, promote a source tier or fill a coverage gap from memory. "
   + STAGED_SOURCE_AUTHORITY_POLICY;
-const supplementPrompt = untrusted + "Search only for the supplied uncovered skills. Use web search now. "
+const supplementPrompt = untrusted + retrieval + "Search only for the supplied uncovered skills. Use web search now. "
   + "Find specific, directly accessible official courses or teaching modules addressing the listed mastery criteria. "
   + "Prefer fully open lectures, exercises or assignments. Check price and access. Skip trials, marketing pages and reference-only material. " + durationEvidence
   + "Cite exact search result URLs with brief factual teaching and access notes, at most 4000 characters. No outline or lessons. "
@@ -133,6 +142,13 @@ function searchOptions(uses: number) {
     } }],
   };
 }
+const fallbackSearch = {
+  system: untrusted + retrieval + "The first search found no eligible teaching sources. Change query terms. "
+    + "Break the role into foundational skills and search by task and syllabus rather than the job title. "
+    + "Verify access, cost and exercises. Return brief factual notes with inline citations. " + durationEvidence
+    + STAGED_SOURCE_AUTHORITY_POLICY,
+  options: searchOptions(supplementaryUses),
+};
 const requests = {
   search: { system: searchPrompt, options: searchOptions(policy.maxUses - supplementaryUses) },
   supplement: { system: supplementPrompt, options: searchOptions(supplementaryUses) },
@@ -228,6 +244,9 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   const progress = deps.progress;
   const observedAt = new Date(progress?.startedAt ?? deps.wallNow()).toISOString().slice(0, 10);
   let stage: Stage = "search";
+  let seen = 0, removed = 0, repair = false;
+  const stages = new Set<Stage>(["search"]);
+  const stats = (): SearchStats => ({ seen, removed, repair, stage, stages: [...stages] });
   let actualModel: string | null = null;
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
   let calls = 0;
@@ -245,7 +264,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         shape: error instanceof DraftSchemaError ? error.shape : undefined,
         outlineRoot: error instanceof DraftSchemaError ? error.outlineRoot : undefined });
     }
-    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure,
+    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure, searchStats: stats(),
       failureSkill: error instanceof DraftError ? error.skill : undefined });
   }
   function elapsedMs() {
@@ -261,6 +280,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   }
   async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0) {
     stage = next;
+    stages.add(stage);
     const searching = next === "search" || next === "supplement";
     const input = searching ? request : { targetRole: request.role, locale: request.locale };
     // Reserve space for later lessons. The actual cost and usage of every
@@ -282,6 +302,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     // A replay rebuilds the validated state and usage before applying the
     // shared deadline. Past calls never use the transport or reset the timer.
     const restored = progress ? await progress.load(calls, body) : null;
+    if (next === "course-links" || next === "supplement" || next === "completion") repair = true;
     let reference: { id: string | null; micros: number | null } = { id: null, micros: null };
     async function incompleteCharge(code: ResearchProviderError["code"], model: string | null) {
       const billedMicros = await failedJobCost(reference, total.costMicros, {
@@ -334,7 +355,21 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (next === "search" && !result.usage.webSearchRequests) failure("search-not-executed");
     if (searching && result.usage.webSearchRequests > requests[next].options.max_tool_calls) failure("search-limit");
     if (!searching && (result.usage.webSearchRequests || result.annotations.length)) failure("unexpected-search");
-    const checked = searching ? screenSearch(result, next, !!restored) : result;
+    let checked = result;
+    if (searching) {
+      checked = screenSearch(result, next, !!restored);
+      // Snapshots contain screened annotations. Recover the original cumulative
+      // counters instead of counting only surviving URLs again after a restart.
+      if (restored?.searchStats) {
+        seen = restored.searchStats.seen;
+        removed = restored.searchStats.removed;
+      } else {
+        seen += result.annotations.length;
+        removed += result.annotations.length - checked.annotations.filter(a =>
+          lookupLearningPublisher(canonicalizePublicCitationUrl(a.url))).length;
+      }
+      checked = { ...checked, searchStats: stats() };
+    }
     if (progress && !restored) {
       try { await progress.save(calls - 1, body, checked); }
       catch { failure("progress-storage", "unavailable"); }
@@ -343,16 +378,30 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   }
 
   try {
-    const search = await call("search", { observedAt }, requests.search);
-    const sources = citedMaterials(search.annotations);
+    const discovery = courseSearch([request.role]);
+    let search = await call("search", { observedAt, courseLeads: discovery.courseLeads,
+      queries: discovery.queries[0] }, requests.search);
+    let sources = citedMaterials(search.annotations);
+    // One shared supplemental allowance, either here or after the outline.
+    const fallback = !sources.length;
+    if (fallback) {
+      const queries = discovery.queries[0]!.map(term => term + " fundamentals course exercises and syllabus");
+      search = await call("supplement", { observedAt, queries }, fallbackSearch);
+      if (!search.usage?.webSearchRequests) throw new DraftError("supplement-unconfirmed");
+      sources = citedMaterials(search.annotations);
+    }
     if (!sources.length) throw new DraftError("no-sources");
     const notes = readBoundedResearchJson(search.content);
-    const plan = await call("outline", { sources, notes }, generation("arc_outline", outlineRequestSchema(sources), outlinePrompt));
+    const suggestedIds = discovery.courseLeads.flatMap(lead => sources.filter(s => s.url === lead.url).map(s => s.id));
+    const plan = await call("outline", { sources, notes, suggestedIds },
+      generation("arc_outline", outlineRequestSchema(sources), outlinePrompt));
     const { outline, annotations } = await completeOutline(plan.content, sources, search.annotations, notes, observedAt, {
       choose: async data => (await call("course-links", data,
         generation("arc_course_links", courseRequestSchema(data), linksPrompt))).content,
-      search: async skills => {
-        const more = await call("supplement", { observedAt, skills }, requests.supplement);
+      search: fallback ? undefined : async skills => {
+        const { queries, courseLeads } = courseSearch(skills.map(s => s.name));
+        const more = await call("supplement", { observedAt, courseLeads,
+          skills: skills.map((s, i) => ({ ...s, queries: queries[i] })) }, requests.supplement);
         if (!more.usage?.webSearchRequests) throw new DraftError("supplement-unconfirmed", skills[0]?.name);
         return more;
       },
@@ -375,9 +424,12 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     const candidate = candidateFromContent(content);
     if (!candidate) failure("invalid-package");
     remaining();
-    return { candidate, content, actualModel, usage: total, annotations };
+    return { candidate, content, actualModel, usage: total, annotations, searchStats: stats() };
   } catch (error) {
-    if (error instanceof ResearchProviderError || error instanceof StepSaved || error instanceof ProgressUnavailable) throw error;
+    if (error instanceof StepSaved || error instanceof ProgressUnavailable) throw error;
+    if (error instanceof ResearchProviderError) {
+      throw new ResearchProviderError(error.code, error.retryable, error.charged, { ...error, searchStats: stats() });
+    }
     const reason = error instanceof DraftError ? error.reason
       : error instanceof SourcePolicyError ? error.code : "invalid-structure";
     return failure(reason, "invalid-transport", error, draftDetail(stage, error));

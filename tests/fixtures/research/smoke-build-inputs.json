@@ -371,6 +371,9 @@
       "file": "app/lib/research-client.ts"
     },
     {
+      "file": "app/lib/research-quality-labels.ts"
+    },
+    {
       "file": "app/lib/research-recovery-storage.ts"
     },
     {
@@ -450,6 +453,9 @@
     },
     {
       "file": "app/server/admin/policy.ts"
+    },
+    {
+      "file": "app/server/admin/research-quality.ts"
     },
     {
       "file": "app/server/admin/repository.ts"
@@ -608,6 +614,9 @@
       "file": "app/server/research/budget.ts"
     },
     {
+      "file": "app/server/research/course-search.ts"
+    },
+    {
       "file": "app/server/research/d1-budget-repository.ts"
     },
     {
@@ -726,6 +735,9 @@
     },
     {
       "file": "app/server/research/result-diagnostic.ts"
+    },
+    {
+      "file": "app/server/research/search-signals.ts"
     },
     {
       "file": "app/server/research/service-factory.ts"

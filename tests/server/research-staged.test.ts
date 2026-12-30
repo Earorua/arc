@@ -74,13 +74,14 @@ describe("production staged Research", () => {
     });
   });
 
-  it("stops before the outline if none of the retained citations have an approved publisher", async () => {
+  it("stops before the outline if neither search has eligible retained citations", async () => {
     const other = { ...validAnnotations[0]!, url: "https://ocw.mit.edu.example.com/courses/x/" };
-    const h = harness([reply("notes", [excluded, other], 1)]);
+    const h = harness([reply("notes", [excluded, other], 1), reply("no hits", [other], 1)]);
     await expect(h.run("GIS Analyst")).rejects.toMatchObject({
-      draftFailure: "no-approved-sources", charged: true, retryable: false, usage: { costMicros: 10000 },
+      draftFailure: "no-approved-sources", charged: true, retryable: false, usage: { costMicros: 20000 },
+      searchStats: { seen: 3, removed: 3, repair: true, stage: "supplement" },
     });
-    expect(h.fetch).toHaveBeenCalledOnce();
+    expect(h.fetch).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/GIS Analyst|https?:|Excluded marker/);
   });
 
@@ -136,9 +137,10 @@ describe("production staged Research", () => {
     ["unverified publisher", () => reply("notes", [{ ...validAnnotations[0]!, url: "https://www.woshipm.com/online/3569229.html" }], 1)],
     ["lookalike host", () => reply("notes", [{ ...validAnnotations[0]!, url: "https://ocw.mit.edu.example.com/courses/x/" }], 1)],
   ] as const)("stops before generating a plan for %s", async (_, first) => {
-    const h = harness([first()]);
-    await expect(h.run()).rejects.toMatchObject({ charged: true, retryable: false, usage: { costMicros: 10000 } });
-    expect(h.fetch).toHaveBeenCalledOnce();
+    const attempts = _ === "empty shell" || _ === "claims citations with no searches" ? 1 : 2;
+    const h = harness([first(), reply("no suitable source", [], 1)]);
+    await expect(h.run()).rejects.toMatchObject({ charged: true, retryable: false, usage: { costMicros: 10000 * attempts } });
+    expect(h.fetch).toHaveBeenCalledTimes(attempts);
     expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/Data Product|https:|synthetic-staged-key/);
   });
 
@@ -156,9 +158,10 @@ describe("production staged Research", () => {
       if (mutation === "empty") outline.skills = [];
       if (mutation === "injected-url") Object.assign(outline.resources[0]!, { url: "https://example.com/injected" });
       if (mutation === "untrusted-tier") outline.resources[0]!.sourceTier = outline.resources[1]!.sourceTier = "community";
-      const h = harness([reply("notes", citations, 1), reply(outline)]);
-      await expect(h.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 20000 } });
-      expect(h.fetch).toHaveBeenCalledTimes(2);
+      const attempts = mutation === "paid-only" || mutation === "trial" ? 3 : 2;
+      const h = harness([reply("notes", citations, 1), reply(outline), reply("no suitable match", [], 1)]);
+      await expect(h.run()).rejects.toMatchObject({ charged: true, usage: { costMicros: 10000 * attempts } });
+      expect(h.fetch).toHaveBeenCalledTimes(attempts);
     });
 
   it.each(["paid", "mixed"] as const)("removes an uncovered %s primary only from affected skills", async cost => {
@@ -200,7 +203,7 @@ describe("production staged Research", () => {
   });
 
   it.each(["conditional", "no-alternative", "trial-alternative", "unlinked", "reference"] as const)(
-    "stops without extra calls if no safe primary remains (%s)", async problem => {
+    "retains the access failure after one unsuccessful targeted search (%s)", async problem => {
       const { outline } = drafts();
       const source = outline.resources[2]!;
       const other = outline.resources[3]!;
@@ -213,11 +216,11 @@ describe("production staged Research", () => {
         outline.skills[1]!.resourceIds = [source.id];
         outline.skills[0]!.resourceIds.push(other.id);
       }
-      const h = harness([discovery(), reply(outline)]);
+      const h = harness([discovery(), reply(outline), reply("no eligible matches", [], 2)]);
       const detail = problem === "conditional" || problem === "trial-alternative" ? "unverified-free-access" : "missing-free-alternative";
-      await expect(h.run()).rejects.toMatchObject({ draftFailure: detail, retryable: false, charged: true, usage: { costMicros: 20000 } });
-      expect(h.fetch).toHaveBeenCalledTimes(2);
-      expect(JSON.parse(String(h.warn.mock.calls[0]![0]))).toMatchObject({ stage: "outline", reason: detail, calls: 2 });
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: detail, retryable: false, charged: true, usage: { costMicros: 30000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+      expect(JSON.parse(String(h.warn.mock.calls[0]![0]))).toMatchObject({ stage: "supplement", reason: detail, calls: 3 });
       expect(JSON.stringify(h.warn.mock.calls)).not.toMatch(/Private course|https:|product-analytics|ref-3/);
     });
 
@@ -245,6 +248,117 @@ describe("production staged Research", () => {
     for (const unit of units) if (unit.skillId === skill.id) unit.primaryResourceId = resource.id;
     return { outline, units, skill, extra, resource, patch: { additions: [{ skillId: skill.id, resource }] } };
   }
+
+  it.each([
+    ["Geospatial cartography", "11-205-introduction-to-spatial-analysis"],
+    ["交互设计师", "user-interface-design"],
+    ["Cloud architecture", "cloud"],
+    ["SQL engineer", "cs50.harvard.edu/sql"],
+    ["Machine learning engineer", "machine-learning"],
+  ])("selects reviewed course leads by topic without turning them into citations (%s)", async (role, page) => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units })]);
+    const result = await h.run(role);
+    const [search, plan] = h.bodies();
+    const leads = JSON.parse(search.messages[1].content).courseLeads;
+    expect(leads.length).toBeLessThanOrEqual(6);
+    expect(JSON.stringify(leads)).toContain(page);
+    expect(JSON.parse(plan.messages[1].content).sources.map((s: { url: string }) => s.url).sort())
+      .toEqual(validAnnotations.map(a => a.url).sort());
+    expect(result.annotations).toEqual(validAnnotations);
+    expect(result.searchStats).toEqual({ seen: 6, removed: 0, repair: false, stage: "lessons", stages: ["search", "outline", "lessons"] });
+  });
+
+  it("prefers matching teaching pages by authority without changing original reference IDs", async () => {
+    const { outline, units } = drafts();
+    const extra = ["https://edu.alibabacloud.com/course/767", "https://cs50.harvard.edu/sql/",
+      "https://ocw.mit.edu/courses/11-205-introduction-to-spatial-analysis-fall-2019/"].map(url => ({ ...validAnnotations[1]!, url }));
+    const h = harness([reply("notes", [...validAnnotations, ...extra], 3), reply(outline), reply({ units })]);
+    await h.run("Data Analyst");
+    const plan = JSON.parse(h.bodies()[1].messages[1].content);
+    expect(plan.suggestedIds).toEqual(["ref-8", "ref-4", "ref-7"]);
+    expect(plan.sources[8].url).toBe(extra[2]!.url);
+    expect(plan.sources.map((s: { id: string }) => s.id)).toEqual(Array.from({ length: 9 }, (_, i) => "ref-" + (i + 1)));
+  });
+
+  it("can replace a bad local match via one targeted search without resending rejected content", async () => {
+    const { outline, extra, units, patch } = gap();
+    const unused = { ...extra, url: "https://ocw.mit.edu/courses/another-course/" };
+    const invalid = { additions: [{ ...patch.additions[0], resource: { ...patch.additions[0]!.resource, id: "ref-99" } }] };
+    patch.additions[0]!.resource.id = "ref-8";
+    for (const u of units) if (u.primaryResourceId === "ref-7") u.primaryResourceId = "ref-8";
+    const h = harness([reply("notes", [...validAnnotations, unused], 1), reply(outline), reply(invalid),
+      reply("course", [extra], 1), reply(patch), reply({ units })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(6);
+    expect(JSON.stringify(h.bodies().slice(3))).not.toContain("ref-99");
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it("uses a single fallback search after an unusable batch, never repeating the first query", async () => {
+    const { outline, units } = drafts();
+    const h = harness([reply("private notes", [excluded], 4), discovery(), reply(outline), reply({ units })]);
+    const result = await h.run("Spatial data analyst");
+    const [search, fallback, plan] = h.bodies();
+    expect(fallback.tool_choice).toBe("required");
+    expect(fallback.messages[0].content).toContain("broader subject");
+    expect(fallback.messages[1].content).not.toMatch(/private notes|excluded/);
+    expect(JSON.parse(fallback.messages[1].content).queries).not.toEqual(JSON.parse(search.messages[1].content).queries);
+    expect(fallback.max_tool_calls + search.max_tool_calls).toBe(10);
+    expect(plan.response_format.json_schema.name).toBe("arc_outline");
+    expect(result.searchStats).toEqual({ seen: 7, removed: 1, repair: true, stage: "lessons", stages: ["search", "supplement", "outline", "lessons"] });
+    expect(result.usage).toMatchObject({ costMicros: 40000, webSearchRequests: 7 });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("never funds a second fallback or accepts a supplemental batch without confirmed search", async () => {
+    const { outline } = gap();
+    const h = harness([reply("none", [], 1), discovery(), reply(outline)]);
+    await expect(h.run()).rejects.toMatchObject({ draftFailure: "missing-primary", usage: { costMicros: 30000 } });
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    const noSearch = harness([reply("none", [], 1), reply("notes", validAnnotations, 0)]);
+    await expect(noSearch.run()).rejects.toMatchObject({ draftFailure: "supplement-unconfirmed" });
+    expect(noSearch.fetch).toHaveBeenCalledTimes(2);
+    const budget = harness([reply("none", [], 1, 1.9)], () => 0, "3000000");
+    await expect(budget.run()).rejects.toMatchObject({ code: "balance", usage: { costMicros: 1900000 } });
+    expect(budget.fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["paid", "trial"])("repairs an unusable %s primary with a new open course only for that skill", async mode => {
+    const { outline, units, skill, extra, patch } = gap();
+    Object.assign(outline.resources[2]!, { purpose: "primary", cost: mode === "trial" ? "free" : "paid",
+      format: "course", title: mode === "trial" ? "Free trial" : "Subscription" });
+    outline.resources[3]!.purpose = "reference";
+    const h = harness([discovery(), reply(outline), reply("verified", [extra], 2), reply(patch), reply({ units })]);
+    const result = await h.run();
+    const search = JSON.parse(h.bodies()[2].messages[1].content);
+    expect(search.skills).toMatchObject([{ id: skill.id, hasFreeAlternative: false }]);
+    expect(search.courseLeads.length).toBeGreaterThan(0);
+    expect(search.skills[0].queries.length).toBeGreaterThan(1);
+    expect(result.candidate!.skills[0]!.resourceIds).toEqual(outline.skills[0]!.resourceIds);
+    expect(result.candidate!.skills[1]!.resourceIds).toEqual(["ref-4", "ref-7"]);
+    expect(result.candidate!.resources.some(r => r.id === "ref-3")).toBe(false);
+    expect(result.searchStats).toMatchObject({ repair: true });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(5);
+  });
+
+  it("isolates a bad sibling correction while looking up only the remaining gap", async () => {
+    const { outline, units, extra, patch, resource } = gap();
+    outline.resources[0]!.purpose = "reference";
+    const second = { ...extra, url: "https://learn.microsoft.com/en-us/training/modules/synthetic-modeling/", title: "Data modeling" };
+    const bad = { skillId: "data-modeling", resource: { ...resource, id: "ref-99" } };
+    for (const u of units) if (u.skillId === bad.skillId) u.primaryResourceId = "ref-8";
+    const h = harness([reply("notes", [...validAnnotations, extra], 4), reply(outline),
+      reply({ additions: [...patch.additions, bad] }), reply("more", [second], 1),
+      reply({ additions: [{ skillId: bad.skillId, resource: { ...resource, id: "ref-8", title: second.title } }] }), reply({ units })]);
+    const result = await h.run();
+    expect(JSON.parse(h.bodies()[3].messages[1].content).skills).toMatchObject([{ id: bad.skillId }]);
+    expect(h.bodies()[3].messages[1].content).not.toContain("ref-99");
+    expect(result.candidate!.resources.slice(6).map(r => r.skillIds)).toEqual([["product-analytics"], ["data-modeling"]]);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
 
   it("preserves complete course estimates without changing lesson time or evidence", async () => {
     const { outline, units } = drafts();
@@ -807,10 +921,10 @@ describe("production staged Research", () => {
     if (reason === "access") outline.resources[0]!.cost = outline.resources[1]!.cost = "paid";
     if (reason === "graph") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
     const { prerequisiteEdges, ...fields } = outline;
-    const h = harness([discovery(), reply({ arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } })]);
+    const h = harness([discovery(), reply({ arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } }), reply("none", [], 1)]);
     await expect(h.run()).rejects.toMatchObject({ draftFailure: reason === "graph" ? "outline-skills"
-      : reason === "access" ? "missing-free-alternative" : "source-citation", retryable: false, usage: { costMicros: 20000 } });
-    expect(h.fetch).toHaveBeenCalledTimes(2);
+      : reason === "access" ? "missing-free-alternative" : "source-citation", retryable: false, usage: { costMicros: reason === "access" ? 30000 : 20000 } });
+    expect(h.fetch).toHaveBeenCalledTimes(reason === "access" ? 3 : 2);
   });
 
   it("distinguishes a schema echo from an empty outline without logging untrusted keys", async () => {
@@ -842,10 +956,10 @@ describe("production staged Research", () => {
     if (reason === "citation") outline.resources[0]!.id = "ref-99";
     if (reason === "access") outline.resources[0]!.cost = outline.resources[1]!.cost = "paid";
     if (reason === "graph") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
-    const h = harness([discovery(), reply({ outline }), reply({ units: [] })]);
+    const h = harness([discovery(), reply({ outline }), reason === "access" ? reply("none", [], 1) : reply({ units: [] })]);
     await expect(h.run()).rejects.toMatchObject({ draftFailure: reason === "graph" ? "outline-skills"
       : reason === "access" ? "missing-free-alternative" : reason === "lessons" ? "lesson-content" : "source-citation", retryable: false });
-    expect(h.fetch).toHaveBeenCalledTimes(reason === "lessons" ? 3 : 2);
+    expect(h.fetch).toHaveBeenCalledTimes(reason === "lessons" || reason === "access" ? 3 : 2);
   });
 
   it("identifies a mirrored role and nested skills without logging content or paying for another call", async () => {
@@ -1187,7 +1301,7 @@ it.each(["unverified-free-access", "missing-free-alternative"] as const)(
       outline.resources[0]!.cost = "paid";
       outline.resources[1]!.purpose = "reference";
     }
-    const responses = [discovery(), reply(outline)];
+    const responses = [discovery(), reply(outline), reply("no matches", [], 1)];
     const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
     const f = await createResearchPublicFixture({ stagedFetch: fetch });
     try {
@@ -1209,9 +1323,9 @@ it.each(["unverified-free-access", "missing-free-alternative"] as const)(
         expect(JSON.stringify(body)).not.toMatch(/Synthetic trial|invalid-transport|usage|ref-3/);
       }
       expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
-        .toEqual({ status: "settled", settled_micros: 20000 });
+        .toEqual({ status: "settled", settled_micros: 30000 });
       expect(f.businessCounts()).toMatchObject({ research_packages: 0, ai_runs: 1, research_runs: 1, research_site_imports: 1 });
-      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenCalledTimes(3);
       expect(f.workflowCreates()).toBe(1);
     } finally { await f.dispose(); }
   }, 30000);
@@ -1309,7 +1423,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v9");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v10");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -1320,7 +1434,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9", "research-staged-v10"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

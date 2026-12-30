@@ -99,13 +99,14 @@ async function execute(_jobId: string, _dependencies: ResearchJobDependencies, t
     const input = { role: stored.job.role, locale: stored.job.locale };
     const result = progress && staged ? await staged.research(input, progress) : await provider.research(input);
     outcome = { kind: "response", content: result.content, annotations: result.annotations,
-      actualModel: result.actualModel, usage: result.usage };
+      actualModel: result.actualModel, usage: result.usage, ...(result.searchStats && { searchStats: result.searchStats }) };
   } catch (error) {
     if (error instanceof StepSaved) throw error;
     if (error instanceof ProgressUnavailable) return unavailable();
     outcome = error instanceof ResearchProviderError
       ? { kind: "error", code: error.code, retryable: error.retryable, charged: error.charged,
         actualModel: error.actualModel, usage: error.usage,
+        ...(error.searchStats && { searchStats: error.searchStats }),
         ...(error.draftFailure && { draftFailure: error.draftFailure }),
         ...(error.failureSkill && { failureSkill: error.failureSkill }),
         ...(error.billedMicros === undefined ? {} : { billedMicros: error.billedMicros }) }

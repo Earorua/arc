@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { searchStatsSchema, type SearchStats } from "../search-signals";
 import {
   providerCitationAnnotationSchema,
   researchDraftFailureSchema, researchFailureSkillSchema, canNameMissingSkill,
@@ -27,6 +28,7 @@ export type BridgeProviderResponseOutcome = Readonly<{
   annotations: readonly Readonly<ProviderCitationAnnotation>[];
   actualModel: string | null;
   usage: Readonly<ProviderUsage> | null;
+  searchStats?: SearchStats;
 }>;
 
 export type BridgeProviderErrorOutcome = Readonly<{
@@ -39,6 +41,7 @@ export type BridgeProviderErrorOutcome = Readonly<{
   billedMicros?: number;
   actualModel: string | null;
   usage: Readonly<ProviderUsage> | null;
+  searchStats?: SearchStats;
 }>;
 
 export type BridgeProviderReceipt = Readonly<{
@@ -58,6 +61,7 @@ export type BridgeReceiptMetadata = Readonly<{
         kind: "response";
         actualModel: string | null;
         usage: Readonly<ProviderUsage> | null;
+        searchStats?: SearchStats;
       }>
     | BridgeProviderErrorOutcome;
 }>;
@@ -75,6 +79,7 @@ const responseOutcomeSchema = z.object({
   annotations: z.array(providerCitationAnnotationSchema).max(256),
   actualModel: actualModelSchema,
   usage: providerUsageSchema.nullable(),
+  searchStats: searchStatsSchema.optional(),
 }).strict();
 const errorOutcomeSchema = z.object({
   kind: z.literal("error"),
@@ -91,6 +96,7 @@ const errorOutcomeSchema = z.object({
   charged: z.union([z.boolean(), z.literal("unknown")]),
   actualModel: actualModelSchema,
   usage: providerUsageSchema.nullable(),
+  searchStats: searchStatsSchema.optional(),
   draftFailure: researchDraftFailureSchema.optional(),
   failureSkill: researchFailureSkillSchema.optional(),
   billedMicros: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
@@ -230,6 +236,7 @@ export async function summarizeBridgeProviderReceipt(input: unknown): Promise<Br
           kind: receipt.outcome.kind,
           actualModel: receipt.outcome.actualModel,
           usage: receipt.outcome.usage,
+          ...(receipt.outcome.searchStats && { searchStats: receipt.outcome.searchStats }),
         }
       : receipt.outcome,
   });
