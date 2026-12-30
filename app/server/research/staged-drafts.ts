@@ -18,6 +18,15 @@ type Sources = ReturnType<typeof citedMaterials>;
 export const LESSON_BATCH_SIZE = 9;
 export const MAX_LESSON_BATCHES = 6;
 
+// Whole courses can exceed the optional duration range. Keep the cited course
+// with an unknown estimate, never clamp it or change the time of a lesson.
+// The provider contract and the final candidate still use the original bounds.
+const resourceMinutes = researchCandidateResourceSchema.shape.estimatedMinutes;
+const maxResourceMinutes = resourceMinutes.unwrap().maxValue;
+const draftResourceMinutes = z.preprocess(value =>
+  typeof value === "number" && Number.isSafeInteger(value) && maxResourceMinutes !== null && value > maxResourceMinutes
+    ? null : value, resourceMinutes);
+
 export function outlineRequestSchema(sources?: Sources) {
   const ref = sources ? z.enum(sources.map(s => s.id)) : researchCandidateResourceSchema.shape.id;
   const resourceLimit = Math.min(sources?.length ?? 50, 50);
@@ -26,7 +35,7 @@ export function outlineRequestSchema(sources?: Sources) {
       resourceIds: z.array(ref).max(Math.min(resourceLimit, 32)),
     }).array().min(1).max(MAX_LESSON_BATCHES * LESSON_BATCH_SIZE / 3),
     resources: z.array(researchCandidateResourceSchema.omit({ url: true, provider: true, skillIds: true })
-      .extend({ id: ref })).min(1).max(resourceLimit),
+      .extend({ id: ref, estimatedMinutes: draftResourceMinutes })).min(1).max(resourceLimit),
   });
 }
 // Keep parsing independent of provider enforcement. Check every returned ID

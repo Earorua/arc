@@ -178,6 +178,47 @@ describe("production staged Research", () => {
     return { outline, units, skill, extra, resource, patch: { additions: [{ skillId: skill.id, resource }] } };
   }
 
+  it("drops only oversized course estimates without losing lessons, evidence or the provider limit", async () => {
+    const { outline, units } = drafts();
+    const estimates = [721, 720, 2400, null, 1, 60];
+    outline.resources.forEach((resource, i) => { resource.estimatedMinutes = estimates[i] ?? null; });
+    const h = harness([discovery(), reply({ arc_outline: outline }), reply({ units })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    const schema = h.bodies()[1].response_format.json_schema.schema.properties.resources.items;
+    expect(schema.required).toContain("estimatedMinutes");
+    expect(schema.properties.estimatedMinutes.anyOf).toMatchObject([{ type: "integer", maximum: 720 }, { type: "null" }]);
+    const candidate = result.candidate!;
+    expect(candidate.resources.map(r => r.estimatedMinutes)).toEqual([null, 720, null, null, 1, 60]);
+    expect(candidate.resources.map(r => r.url)).toEqual(validAnnotations.map(a => a.url));
+    expect(candidate.unitTemplates).toHaveLength(units.length);
+    for (const { skillId, kind, steps } of units) {
+      const lesson = candidate.unitTemplates.find(u => u.skillId === skillId && u.kind === kind);
+      expect(lesson?.estimatedMinutes).toBe(steps.reduce((sum, step) => sum + step.minutes, 0));
+    }
+    expect(validateResearchCandidate(candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it("keeps a verified course patch with an oversized course estimate without another search", async () => {
+    const { outline, units, extra, patch, resource } = gap();
+    resource.estimatedMinutes = 1200;
+    const h = harness([reply("grounded notes", [...validAnnotations, extra], 3), reply(outline),
+      reply({ arc_course_links: patch }), reply({ units })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+    expect(result.candidate?.resources.find(r => r.id === resource.id)).toMatchObject({ estimatedMinutes: null, url: extra.url });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it.each([0, -1, 721.5, "1440", Number.MAX_SAFE_INTEGER + 1, undefined])(
+    "still rejects malformed course estimates (%s)", async estimatedMinutes => {
+      const { outline } = drafts();
+      Object.assign(outline.resources[0]!, { estimatedMinutes });
+      const h = harness([discovery(), reply(outline)]);
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "outline-format" });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+    });
+
   it("repairs only an uncovered skill from the existing search, then completes only missing lessons", async () => {
     const { outline, units, skill, extra, patch } = gap();
     const citations = [...validAnnotations, extra];
