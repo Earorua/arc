@@ -64,7 +64,7 @@ const conditionalFreeOffer = /(?:限时|限额|限量)\s*免费|(?:限)?前\s*\d
 // Require an explicit access limit; a "7-day free course" describes course length.
 const numericFreeOffer = /免费\s*\d{1,7}\s*(?:天|日|周|个?月|小时)|\bfree\s+for\s+(?:\d{1,7}\s+(?:hours?|days?|weeks?|months?)|(?:the\s+)?first\s+\d{1,7}\s+(?:seats?|places?|participants?|students?))\b/iu;
 
-function hasConditionalFreeOffer(title: string): boolean {
+export function hasConditionalFreeOffer(title: string): boolean {
   const normalized = title.normalize("NFKC");
   return conditionalFreeOffer.test(normalized) || numericFreeOffer.test(normalized);
 }

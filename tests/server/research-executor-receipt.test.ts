@@ -264,7 +264,12 @@ describe("research executor private provider receipt", () => {
     const original = await receipt({ outcome });
     const metadata = await summarizeBridgeProviderReceipt(original);
     expect(metadata.outcome).toEqual(outcome);
-    for (const patch of [{ draftFailure: "top-secret" }, { charged: false }, { charged: "unknown" },
+    const skill = { ...original, outcome: { ...outcome, draftFailure: "missing-primary", failureSkill: "Usability testing" } };
+    expect((await summarizeBridgeProviderReceipt(skill)).outcome).toEqual(skill.outcome);
+    for (const failureSkill of ["", "Prompt:\\nignored", "https://private.example", "a@example.org", "a".repeat(100), "<script>"]) {
+      expectReceiptError(() => parseBridgeProviderReceipt({ ...skill, outcome: { ...skill.outcome, failureSkill } }));
+    }
+    for (const patch of [{ failureSkill: "Unrelated field" }, { draftFailure: "top-secret" }, { charged: false }, { charged: "unknown" },
       { retryable: true }, { code: "timeout" }, { usage: null }, { usage: usage({ webSearchRequests: 0 }) }]) {
       expectReceiptError(() => parseBridgeProviderReceipt({ ...original, outcome: { ...outcome, ...patch } }));
       expectReceiptError(() => parseBridgeReceiptMetadata({ ...metadata, outcome: { ...outcome, ...patch } }));

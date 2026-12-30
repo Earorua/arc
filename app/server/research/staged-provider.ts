@@ -8,9 +8,9 @@ import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as p
 import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
-import { authorUnits, citedMaterials, DraftError, DraftSchemaError, lessonsSchema, outlineSchema, readOutline } from "./staged-drafts";
+import { authorUnits, citedMaterials, completeOutline, courseLinksSchema, DraftError, DraftSchemaError, lessonsSchema, outlineSchema } from "./staged-drafts";
 
-type Stage = "search" | "outline" | "lessons" | "completion";
+type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
 type Dependencies = {
   fetch: typeof fetch;
   key?: string;
@@ -48,12 +48,26 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + "Cover all necessary skills with specific mastery criteria and unique slug IDs. Set a meaningful role summary of at least 20 characters. "
   + "Use acyclic prerequisites and put each skill in exactly one stage. Use only exact ref-N IDs from sources for resources and skill.resourceIds. "
   + "A resource declares one real lesson or reference. Include only used resources, each once. Each skill needs a relevant primary resource. "
+  + "If a skill lacks a cited primary, keep its verified links and leave the gap for targeted search. "
+  + "Return an empty resourceIds array if no link applies to that skill. Never invent a source to complete the outline. "
   + "Core skills require real primary or institutional evidence. For any paid or mixed primary, link a genuinely free alternative to the same skill. "
   + "For each skill prefer a cited, genuinely free primary when suitable. A free trial or temporary offer does not count. "
   + "For cost=paid or cost=mixed with purpose=primary, include a distinct cost=free, purpose=alternative resource ID "
   + "in that same skill's resourceIds. If missing, omit the paid option and use a cited open primary covering that skill. "
   + "Never infer price, promote a source tier or fill a coverage gap from memory. "
   + STAGED_SOURCE_AUTHORITY_POLICY;
+const supplementPrompt = untrusted + "Search only for the supplied uncovered skills. Use web search now. "
+  + "Find specific, directly accessible official courses or teaching modules addressing the listed mastery criteria. "
+  + "Prefer fully open lectures, exercises or assignments. Check price and access. Skip trials, marketing pages and reference-only material. "
+  + "Cite exact search result URLs with brief factual teaching and access notes, at most 4000 characters. No outline or lessons. "
+  + STAGED_SOURCE_AUTHORITY_POLICY;
+const linksPrompt = untrusted + "Supply only missing main courses for the listed skills. Return additions, each with skillId and resource. "
+  + "Choose at most one relevant course per skill from the exact numbered sources. Use the exact source ID as resource.id. "
+  + "Use only genuine primary or institutional teaching material that covers this skill's mastery criteria. "
+  + "Prefer a verified open course. Do not infer price, inflate authority or call a trial free. "
+  + "Include paid or mixed courses only where hasFreeAlternative is true. Repeat identical resource metadata for a shared lesson. "
+  + "Skip any skill without an appropriate verified match. Return an empty additions array if none match. "
+  + "Do not return links, skills, stages or changes to other courses. " + STAGED_SOURCE_AUTHORITY_POLICY;
 const lessonPrompt = untrusted + "Author exactly one distinct substantive unit for each supplied skillId and kind pair in slots. "
   + "The only top-level field is units. Use steps with label and minutes. Arc supplies IDs, totals, checkpoints and alternatives. "
   + "Return only the requested JSON object. Use the exact primaryResourceId of a linked primary resource. "
@@ -77,19 +91,26 @@ function generation(name: string, schema: z.ZodType, prompt: string) {
 }
 const planRequest = generation("arc_outline", outlineSchema, outlinePrompt);
 const unitRequest = generation("arc_units", lessonsSchema, lessonPrompt);
-const searchOnly = {
-  tool_choice: "required", max_tool_calls: policy.maxUses,
-  tools: [{ type: "openrouter:web_search", parameters: {
-    engine: policy.engine, mode: policy.mode, max_results: policy.maxResults, max_uses: policy.maxUses,
-    max_total_results: policy.maxTotalResults, max_characters: policy.maxCharacters, allowed_domains: RESEARCH_SEARCH_HOSTS,
-  } }],
-};
+const linksRequest = generation("arc_course_links", courseLinksSchema, linksPrompt);
+const supplementaryUses = 3;
+function searchOptions(uses: number) {
+  return {
+    tool_choice: "required", max_tool_calls: uses,
+    tools: [{ type: "openrouter:web_search", parameters: {
+      engine: policy.engine, mode: policy.mode, max_results: policy.maxResults, max_uses: uses,
+      max_total_results: Math.min(policy.maxTotalResults, uses * policy.maxResults),
+      max_characters: policy.maxCharacters, allowed_domains: RESEARCH_SEARCH_HOSTS,
+    } }],
+  };
+}
 const requests = {
-  search: { system: searchPrompt, options: searchOnly },
+  search: { system: searchPrompt, options: searchOptions(policy.maxUses - supplementaryUses) },
+  supplement: { system: supplementPrompt, options: searchOptions(supplementaryUses) },
+  "course-links": linksRequest,
   outline: planRequest, lessons: unitRequest, completion: unitRequest,
 } satisfies Record<Stage, { system: string; options: object }>;
 const prices = { prompt: 3, completion: 16, request: 0 };
-const tokenLimits = { search: 4096, outline: 8192, lessons: 24576, completion: 4096 };
+const tokenLimits = { search: 4096, outline: 8192, "course-links": 3072, supplement: 2048, lessons: 24576, completion: 4096 };
 
 function addUsage(total: ProviderUsage, usage: ProviderUsage | null) {
   if (!usage) return null;
@@ -105,6 +126,10 @@ function addUsage(total: ProviderUsage, usage: ProviderUsage | null) {
 
 function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undefined {
   if (error instanceof DraftError) {
+    if (error.reason === "missing-primary" || error.reason === "outline-repair" || error.reason === "supplement-unconfirmed") return error.reason;
+    if (error.reason === "no-sources") return "no-approved-sources";
+    if (error.reason === "citation") return "source-citation";
+    if (error.reason === "authority") return "source-authority";
     if (error.reason === "graph") return "outline-skills";
     if (error.reason === "unverified-free-access" || error.reason === "missing-free-alternative") return error.reason;
     if (stage === "lessons" || stage === "completion") return "lesson-content";
@@ -129,7 +154,7 @@ function warn(fields: object) {
 }
 
 /** One claimed Workflow job, a shared clock, one usage aggregate and one receipt.
- * No transport retries. Only missing lesson slots can consume residual generation tokens. */
+ * No transport retries. Only uncovered skills and missing lesson slots receive additional calls. */
 export async function stagedResearch(input: ProviderResearchRequest, deps: Dependencies): Promise<ProviderResearchResult> {
   const request = parseProviderRequest(input);
   const ceiling = deps.maximumMicros ?? "3500000";
@@ -154,7 +179,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
       } catch { /* Preserve the original failure and the accumulated charge. */ }
       warn({ stage, reason, calls, diagnostic, shape: error instanceof DraftSchemaError ? error.shape : undefined });
     }
-    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure });
+    throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure,
+      failureSkill: error instanceof DraftError ? error.skill : undefined });
   }
   function remaining() {
     const elapsed = deps.monoNow() - start;
@@ -163,11 +189,12 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   }
   async function call(next: Stage, data: object) {
     stage = next;
-    const searching = next === "search";
+    const searching = next === "search" || next === "supplement";
     const { system, options } = requests[next];
     const input = searching ? request : { targetRole: request.role, locale: request.locale };
     const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens);
-    if (tokens < 512 || calls >= 4) failure("generation-limit");
+    // Search, outline, up to two link passes, one supplemental search, lessons and one slot patch.
+    if (tokens < 512 || calls >= 7) failure("generation-limit");
     const body = JSON.stringify({
       model: profile.model, stream: false, max_tokens: tokens, reasoning: { effort: profile.reasoningEffort },
       provider: { data_collection: "deny", zdr: true, require_parameters: true, max_price: prices },
@@ -226,7 +253,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     // each token from the job, while keeping single-turn stage caps strict.
     if (total.completionTokens > profile.maxOutputTokens
       || ((!searching || !result.usage.webSearchRequests) && result.usage.completionTokens > tokens)) failure("generation-limit");
-    if (searching && !result.usage.webSearchRequests) failure("search-not-executed");
+    if (next === "search" && !result.usage.webSearchRequests) failure("search-not-executed");
+    if (searching && result.usage.webSearchRequests > requests[next].options.max_tool_calls) failure("search-limit");
     if (!searching && (result.usage.webSearchRequests || result.annotations.length)) failure("unexpected-search");
     return result;
   }
@@ -237,7 +265,14 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!sources.length) throw new DraftError("no-sources");
     const notes = readBoundedResearchJson(search.content);
     const plan = await call("outline", { sources, notes });
-    const outline = readOutline(plan.content, sources, search.annotations, observedAt);
+    const { outline, annotations } = await completeOutline(plan.content, sources, search.annotations, notes, observedAt, {
+      choose: async data => (await call("course-links", data)).content,
+      search: async skills => {
+        const more = await call("supplement", { observedAt, skills });
+        if (!more.usage?.webSearchRequests) throw new DraftError("supplement-unconfirmed", skills[0]?.name);
+        return more;
+      },
+    });
     const unitTemplates = await authorUnits(outline, async (slots, patch) => {
       const ids = new Set(slots.map(slot => slot.skillId));
       const skills = outline.skills.filter(s => ids.has(s.id));
@@ -249,7 +284,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     const candidate = candidateFromContent(content);
     if (!candidate) failure("invalid-package");
     remaining();
-    return { candidate, content, actualModel, usage: total, annotations: search.annotations };
+    return { candidate, content, actualModel, usage: total, annotations };
   } catch (error) {
     if (error instanceof ResearchProviderError) throw error;
     const reason = error instanceof DraftError ? error.reason

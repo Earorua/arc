@@ -71,6 +71,7 @@ export async function runResearchJob(_jobId: string, _dependencies: ResearchJobD
       ? { kind: "error", code: error.code, retryable: error.retryable, charged: error.charged,
         actualModel: error.actualModel, usage: error.usage,
         ...(error.draftFailure && { draftFailure: error.draftFailure }),
+        ...(error.failureSkill && { failureSkill: error.failureSkill }),
         ...(error.billedMicros === undefined ? {} : { billedMicros: error.billedMicros }) }
       : { kind: "error", code: "unavailable", retryable: false, charged: "unknown",
         actualModel: null, usage: null };

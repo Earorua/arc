@@ -8,6 +8,7 @@ import { EntitlementGate } from "../entitlements/policy";
 import { D1ResearchBudgetRepository } from "./d1-budget-repository";
 import { D1ResearchRepository } from "./d1-repository";
 import { D1SiteExecutionRepository } from "./d1-site-execution-repository";
+import { D1SiteImportRepository } from "./d1-site-import-repository";
 import { D1SiteBridgeRepository } from "./d1-site-bridge-repository";
 import { readResearchBridgeConnection } from "./executor/connection-config";
 import { D1BridgeNonceStore } from "./executor/d1-nonce-store";
@@ -171,7 +172,9 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
       const guarded = createGuardedD1(db, guard);
       const research = new D1ResearchRepository(guarded, { ...options, staged });
       const executions = new D1SiteExecutionRepository(guarded, research);
-      return { research, executions, bridge: new D1SiteBridgeRepository(guarded, research, executions) };
+      const imports = new D1SiteImportRepository(guarded, research, executions);
+      return { research, executions, bridge: new D1SiteBridgeRepository(guarded, research, executions),
+        imports: { read: imports.read.bind(imports) } };
     };
     const createOperations = (guard: () => void) => createSiteBridgeOperations(db, guard, wallNow);
     const createExecutor = (guard: () => void) => connection && bridgeFetch

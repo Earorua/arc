@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   providerCitationAnnotationSchema,
-  researchDraftFailureSchema,
+  researchDraftFailureSchema, researchFailureSkillSchema, canNameMissingSkill,
   type ResearchDraftFailure,
   providerUsageSchema,
   type ProviderCitationAnnotation,
@@ -35,6 +35,7 @@ export type BridgeProviderErrorOutcome = Readonly<{
   retryable: boolean;
   charged: boolean | "unknown";
   draftFailure?: ResearchDraftFailure;
+  failureSkill?: string;
   billedMicros?: number;
   actualModel: string | null;
   usage: Readonly<ProviderUsage> | null;
@@ -91,8 +92,10 @@ const errorOutcomeSchema = z.object({
   actualModel: actualModelSchema,
   usage: providerUsageSchema.nullable(),
   draftFailure: researchDraftFailureSchema.optional(),
+  failureSkill: researchFailureSkillSchema.optional(),
   billedMicros: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
 }).strict().refine(value => value.billedMicros === undefined || (value.charged === true && value.usage === null))
+  .refine(value => value.failureSkill === undefined || canNameMissingSkill(value.draftFailure))
   .refine(value => value.draftFailure === undefined || (value.code === "invalid-transport"
     && !value.retryable && value.charged === true && (value.usage?.webSearchRequests ?? 0) > 0));
 const responseMetadataOutcomeSchema = responseOutcomeSchema.omit({

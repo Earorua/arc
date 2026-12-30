@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { providerCitationAnnotationSchema, providerUsageSchema, researchCandidateSchema, type ProviderCitationAnnotation, type ProviderUsage, type ResearchCandidate, type ResearchDraftFailure } from "../../contracts/research";
+import { canNameMissingSkill, researchFailureSkillSchema, providerCitationAnnotationSchema, providerUsageSchema, researchCandidateSchema, type ProviderCitationAnnotation, type ProviderUsage, type ResearchCandidate, type ResearchDraftFailure } from "../../contracts/research";
 import { buildResearchCandidateDiagnostic, type ResearchCandidateDiagnosticObserver,
   type ResearchCandidateDiagnosticReason } from "./result-diagnostic";
 
@@ -47,7 +47,8 @@ export class ResearchProviderError extends Error {
   readonly usage: ProviderUsage | null;
   readonly billedMicros?: number;
   readonly draftFailure?: ResearchDraftFailure;
-  constructor(readonly code: ResearchProviderErrorCode, readonly retryable: boolean, readonly charged: boolean | "unknown", audit: ProviderAuditMetadata & { draftFailure?: ResearchDraftFailure } = { actualModel: null, usage: null }) {
+  readonly failureSkill?: string;
+  constructor(readonly code: ResearchProviderErrorCode, readonly retryable: boolean, readonly charged: boolean | "unknown", audit: ProviderAuditMetadata & { draftFailure?: ResearchDraftFailure; failureSkill?: string } = { actualModel: null, usage: null }) {
     super(`Research provider failure: ${code}`);
     this.name = "ResearchProviderError";
     this.actualModel = typeof audit.actualModel === "string" && audit.actualModel.length <= 128
@@ -56,6 +57,8 @@ export class ResearchProviderError extends Error {
     this.usage = parsed.success ? parsed.data : null;
     if (code === "invalid-transport" && !retryable && charged === true && this.usage?.webSearchRequests && audit.draftFailure) {
       this.draftFailure = audit.draftFailure;
+      const label = researchFailureSkillSchema.safeParse(audit.failureSkill);
+      if (label.success && canNameMissingSkill(this.draftFailure)) this.failureSkill = label.data;
     }
     if (charged === true && audit.usage === null && audit.billedMicros !== undefined
       && Number.isSafeInteger(audit.billedMicros) && audit.billedMicros > 0) this.billedMicros = audit.billedMicros;

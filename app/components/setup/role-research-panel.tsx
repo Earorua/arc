@@ -27,6 +27,12 @@ const planUnchanged = "No new plan was created. Your saved plans and learning re
 const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { state: "failed" }>["failureDetail"]>, string> = {
   "outline-format": "The generated outline didn’t match the required format. " + planUnchanged,
   "outline-skills": "Arc couldn’t confirm the skill sequence and prerequisites in the outline. " + planUnchanged,
+  "missing-primary": "Arc couldn’t verify a main course for every skill in this outline. " + planUnchanged,
+  "supplement-unconfirmed": "Arc couldn’t confirm that the additional search ran for the missing course. " + planUnchanged,
+  "outline-repair": "Arc couldn’t verify the suggested course update for a skill missing its main course. " + planUnchanged,
+  "source-citation": "A course in the outline didn’t match a search citation. " + planUnchanged,
+  "source-authority": "Arc couldn’t confirm an official publisher or a qualifying source for a core skill. " + planUnchanged,
+  "no-approved-sources": "The search returned no course material from an approved source. " + planUnchanged,
   "source-evidence": "Arc couldn’t verify the course sources or access requirements for this role. " + planUnchanged,
   "unverified-free-access": "A course marked as free appears to have trial or limited access. " + planUnchanged,
   "missing-free-alternative": "A course requiring payment had no verified free alternative for the same skill. " + planUnchanged,
@@ -103,7 +109,10 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
       </div>}
     </div>
     {run?.state === "needs-review" && <div role="alert"><ul>{run.quality.issueCodes.map((issue) => <li key={issue}>{issueCopy[issue]}</li>)}</ul></div>}
-    {run?.state === "failed" && <p role="alert">{run.failureDetail ? failureDetailCopy[run.failureDetail] : failureCopy[run.failureCategory]}</p>}
+    {run?.state === "failed" && <p role="alert">{run.failureSkill && run.failureDetail === "missing-primary"
+      ? <>Arc couldn’t verify a main course for <strong>{run.failureSkill}</strong>. {planUnchanged}</>
+      : <>{run.failureDetail ? failureDetailCopy[run.failureDetail] : failureCopy[run.failureCategory]}
+          {run.failureSkill && <> One affected skill is <strong>{run.failureSkill}</strong>.</>}</>}</p>}
     {showError && <p role="alert">{error.name === "LocalResearchStorageError" ? "Arc could not save recovery information on this device. Allow device storage and try again." : localizedErrors[error.message] ?? error.message}</p>}
     {(terminal || (requestId && showError)) && <details className="research-diagnostics">
       <summary>Details</summary>

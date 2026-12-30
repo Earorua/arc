@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { researchDraftFailureSchema, researchRecoverRequestSchema, researchRunPublicViewSchema, type ResearchRunPublicView } from "../../contracts/research";
+import { canNameMissingSkill, researchDraftFailureSchema, researchRecoverRequestSchema, researchRunPublicViewSchema, type ResearchRunPublicView } from "../../contracts/research";
 import { canonicalJson, fingerprint } from "../../lib/planning/fingerprint";
 import { parseBridgeBeginGrant } from "./executor/begin";
 import { matchAcceptedProof, matchBridgeMetadata, matchUnsentProof, parseReceiptNotice } from "./executor/bridge-contract";
@@ -10,6 +10,7 @@ import { PublicOperationScope, PublicOperationTimeout } from "./public-operation
 import { ResearchRepositoryError, type ResearchRepository, type ResearchRunRecord } from "./repository";
 import type { ResearchService } from "./service";
 import type { SiteBridgeOperations } from "./site-bridge-operations";
+import type { SiteImportRepository } from "./site-import-repository";
 import type { SiteBridgeRepository } from "./site-bridge-repository";
 import type { SiteExecutionIdentity, SiteExecutionRecord, SiteExecutionRepository } from "./site-execution-repository";
 import { SiteExecutionReadSkew, type SiteRunReadObservation } from "./site-execution-repository";
@@ -29,6 +30,7 @@ export type RemoteResearchReaderDependencies = {
 export type PublicReadRepositories = Readonly<{
   research: Pick<ResearchRepository, "getRun" | "getPublicRun" | "findRecoveryRun">;
   executions: Pick<SiteExecutionRepository, "read">;
+  imports?: Pick<SiteImportRepository, "read">;
   bridge: Pick<SiteBridgeRepository, "lookup" | "readAcceptance">;
 }>;
 
@@ -268,7 +270,17 @@ export class RemoteResearchReader implements ResearchLocalViewReader {
           if (!allowReread || attempt > 0 || after.stateVersion < run.stateVersion) throw conflict();
           rereadIdentity = execution; run = after; continue;
         }
-        return { run: after, execution, view: publicView(value, after, proof !== null, execution), reread: attempt > 0 || !allowReread };
+        const view = publicView(value, after, proof !== null, execution);
+        if (view.state === "failed" && canNameMissingSkill(view.failureDetail) && repositories.imports) {
+          // This read revalidates the owner's original grant, receipt hash and terminal run.
+          const journal = await scope.run(() => repositories.imports!.read(found.identity));
+          const outcome = journal?.metadata.outcome;
+          if (journal?.resolution?.state === "failed" && journal.resolution.runVersion === after.stateVersion
+            && outcome?.kind === "error" && outcome.draftFailure === view.failureDetail && outcome.failureSkill) {
+            view.failureSkill = outcome.failureSkill;
+          }
+        }
+        return { run: after, execution, view, reread: attempt > 0 || !allowReread };
       } catch (error) {
         if (!allowReread || attempt > 0 || !(error instanceof SiteExecutionReadSkew) || scope.signal.aborted) throw error;
         if (rereadIdentity && !sameIdentity(error.identity, rereadIdentity)) throw error;

@@ -35,6 +35,9 @@ describe("RoleResearchPanel", () => {
   });
 
   it.each([
+    ["missing-primary", /main course/i], ["outline-repair", /course update/i],
+    ["supplement-unconfirmed", /additional search/i], ["source-citation", /citation/i],
+    ["source-authority", /official|publisher/i], ["no-approved-sources", /approved/i],
     ["outline-format", /outline.*required format/i], ["outline-skills", /skill.*prerequisites/i],
     ["unverified-free-access", /trial or limited/i], ["missing-free-alternative", /free alternative.*same skill/i],
     ["source-evidence", /verify.*sources/i], ["lesson-content", /lesson.*incomplete/i],
@@ -62,6 +65,15 @@ describe("RoleResearchPanel", () => {
     expect(retry).not.toHaveBeenCalled();
     expect(p.onStart).not.toHaveBeenCalled();
   });
+  it("names the uncovered skill and preserves the existing plan without a retry button", () => {
+    render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, run: {
+      ...identity, backgroundAccepted: true, state: "failed", retryable: false, failureCategory: "invalid-result",
+      failureDetail: "missing-primary", failureSkill: "Usability testing",
+    } })} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/main course.*Usability testing.*unchanged/i);
+    expect(screen.queryByRole("button", { name: /retry research/i })).not.toBeInTheDocument();
+  });
+
   it("marks only the reported research stage as current without fabricated progress", () => {
     const page = render(<RoleResearchPanel {...props({ ...base, state: { kind: "researching", runId: identity.id }, run: { ...identity, state: "researching", retryable: false } })} />);
     const stages = screen.getByRole("list", { name: "Research stages" });

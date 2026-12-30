@@ -265,7 +265,19 @@ const needsReviewResearchRunPublicViewSchema = z.object({
 export const researchStartupDetailHeader = "x-arc-research-startup-detail";
 
 export const researchDraftDetailHeader = "x-arc-research-draft-detail";
+export const researchCoverageFailureSchema = z.enum([
+  "missing-primary", "outline-repair", "supplement-unconfirmed", "no-approved-sources", "source-citation", "source-authority",
+]);
+// A short display label from an already parsed skill, never a model error, URL or source title.
+export const researchFailureSkillSchema = z.string().min(2).max(64)
+  .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} &+()'-]*$/u)
+  .refine(value => value === value.trim() && !/[A-Za-z0-9]{32}/u.test(value));
+export function canNameMissingSkill(detail: unknown) {
+  return detail === "missing-primary" || detail === "outline-repair" || detail === "supplement-unconfirmed";
+}
+
 export const researchDraftFailureSchema = z.enum([
+  ...researchCoverageFailureSchema.options,
   "outline-format", "outline-skills", "source-evidence", "lesson-content", "unverified-free-access", "missing-free-alternative",
 ]);
 export type ResearchDraftFailure = z.infer<typeof researchDraftFailureSchema>;
@@ -286,7 +298,9 @@ const failedResearchRunPublicViewSchema = z.object({
   failureCategory: researchPublicFailureCategorySchema,
   retryable: z.boolean(),
   failureDetail: z.enum(["daily-quota", "site-budget", "start-interrupted", "start-blocked", ...researchDraftFailureSchema.options]).optional(),
+  failureSkill: researchFailureSkillSchema.optional(),
 }).strict().refine((run) => {
+  if (run.failureSkill !== undefined && !canNameMissingSkill(run.failureDetail)) return false;
   if (!run.failureDetail) return true;
   if (researchDraftFailureSchema.safeParse(run.failureDetail).success) {
     return !run.retryable && run.backgroundAccepted && run.failureCategory === "invalid-result";
