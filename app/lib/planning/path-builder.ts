@@ -24,7 +24,8 @@ import { validateRoleBlueprint } from "../intelligence-validation";
 import { addCalendarDays, compareCalendarDates, validateAvailabilityHorizon } from "./calendar";
 import { deterministicId, fingerprint } from "./fingerprint";
 import { validateUnitRegistry } from "./registry-validation";
-import { estimateCompletionDate } from "./scheduler";
+import { estimateCompletionDate, PlanningScheduleError } from "./scheduler";
+import { divideStudyTime } from "./study-sessions";
 
 export type PathBuildInput = {
   blueprint: RoleBlueprint;
@@ -120,7 +121,8 @@ function buildValidatedPathAlternatives(
         reason: candidate.importance === "advantage" ? "target-date-advantage" : "target-date-strong",
       });
 
-      const retainedUnits = allUnits.filter((unit) => retained.has(unit.skillId));
+      // A shared course may now belong to a different first skill, on a different day.
+      const retainedUnits = expandPathUnits(parsed, orderedSkills.filter(skill => retained.has(skill.id)));
       if (retainedUnits.length === 0) break;
       const completionDate = estimateAndValidate(
         estimate,
@@ -310,6 +312,9 @@ function skillComparator(blueprint: RoleBlueprint): (left: RoleSkill, right: Rol
 function expandPathUnits(input: ValidatedPathInput, orderedSkills: readonly RoleSkill[]): PathUnit[] {
   const tracks = new Map(input.registry.tracks.map((track) => [track.skillId, track]));
   const answers = new Map(input.audit.answers.map((answer) => [answer.skillId, answer]));
+  const courses = new Map(input.blueprint.resources.filter(r => r.format === "course" && r.purpose === "primary")
+    .map(resource => [resource.id, resource.estimatedMinutes]));
+  const scheduled = new Set<string>();
   const finalUnitIds = new Map<string, string>();
   const units: PathUnit[] = [];
 
@@ -325,6 +330,16 @@ function expandPathUnits(input: ValidatedPathInput, orderedSkills: readonly Role
     let previousUnitId: string | null = null;
 
     for (const template of templates) {
+      const total = courses.get(template.primaryResourceId);
+      if (template.kind === "learn" && total && !scheduled.has(template.primaryResourceId)) {
+        scheduled.add(template.primaryResourceId);
+        const courseId = deterministicId("course", { registry: input.registry.id, resource: template.primaryResourceId });
+        units.push({ id: courseId, templateId: template.id, templateVersion: template.version, checkpointId: null,
+          skillId: skill.id, kind: "learn", estimatedMinutes: total,
+          studySlice: { kind: "course", sourceId: template.primaryResourceId, startMinute: 0, totalMinutes: total },
+          prerequisiteUnitIds: previousUnitId ? [previousUnitId] : skill.prerequisiteIds.map(id => finalUnitIds.get(id)!) });
+        previousUnitId = courseId;
+      }
       const parts = template.checkpoints.length > 0 ? template.checkpoints : [null];
       for (const checkpoint of parts) {
         const unitId = stableUnitId(input, template, checkpoint?.id ?? null);
@@ -347,7 +362,8 @@ function expandPathUnits(input: ValidatedPathInput, orderedSkills: readonly Role
     }
     finalUnitIds.set(skill.id, previousUnitId!);
   }
-  return units;
+  return divideStudyTime(units, input.availability, input.planningDate, new Set(),
+    () => { throw new PlanningScheduleError("SCHEDULE_HORIZON_EXCEEDED"); });
 }
 
 function stableUnitId(

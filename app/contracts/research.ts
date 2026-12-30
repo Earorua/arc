@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { calendarDateSchema, roleBlueprintSchema } from "./intelligence";
+import { calendarDateSchema, learningResourceSchema, roleBlueprintSchema } from "./intelligence";
 import { unitRegistrySchema } from "./planning";
 
 const idSchema = z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
@@ -36,7 +36,7 @@ export const researchCandidateResourceSchema = z.object({
   format: z.enum(["documentation", "course", "guide", "reference", "practice"]),
   sourceTier: z.enum(["primary", "institutional", "practitioner", "community"]),
   purpose: z.enum(["primary", "alternative", "reference"]),
-  estimatedMinutes: minuteSchema.nullable(),
+  estimatedMinutes: learningResourceSchema.shape.estimatedMinutes,
   skillIds: z.array(idSchema).min(1).max(64),
 }).strict();
 
@@ -94,6 +94,15 @@ export const researchCandidateSchema = z.object({
   unitTemplates: z.array(researchCandidateUnitTemplateSchema).min(1).max(512),
   evidence: z.array(researchCandidateEvidenceSchema).min(1).max(512),
 }).strict();
+
+// Non-staged v6 sends this exact schema in both the system message and
+// response_format. Keep its wire contract stable for replay and repair.
+// Staged outlines, stored candidates, and published packages use full totals.
+export const singlePassResearchRequestSchema = researchCandidateSchema.extend({
+  resources: z.array(researchCandidateResourceSchema.extend({
+    estimatedMinutes: minuteSchema.nullable(),
+  })).min(1).max(256),
+});
 
 export const researchStateSchema = z.enum([
   "queued", "researching", "validating", "ready", "needs-review", "failed",
@@ -185,7 +194,7 @@ const researchBlueprintSchema = roleBlueprintSchema.extend({
   resources: z.array(roleBlueprintSchema.shape.resources.element.extend({
     id: idSchema,
     url: roleBlueprintSchema.shape.resources.element.shape.url.max(2_048),
-    estimatedMinutes: minuteSchema.nullable(),
+    estimatedMinutes: learningResourceSchema.shape.estimatedMinutes,
     skillIds: researchCandidateResourceSchema.shape.skillIds,
   })).min(1).max(256),
   phases: z.array(roleBlueprintSchema.shape.phases.element.extend({

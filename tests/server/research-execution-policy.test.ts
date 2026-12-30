@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import { RESEARCH_PROVIDER_VERSIONS, RESEARCH_SEARCH_POLICY, ResearchProviderError,
   type ProviderRepairRequest } from "../../app/server/research/provider";
 import { createKimiLocalValidationProvider, getKimiLocalValidationProfile,
@@ -132,7 +132,7 @@ describe("production research execution policy", () => {
         json_schema: {
           name: "arc_research_candidate",
           strict: true,
-          schema: z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }),
+          schema: z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }),
         },
       },
     });

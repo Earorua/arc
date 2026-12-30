@@ -28,6 +28,23 @@ async function openAdjustments(user: ReturnType<typeof userEvent.setup>) {
 
 afterEach(cleanup);
 describe("AdaptiveTodaySession", () => {
+  it("shows the full course duration separately from today's allocated time", () => {
+    const current = workspace();
+    const blueprint = structuredClone(flagshipBlueprint);
+    const resource = blueprint.resources.find(r => r.id === current.dailyUnits[0]!.primaryResourceId)!;
+    Object.assign(resource, { format: "course", purpose: "primary", estimatedMinutes: 2400, title: "Long course" });
+    const { audit, availability, target } = current;
+    const path = buildLearningPaths({ blueprint, registry: flagshipUnitRegistry, audit, availability, target, planningDate: "2026-08-14" }).fullScope;
+    const { plan, dailyUnits } = buildPlanVersion({ path, registry: flagshipUnitRegistry, availability, planningDate: "2026-08-14",
+      generation: "initial", baseVersionId: null, replanReason: null, completedUnitIds: new Set() });
+    const state = { ...current, pathVersions: [path], activePathVersionId: path.id, planVersions: [plan], activePlanVersionId: plan.id, dailyUnits };
+    render(<AdaptiveTodaySession workspace={state} blueprint={blueprint} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
+    expect(screen.getByRole("heading", { name: "Long course" })).toBeInTheDocument();
+    expect(screen.getByText(/Course · 0 min–1 hr of 40 hr\./)).toBeInTheDocument();
+    expect(screen.getByText(/Full course · 40 hr/)).toBeInTheDocument();
+    expect(screen.getByText(/Course · 1 hr–2 hr of 40 hr/)).toBeInTheDocument();
+  });
+
   it("shows a completed route after its saved week instead of a version error or a repeated task", () => {
     const current = workspace();
     const path = current.pathVersions[0];

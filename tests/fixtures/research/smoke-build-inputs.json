@@ -350,6 +350,9 @@
       "file": "app/lib/planning/scheduler.ts"
     },
     {
+      "file": "app/lib/planning/study-sessions.ts"
+    },
+    {
       "file": "app/lib/proof-client.ts"
     },
     {

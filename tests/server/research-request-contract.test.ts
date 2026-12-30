@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { RESEARCH_SOURCE_AUTHORITY_POLICY } from "../../app/server/research/source-authority";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import { createKimiLocalValidationProvider, OpenRouterResearchProvider } from "../../app/server/research/openrouter-provider";
 import { RESEARCH_PROVIDER_LIMITS, RESEARCH_PROVIDER_VERSIONS, RESEARCH_SEARCH_POLICY, ResearchProviderError, type ResearchProvider } from "../../app/server/research/provider";
 import { fixtureResponse } from "../../scripts/live-research/validation";
@@ -166,7 +166,7 @@ function fixtureProvider(onResearch: () => void): ResearchProvider {
       onResearch();
       return {
         content: JSON.stringify(validResearchCandidate),
-        candidate: researchCandidateSchema.parse(structuredClone(validResearchCandidate)),
+        candidate: singlePassResearchRequestSchema.parse(structuredClone(validResearchCandidate)),
         annotations: structuredClone(validAnnotations),
         actualModel: "test/research-fixed",
         usage: { promptTokens: 100, completionTokens: 200, totalTokens: 300, costMicros: 1_000, webSearchRequests: 2 },
@@ -273,7 +273,7 @@ describe("research request output contract", () => {
     await provider.research(REQUEST);
 
     const body = JSON.parse(bodies[0]!) as CapturedBody;
-    const generated = z.toJSONSchema(researchCandidateSchema, { target: "draft-7" });
+    const generated = z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" });
     const embedded = embeddedSchema(body);
     expect(embedded).toEqual(generated);
     expect(body.response_format.json_schema.schema).toEqual(generated);
@@ -339,7 +339,7 @@ describe("research request output contract", () => {
       originalContent: "{}",
       annotations: [],
     });
-    expect(body.response_format.json_schema.schema).toEqual(z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }));
+    expect(body.response_format.json_schema.schema).toEqual(z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }));
     expect(fetch).toHaveBeenCalledOnce();
   });
 

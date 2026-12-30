@@ -427,14 +427,16 @@ export class D1PlanningRepository implements PlanningRepository {
         blueprint: sourceContext.blueprint,
         registry: sourceContext.registry,
       }, (transition) => {
-        const result = resultFromTransition(transition);
-        lineage = mutationLineageFingerprint(lineage, transition.event, result.outcome);
-        if (transition.event.sequence === targetSequence) resultAtTarget = result;
+        // Verify every event and its lineage, but serialize the entire growing
+        // workspace only for the requested revision, not once per study day.
+        const outcome = transitionOutcome(transition);
+        lineage = mutationLineageFingerprint(lineage, transition.event, outcome);
+        if (transition.event.sequence === targetSequence) resultAtTarget = resultFromTransition(transition);
         const entry = mutationEntries[transition.event.sequence - 1];
         if (!entry || entry.mutationId !== transition.event.mutationId
           || entry.stored.ownerId !== scope.ownerId || entry.stored.goalId !== scope.goalId
           || entry.stored.sequence !== transition.event.sequence
-          || entry.stored.outcome !== result.outcome
+          || entry.stored.outcome !== outcome
           || entry.stored.lineageFingerprint !== lineage) {
           throw new PlanningUnavailableError();
         }
@@ -685,9 +687,13 @@ function mutationLineageFingerprint(
   });
 }
 
+function transitionOutcome(transition: PlanningTransition): PlanningMutationResult["outcome"] {
+  return transition.kind === "automatic" ? "active" : transition.kind;
+}
+
 function resultFromTransition(transition: PlanningTransition): PlanningMutationResult {
   return parseMutationResult({
-    outcome: transition.kind === "automatic" ? "active" : transition.kind,
+    outcome: transitionOutcome(transition),
     workspace: transition.workspace,
     diff: transition.kind === "proposed" ? transition.diff : null,
   });

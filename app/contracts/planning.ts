@@ -235,6 +235,15 @@ export const planningSourceContextSchema = z.object({
   }
 });
 
+// Offset within a whole course, or within an authored lesson/checkpoint.
+// Omitted on existing paths so their identity and replay remain unchanged.
+const studySliceSchema = z.object({
+  kind: z.enum(["course", "lesson"]),
+  sourceId: idSchema,
+  startMinute: z.number().int().nonnegative(),
+  totalMinutes: z.number().int().positive(),
+}).strict();
+
 export const pathUnitSchema = z.object({
   id: idSchema,
   templateId: idSchema,
@@ -243,8 +252,14 @@ export const pathUnitSchema = z.object({
   skillId: idSchema,
   kind: unitKindSchema,
   estimatedMinutes: minuteSchema,
+  studySlice: studySliceSchema.optional(),
   prerequisiteUnitIds: z.array(idSchema).max(2000),
 }).strict().superRefine((unit, ctx) => {
+  const slice = unit.studySlice;
+  if (slice && (unit.estimatedMinutes > 60 || slice.startMinute > slice.totalMinutes - unit.estimatedMinutes
+    || (slice.kind === "course" && (unit.kind !== "learn" || unit.checkpointId !== null)))) {
+    ctx.addIssue({ code: "custom", path: ["studySlice"], message: "Session must fit the assigned material" });
+  }
   issueDuplicateIds(ctx, unit.prerequisiteUnitIds, ["prerequisiteUnitIds"], "Prerequisite unit IDs must be unique");
   if (unit.prerequisiteUnitIds.includes(unit.id)) ctx.addIssue({ code: "custom", path: ["prerequisiteUnitIds"], message: "A unit cannot require itself" });
 });

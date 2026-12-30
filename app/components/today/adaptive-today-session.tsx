@@ -13,6 +13,7 @@ import { PlanningVersionBoundary } from "../workspace/planning-version-boundary"
 import { SevenDayTimeline } from "../workspace/seven-day-timeline";
 import { TodayResources } from "./today-resources";
 import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
+import { formatStudyTime } from "../../lib/planning/study-sessions";
 import { getPathProgress } from "../../lib/planning/path-progress";
 
 type AdaptiveTodaySessionProps = {
@@ -107,7 +108,9 @@ function resolveToday(value: unknown, blueprint: RoleBlueprint, registry: UnitRe
       : plan.days.find(({ date }) => date === today);
     const resources = new Map(blueprint.resources.map((resource) => [resource.id, resource]));
     const primary = nextRequired;
-    const title = registry.tracks.flatMap(({ templates }) => templates).find(({ id }) => id === primary?.templateId)?.title ?? "Today’s learning task";
+    const templateTitle = registry.tracks.flatMap(({ templates }) => templates).find(({ id }) => id === primary?.templateId)?.title ?? "Today’s learning task";
+    const slice = path.units.find(u => u.id === primary?.id)?.studySlice;
+    const title = slice?.kind === "course" ? resources.get(slice.sourceId)?.title ?? templateTitle : templateTitle;
     const stretch = day?.stretchUnitId ? units.get(day.stretchUnitId) ?? null : null;
     const progress = getPathProgress(workspace, path);
     return { workspace, plan, today, title, primary, stretch, allComplete: progress.completedUnits === progress.totalUnits, primaryResource: primary ? resources.get(primary.primaryResourceId) ?? null : null, alternativeResources: primary ? primary.alternativeResourceIds.map((id) => resources.get(id)).filter((resource): resource is LearningResource => Boolean(resource)) : [] } satisfies TodayResolution;
@@ -117,5 +120,5 @@ function resolveToday(value: unknown, blueprint: RoleBlueprint, registry: UnitRe
 type TodayResolution = { workspace: PlanningWorkspace; plan: PlanningWorkspace["planVersions"][number]; today: string; title: string; primary: DailyUnit | null; stretch: DailyUnit | null; allComplete: boolean; primaryResource: LearningResource | null; alternativeResources: LearningResource[] };
 
 function ResourceLinks({ primary, alternatives }: { primary: LearningResource | null; alternatives: LearningResource[] }) {
-  return <section className="today-resources" aria-labelledby="today-resources-title">{primary ? <p><a href={primary.url} hrefLang={primary.language} lang={primary.language} rel="noreferrer" target="_blank">{primary.title}</a><span>{primary.provider} · Primary resource</span></p> : <p>The primary resource for this content version is temporarily unavailable.</p>}{alternatives.length > 0 && <ul>{alternatives.map((resource) => <li key={resource.id}><a href={resource.url} hrefLang={resource.language} lang={resource.language} rel="noreferrer" target="_blank">{resource.title}</a></li>)}</ul>}</section>;
+  return <section className="today-resources" aria-labelledby="today-resources-title">{primary ? <p><a href={primary.url} hrefLang={primary.language} lang={primary.language} rel="noreferrer" target="_blank">{primary.title}</a><span>{primary.provider} · Primary resource{primary.format === "course" && primary.estimatedMinutes !== null && ` · Full course · ${formatStudyTime(primary.estimatedMinutes)}`}</span></p> : <p>The primary resource for this content version is temporarily unavailable.</p>}{alternatives.length > 0 && <ul>{alternatives.map((resource) => <li key={resource.id}><a href={resource.url} hrefLang={resource.language} lang={resource.language} rel="noreferrer" target="_blank">{resource.title}</a></li>)}</ul>}</section>;
 }

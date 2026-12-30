@@ -15,10 +15,11 @@ import {
   type PlanningWorkspace,
   type UnitRegistry,
 } from "../../contracts/planning";
-import { compareCalendarDates, minutesForDate } from "./calendar";
+import { addCalendarDays, compareCalendarDates, minutesForDate } from "./calendar";
 import { canonicalJson, deterministicId, fingerprint } from "./fingerprint";
 import { PlanningEventError, diffPlans } from "./plan-diff";
-import { buildPlanVersion, estimateCompletionDate } from "./scheduler";
+import { buildPlanVersion, estimateCompletionDate, PlanningScheduleError } from "./scheduler";
+import { divideStudyTime, remainingPlan } from "./study-sessions";
 
 export { PlanningEventError } from "./plan-diff";
 
@@ -137,11 +138,16 @@ function assertActiveTarget(
   }
   const target = workspace.dailyUnits.find((unit) =>
     unit.planVersionId === activePlan.id && unit.id === event.unitId);
-  const nextRequiredId = activePlan.days.find(({ primaryUnitId }) => primaryUnitId !== null)?.primaryUnitId;
+  const completed = completedIds(workspace);
+  const nextRequiredId = activePlan.days.find(({ primaryUnitId }) => primaryUnitId !== null && !completed.has(primaryUnitId))?.primaryUnitId;
   if (!target?.required || target.slot !== "primary" || target.id !== nextRequiredId
     || compareCalendarDates(event.planningDate, target.scheduledDate) < 0) {
     throw new PlanningEventError("UNIT_NOT_ACTIVE");
   }
+}
+
+function futureAvailability(availability: AvailabilityVersion, date: string) {
+  return { ...availability, exceptions: availability.exceptions.filter(e => e.date >= date) };
 }
 
 function applyCompletion(
@@ -153,11 +159,22 @@ function applyCompletion(
   const activePath = getPath(workspace, workspace.activePathVersionId);
   const completed = completedIdsForPath(workspace, activePath);
   if (activePath.units.some(({ id }) => id === event.unitId)) completed.add(event.unitId);
+  const sliced = activePath.units.some(u => u.studySlice);
+  // Keep the rest of a saved week intact. Moving tomorrow's session to today
+  // also stores seven copies of every task as a long course progresses.
+  if (sliced) {
+    const next = getPlan(workspace, workspace.activePlanVersionId).days.find(day =>
+      day.primaryUnitId !== null && !completed.has(day.primaryUnitId));
+    if (next && next.date > event.planningDate) {
+      return { kind: "automatic", event, workspace: finalizeWorkspace(workspace, event, {}, eventLog) };
+    }
+  }
+  const planningDate = sliced ? addCalendarDays(event.planningDate, 1) : event.planningDate;
   const { plan, dailyUnits } = buildPlanVersion({
     path: activePath,
     registry,
-    availability: workspace.availability,
-    planningDate: event.planningDate,
+    availability: sliced ? futureAvailability(workspace.availability, planningDate) : workspace.availability,
+    planningDate,
     generation: "automatic",
     baseVersionId: workspace.activePlanVersionId,
     replanReason: "completed",
@@ -185,6 +202,9 @@ function proposeReplan(
   let path = getPath(workspace, workspace.activePathVersionId);
   let pathVersions = workspace.pathVersions;
 
+  const sliced = path.units.some(u => u.studySlice);
+  const usedToday = sliced && workspace.events.some(e => e.kind === "completed" && e.planningDate === event.planningDate);
+  const startDate = usedToday ? addCalendarDays(event.planningDate, 1) : event.planningDate;
   if (event.kind === "agent_replanned") {
     if (event.baseRevision !== workspace.revision) throw new PlanningEventError("BASE_REVISION_MISMATCH");
     const unfinished = path.units.filter(unit => !completedHistory.has(unit.id));
@@ -203,7 +223,7 @@ function proposeReplan(
     path = derivedPath(path, units, path.phases.map(phase => {
       const ids = new Set(phase.unitIds);
       return { ...phase, unitIds: units.filter(unit => ids.has(unit.id)).map(unit => unit.id) };
-    }), availability, event.planningDate, "agent-replanned", completedHistory);
+    }), availability, startDate, "agent-replanned", completedHistory);
     pathVersions = appendUnique(pathVersions, path);
   } else if (event.kind === "availability_changed") {
     availability = availabilityVersionSchema.parse(event.availability);
@@ -213,7 +233,7 @@ function proposeReplan(
       [...path.units],
       path.phases.map((phase) => ({ ...phase, unitIds: [...phase.unitIds] })),
       availability,
-      event.planningDate,
+      startDate,
       "availability-changed",
       completedHistory,
     );
@@ -244,8 +264,8 @@ function proposeReplan(
   const built = buildPlanVersion({
     path,
     registry,
-    availability: scheduleAvailability,
-    planningDate: event.planningDate,
+    availability: sliced ? futureAvailability(scheduleAvailability, startDate) : scheduleAvailability,
+    planningDate: startDate,
     generation: "proposed",
     baseVersionId: activePlan.id,
     replanReason: event.kind,
@@ -254,7 +274,7 @@ function proposeReplan(
   const candidate = event.kind === "delayed" || event.kind === "skipped"
     ? restoreDisplayedBudget(built.plan, built.dailyUnits, availability, event.planningDate)
     : built;
-  const diff = diffPlans({ active: activePlan, candidate: candidate.plan, completedUnitIds: completedHistory });
+  const diff = diffPlans({ active: remainingPlan(activePlan, completedHistory), candidate: candidate.plan, completedUnitIds: completedHistory });
   const next = finalizeWorkspace(workspace, event, {
     availability: workspace.availability,
     availabilityVersions,
@@ -353,7 +373,8 @@ function alreadyKnownPath(
     && !completedUnitIds.has(unit.id));
   const existingCalibrations = source.units.filter((unit) =>
     unit.skillId === target.skillId && unit.kind === "calibrate");
-  if (unfinishedLearnUnits.length === 0 && existingCalibrations.length === 1) return source;
+  if (unfinishedLearnUnits.length === 0 && (existingCalibrations.length === 1
+    || (existingCalibrations.length > 0 && source.units.some(unit => unit.studySlice)))) return source;
 
   const template = registry.tracks.find(({ skillId }) => skillId === target.skillId)?.templates
     .find(({ kind }) => kind === "calibrate");
@@ -414,6 +435,18 @@ function derivedPath(
   reason: string,
   completedUnitIds: ReadonlySet<string> = new Set(),
 ): LearningPathVersion {
+  if (source.units.some(unit => unit.studySlice)) {
+    availability = futureAvailability(availability, planningDate);
+    if (reason !== "agent-replanned") {
+      const skills = new Map(units.map(unit => [unit.id, unit.skillId]));
+      units = divideStudyTime(units, availability, planningDate, completedUnitIds,
+        () => { throw new PlanningScheduleError("SCHEDULE_HORIZON_EXCEEDED"); });
+      phases = phases.map(phase => {
+        const phaseSkills = new Set(phase.unitIds.map(id => skills.get(id)));
+        return { ...phase, unitIds: units.filter(u => phaseSkills.has(u.skillId)).map(u => u.id) };
+      });
+    }
+  }
   const estimatedCompletionDate = estimateCompletionDate({ units, availability, planningDate, completedUnitIds });
   const sourceFields = {
     schemaVersion: source.schemaVersion,

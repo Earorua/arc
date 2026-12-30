@@ -5,7 +5,7 @@ import type { RoleBlueprint } from "../../contracts/intelligence";
 import { generatePlanningRequestSchema, type GeneratePlanningRequest } from "../../contracts/planning-api";
 import { PLANNING_SCHEMA_VERSION, availabilityVersionSchema, dailyUnitSchema, pathBuildResultSchema, planningTargetSchema, planVersionSchema, skillAuditVersionSchema, type PlanningTarget, type UnitRegistry } from "../../contracts/planning";
 import { buildLearningPaths, type PathBuildInput } from "../../lib/planning/path-builder";
-import { buildPlanVersion, type PlanBuildInput } from "../../lib/planning/scheduler";
+import { buildPlanVersion, PlanningScheduleError, type PlanBuildInput } from "../../lib/planning/scheduler";
 import { deterministicId, fingerprint } from "../../lib/planning/fingerprint";
 import { planningDateForInstant } from "../../lib/planning/calendar";
 import { AvailabilityStep, createAvailabilityDraft, isAvailabilityDraftValid, weeklyMinutesForDraft, type AvailabilityDraft } from "./availability-step";
@@ -115,7 +115,8 @@ function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigat
   const targetBuild = useMemo(() => {
     if (!audit || !availability || !target) return { paths: null, failed: false };
     try { return { paths: buildPaths({ blueprint, registry, audit, availability, target, planningDate }), failed: false }; }
-    catch { return { paths: null, failed: true }; }
+    catch (error) { return { paths: null, failed: true,
+      tooLong: error instanceof PlanningScheduleError && error.code === "SCHEDULE_HORIZON_EXCEEDED" }; }
   }, [audit, availability, blueprint, buildPaths, planningDate, registry, target]);
   const targetPaths = targetBuild.paths;
   const needsScopeChoice = Boolean(targetPaths && (targetPaths.targetDate === null || targetPaths.targetDate.deferredSkills.length > 0));
@@ -188,7 +189,7 @@ function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigat
     <h1 ref={headingRef} tabIndex={-1}>{stage === "audit" ? "Assess your current skills." : stage === "availability" ? "Make a sustainable weekly schedule." : "Confirm your learning path."}</h1>
     {stage === "audit" && <SkillAuditStep blueprint={blueprint} onChange={(next) => { setAuditDraft(next); setSelectedScope(null); }} value={auditDraft} />}
     {stage === "availability" && <AvailabilityStep onChange={(next) => { setAvailabilityDraft(next); setSelectedScope(null); }} planningDate={planningDate} value={availabilityDraft} />}
-    {stage === "confirm" && audit && availability && <fieldset className="setup-confirm-fields" disabled={building || lockedGeneration}><legend className="sr-only">Path timing and scope</legend><TargetStep blueprint={blueprint} error={targetBuild.failed ? "Arc could not compare the paths. Check your settings and try again." : undefined} onScopeChange={setSelectedScope} onTargetChange={(weeks) => { setTargetWeeks(weeks); setSelectedScope(null); }} result={targetPaths} selectedScope={scopeAvailable ? selectedScope : null} target={targetDraft} /></fieldset>}
+    {stage === "confirm" && audit && availability && <fieldset className="setup-confirm-fields" disabled={building || lockedGeneration}><legend className="sr-only">Path timing and scope</legend><TargetStep blueprint={blueprint} error={targetBuild.tooLong ? "The full course load exceeds the planning limit. Increase your available study time or choose a smaller scope." : targetBuild.failed ? "Arc could not compare the paths. Check your settings and try again." : undefined} onScopeChange={setSelectedScope} onTargetChange={(weeks) => { setTargetWeeks(weeks); setSelectedScope(null); }} result={targetPaths} selectedScope={scopeAvailable ? selectedScope : null} target={targetDraft} /></fieldset>}
     {stage === "confirm" && <div className="build-ledger">
       <dl className="setup-confirmation"><div><dt>Target role</dt><dd>{blueprint.name}</dd></div><div><dt>Weekly time</dt><dd>{availability?.weeklyMinutes} minutes</dd></div><div><dt>Target duration</dt><dd>{targetWeeks} weeks</dd></div></dl>
       <p>{lockedGeneration ? "Restoring the original settings for this plan. After saving, you can adjust your time on the path page." : "Confirm to create your path and the next seven days of tasks. Then you can start today's task."}</p>

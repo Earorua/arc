@@ -9,6 +9,7 @@ import type { PlanningWorkspace } from "../../contracts/planning";
 import { filterSkills } from "../../lib/skill-map";
 import { navigateEvidence, useEvidenceQuery } from "../../lib/evidence-navigation";
 import { safeContextReturnTo, safeReturnTo } from "../../lib/navigation-context";
+import { formatStudyTime } from "../../lib/planning/study-sessions";
 import { getPathProgress } from "../../lib/planning/path-progress";
 import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
 import { planningDateForInstant } from "../../lib/planning/calendar";
@@ -274,6 +275,7 @@ export function StackBrowser({ blueprint, evidence, evidenceReady = true, projec
                       <details className="resource-audit"><summary>Resource details and source</summary>
                         <dl className="resource-metadata">
                           <div><dt>Format</dt><dd>{formatLabels[resource.format]}</dd></div>
+                          {resource.format === "course" && resource.estimatedMinutes !== null && <div><dt>Full course</dt><dd>{formatStudyTime(resource.estimatedMinutes)}</dd></div>}
                           <div><dt>Language</dt><dd>{languageLabels[resource.language]}</dd></div>
                           <div><dt>Cost</dt><dd>{costLabels[resource.cost]}</dd></div>
                           <div><dt>Source tier</dt><dd>{sourceTierLabels[resource.sourceTier]}</dd></div>

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import * as openRouterModule from "../../app/server/research/openrouter-provider";
 import { RESEARCH_PROVIDER_VERSIONS, ResearchProviderError, type ProviderResearchRequest, type ResearchProvider } from "../../app/server/research/provider";
 import { validAnnotations, validResearchCandidate } from "../fixtures/research/valid-candidate";
@@ -73,7 +73,7 @@ describe("fixed Kimi local validation provider", () => {
         max_uses: 10, max_total_results: 50, max_characters: 2000 } }],
       provider: { require_parameters: true, data_collection: "deny", zdr: true },
       response_format: { type: "json_schema", json_schema: { name: "arc_research_candidate", strict: true,
-        schema: z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }) } },
+        schema: z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }) } },
     });
     expect(JSON.parse(body.messages[1].content)).toEqual({ role: request.role, locale: request.locale, versions: RESEARCH_PROVIDER_VERSIONS });
   });

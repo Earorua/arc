@@ -27,8 +27,8 @@ import {
   weekdayForDate,
 } from "./calendar";
 import { canonicalJson, deterministicId, fingerprint } from "./fingerprint";
+import { courseWork, lessonSteps, SCHEDULE_HORIZON_DAYS, SESSION_MINUTES } from "./study-sessions";
 
-const SCHEDULE_HORIZON_DAYS = 3_660;
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const NATIVE_SET_PROTOTYPE = Set.prototype;
 const NATIVE_SET_VALUES = Set.prototype.values;
@@ -84,13 +84,19 @@ export function buildPlanVersion(input: PlanBuildInput): {
 } {
   const parsed = parseBuildInput(input);
   const templates = resolvePathTemplates(parsed.path, parsed.registry);
-  const estimatedCompletionDate = estimateParsedCompletionDate({
+  const forecast = estimateParsedUnitSchedule({
     units: parsed.path.units,
     graph: parsed.graph,
     availability: parsed.availability,
     planningDate: parsed.planningDate,
     completedUnitIds: parsed.completedUnitIds,
   });
+  const estimatedCompletionDate = forecast.at(-1)?.date ?? parsed.planningDate;
+  // With no task in the next seven days there would be no completion event
+  // to advance the week. Keep the creation date but show the next active week.
+  const firstDate = forecast[0]?.date;
+  const weekStart = firstDate && parsed.path.units.some(u => u.studySlice)
+    && firstDate > addCalendarDays(parsed.planningDate, 6) ? firstDate : parsed.planningDate;
   const completedUnitIds = [...parsed.completedUnitIds].sort(compareOrdinal);
   const inputFingerprint = fingerprint({
     path: parsed.path,
@@ -104,9 +110,9 @@ export function buildPlanVersion(input: PlanBuildInput): {
   });
   const planId = deterministicId("plan-version", { inputFingerprint });
   const schedule = createScheduleState(parsed.graph, parsed.completedUnitIds);
-  const budget = createBudgetResolver(parsed.availability, parsed.planningDate);
+  const budget = createBudgetResolver(parsed.availability, weekStart);
   const placements: Placement[] = [];
-  const days = sevenDates(parsed.planningDate).map((date, dayIndex) => {
+  const days = sevenDates(weekStart).map((date, dayIndex) => {
     const budgetMinutes = budget.minutes(date, dayIndex);
     if (budgetMinutes === 0) {
       return {
@@ -135,7 +141,8 @@ export function buildPlanVersion(input: PlanBuildInput): {
 
     const remainingMinutes = budgetMinutes - primary.estimatedMinutes;
     const reinforce = reinforceTemplate(parsed.registry, primary.skillId);
-    const stretchKey = reinforce && reinforce.estimatedMinutes <= remainingMinutes
+    const stretchKey = reinforce && (!primary.studySlice || (primary.studySlice.kind === "lesson" && reinforce.estimatedMinutes <= SESSION_MINUTES))
+      && reinforce.estimatedMinutes <= remainingMinutes
       ? { date, slot: "stretch" as const, primary, template: reinforce }
       : null;
     const stretchUnitId = stretchKey ? stretchId(planId, stretchKey) : null;
@@ -553,10 +560,14 @@ function resolvePathTemplates(
       || template.version !== unit.templateVersion
       || template.skillId !== unit.skillId
       || template.kind !== unit.kind) invalidInput();
-    if (unit.checkpointId !== null) {
+    const slice = unit.studySlice;
+    const expected = slice?.totalMinutes ?? unit.estimatedMinutes;
+    if (slice?.kind === "course") {
+      if (template.primaryResourceId !== slice.sourceId) invalidInput();
+    } else if (unit.checkpointId !== null) {
       const checkpoint = template.checkpoints.find((item) => item.id === unit.checkpointId);
-      if (!checkpoint || checkpoint.estimatedMinutes !== unit.estimatedMinutes) invalidInput();
-    } else if (template.estimatedMinutes !== unit.estimatedMinutes) invalidInput();
+      if (!checkpoint || checkpoint.estimatedMinutes !== expected) invalidInput();
+    } else if (template.estimatedMinutes !== expected) invalidInput();
     resolved.set(unit.id, template);
   }
   return resolved;
@@ -596,6 +607,7 @@ function dailyUnitFromPlacement(planVersionId: string, placement: Placement): Da
     ? template.checkpoints.find((item) => item.id === pathUnit.checkpointId)
     : null;
   const checkpointStepIds = checkpoint ? new Set(checkpoint.stepIds) : null;
+  const steps = checkpointStepIds ? template.steps.filter(step => checkpointStepIds.has(step.id)) : [...template.steps];
   return {
     id: placement.id ?? pathUnit!.id,
     planVersionId,
@@ -611,14 +623,13 @@ function dailyUnitFromPlacement(planVersionId: string, placement: Placement): Da
     whyNow: template.whyNow,
     primaryResourceId: template.primaryResourceId,
     alternativeResourceIds: [...template.alternativeResourceIds],
-    steps: checkpointStepIds
-      ? template.steps.filter((step) => checkpointStepIds.has(step.id))
-      : [...template.steps],
+    steps: pathUnit ? lessonSteps(steps, pathUnit) : steps,
     buildTask: template.buildTask,
     completionCriteria: [...template.completionCriteria],
     proofRequirement: template.proofRequirement,
     rubric: [...template.rubric],
     estimatedMinutes: pathUnit?.estimatedMinutes ?? template.estimatedMinutes,
+    ...(pathUnit?.studySlice?.kind === "course" ? courseWork(pathUnit, template) : {}),
   };
 }
 

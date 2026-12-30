@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import { canonicalJson } from "../../app/lib/planning/fingerprint";
 import { BRIDGE_BODY_LIMITS, readBridgeBody } from "../../app/server/research/executor/body";
 import type { BridgeJob } from "../../app/server/research/executor/job";
@@ -59,7 +59,7 @@ const requestSchema = z.object({
   }).strict() }).strict()]), max_tool_calls: z.literal(10),
 }).strict();
 const userSchema = z.object({ role: z.string().max(640), locale: z.literal("en-US"), versions: z.unknown() }).strict();
-const expectedSchema = canonicalJson(JSON.parse(JSON.stringify(z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }))));
+const expectedSchema = canonicalJson(JSON.parse(JSON.stringify(z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }))));
 // SHA256 of the accepted real adapter's Kimi system policy. Any drift fails closed.
 const systemPolicyHash = "02a12e5a0ed8d2064ee24f1d3670f804649ca03cba11df20d3865b45c8ce8696";
 

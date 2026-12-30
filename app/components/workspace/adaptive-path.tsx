@@ -9,6 +9,7 @@ import { flagshipBlueprint } from "../../data/flagship-blueprint";
 import { flagshipUnitRegistry } from "../../data/flagship-unit-registry";
 import { PlanningVersionBoundary } from "./planning-version-boundary";
 import { SetupCompletionNotice } from "./setup-completion-notice";
+import { studyRange } from "../../lib/planning/study-sessions";
 import { getPathProgress } from "../../lib/planning/path-progress";
 import { phaseDateLabels } from "./path-phase-dates";
 import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
@@ -106,12 +107,14 @@ function ResolvedAdaptivePath({ workspace, path, current, currentUnitId, bluepri
               const template = unit ? templates.get(unit.templateId) : undefined;
               const skill = unit ? skills.get(unit.skillId) : undefined;
               if (!unit || !template || !skill) return null;
+              const slice = unit.studySlice;
+              const course = slice?.kind === "course" ? blueprint.resources.find(r => r.id === slice.sourceId) : null;
               const checkpoint = template.checkpoints.find(item => item.id === unit.checkpointId);
               const prerequisites = unit.prerequisiteUnitIds.map((id) => skills.get(units.get(id)?.skillId ?? "")?.name).filter((name): name is string => Boolean(name));
               return <li key={unit.id} className={unit.id === selectedUnit || unit.skillId === selectedSkill ? "is-selected" : undefined}>
                 <details className="path-unit-detail" open={unit.id === selectedUnit || unit.skillId === selectedSkill}>
-                <summary onClick={readOnly ? undefined : event => { event.preventDefault(); updatePageQuery({ unit: selectedUnit === unit.id ? null : unit.id, skill: null }); }}><span className="unit-kind">{kindLabel[unit.kind]}</span><strong>{template.title}{checkpoint && <small className="path-checkpoint">{checkpoint.label}</small>}</strong><span className="path-unit-duration">{unit.estimatedMinutes} min</span><span className="path-unit-status">{progress.completedUnitIds.has(unit.id) ? "Completed" : unit.id === currentUnitId ? "Current task" : progress.prerequisitesSatisfiedUnitIds.has(unit.id) ? "Prerequisites met" : "To learn"}</span></summary>
-                <p>{template.objective}</p>
+                <summary onClick={readOnly ? undefined : event => { event.preventDefault(); updatePageQuery({ unit: selectedUnit === unit.id ? null : unit.id, skill: null }); }}><span className="unit-kind">{kindLabel[unit.kind]}</span><strong>{course?.title ?? template.title}{slice && <small className="path-checkpoint">{studyRange(unit)}</small>}{!course && checkpoint && <small className="path-checkpoint">{checkpoint.label}</small>}</strong><span className="path-unit-duration">{unit.estimatedMinutes} min</span><span className="path-unit-status">{progress.completedUnitIds.has(unit.id) ? "Completed" : unit.id === currentUnitId ? "Current task" : progress.prerequisitesSatisfiedUnitIds.has(unit.id) ? "Prerequisites met" : "To learn"}</span></summary>
+                <p>{course ? "Continue from your last bookmark and save the section you reach." : template.objective}</p>
                 {prerequisites.length > 0 && <small>Requires {prerequisites.join(", ")}. <span>{skill.why}</span></small>}
                 <p className="audit-position">
                   Your self-assessment: {levelLabel[answers.get(skill.id)?.level ?? "unseen"]}.

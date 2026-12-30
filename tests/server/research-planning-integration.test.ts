@@ -21,7 +21,7 @@ const goalId = "goal-research-1";
 const researchRunId = "research-run-1";
 const configFingerprint = "config-fingerprint-1";
 
-const validation = validateResearchCandidate(validResearchCandidate, validAnnotations, {
+const validationContext = {
   packageId: "research-package-1",
   blueprintVersion: "2026.08.1",
   registryVersion: "2026.08.2",
@@ -33,7 +33,8 @@ const validation = validateResearchCandidate(validResearchCandidate, validAnnota
   modelConfigVersion: "research-model-v1",
   observedAt: "2026-08-30",
   expiresAt: "2026-09-30",
-});
+};
+const validation = validateResearchCandidate(validResearchCandidate, validAnnotations, validationContext);
 if (!validation.ready) throw new Error("Expected Ready research fixture");
 const researchPackage = validation.package;
 
@@ -295,7 +296,16 @@ describe("Research planning source integration", () => {
       .rejects.toMatchObject({ name: "PlanningSourceUnavailableError" });
   });
 
-  it("replays a locked Research Complete through fresh D1 repository instances after expiry", async () => {
+  it.each([false, true])("replays a locked Research Complete through fresh D1 repository instances after expiry (long course %s)", async longCourse => {
+    const candidate = structuredClone(validResearchCandidate);
+    const citations = structuredClone(validAnnotations);
+    if (longCourse) {
+      const url = "https://ocw.mit.edu/courses/synthetic-modeling/";
+      Object.assign(candidate.resources[0]!, { provider: "MIT", title: "Data modeling", format: "course", url, estimatedMinutes: 2400 });
+      Object.assign(citations[0]!, { title: "Data modeling", url });
+    }
+    const validation = validateResearchCandidate(candidate, citations, validationContext);
+    if (!validation.ready) throw Error("Invalid replay fixture");
     const db = createResearchD1();
     seedUser(db, ownerId);
     db.database.prepare(`INSERT INTO career_goals
@@ -342,6 +352,11 @@ describe("Research planning source integration", () => {
     }).getWorkspaceResponse(ownerId);
     expect(loadedEnvelope.workspace).toEqual(generated.workspace);
     expect(replayResolution).toHaveBeenCalledTimes(1);
+    if (longCourse) {
+      expect(loadedEnvelope.sourceContext?.blueprint.resources[0]?.estimatedMinutes).toBe(2400);
+      expect(loadedEnvelope.workspace?.pathVersions[0]?.units.filter(u => u.studySlice?.kind === "course")).toHaveLength(40);
+      expect(loadedEnvelope.workspace?.dailyUnits[0]?.estimatedMinutes).toBe(60);
+    }
     const storedGeneration = await beforePlanning.findMutation({
       ownerId, goalId, mutationId: "mutation-generate-1",
     });
@@ -409,7 +424,7 @@ describe("Research planning source integration", () => {
     const proposed = await expiredService.appendEvent(ownerId, {
       mutationId: "mutation-delay-expired",
       baseVersionId: completed.workspace.activePlanVersionId,
-      event: { kind: "delayed", unitId: delayedUnit.id, planningDate: "2026-09-01" },
+      event: { kind: "delayed", unitId: delayedUnit.id, planningDate: longCourse ? "2026-09-02" : "2026-09-01" },
     });
     expect(proposed.outcome).toBe("proposed");
     if (!proposed.workspace.pendingPlanVersionId) throw new Error("Expected Research replan proposal");

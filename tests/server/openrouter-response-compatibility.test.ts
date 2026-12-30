@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import { createKimiLocalValidationProvider, OpenRouterResearchProvider, OPENROUTER_LIMITS } from "../../app/server/research/openrouter-provider";
 import { RESEARCH_PROVIDER_VERSIONS, ResearchProviderError, type ResearchProvider } from "../../app/server/research/provider";
 import type { ProviderResultDiagnostic } from "../../app/server/research/result-diagnostic";
@@ -130,7 +130,7 @@ describe("OpenRouter nested citation response compatibility", () => {
     expect(body).toMatchObject({ model: entrypoint.model, stream: false, max_tokens: entrypoint.maxOutputTokens, max_tool_calls: 10,
       provider: { require_parameters: true, data_collection: "deny", zdr: true },
       response_format: { type: "json_schema", json_schema: { name: "arc_research_candidate", strict: true,
-        schema: z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }) } },
+        schema: z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }) } },
       tools: [{ type: "openrouter:web_search", parameters: { engine: "exa", mode: "fast", max_results: 5,
         max_uses: 10, max_total_results: 50, max_characters: 2000 } }],
     });

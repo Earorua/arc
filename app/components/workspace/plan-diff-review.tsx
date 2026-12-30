@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parsePlanningWorkspaceAtRepositoryBoundary, type UnitRegistry } from "../../contracts/planning";
 import { flagshipUnitRegistry } from "../../data/flagship-unit-registry";
+import { remainingPlan, studyRange } from "../../lib/planning/study-sessions";
 import { diffPlans } from "../../lib/planning/plan-diff";
 import type { PlanningRecoveryState } from "../../lib/use-planning-workspace";
 import { PlanningVersionBoundary } from "./planning-version-boundary";
@@ -36,9 +37,10 @@ export function PlanDiffReview({ workspace: value, recovery = "none", onAccept, 
       const completed = new Set(workspace.events.filter((event) => event.kind === "completed").map((event) => event.unitId));
       const templates = new Map(registry.tracks.flatMap(({ templates: rows }) => rows).map((template) => [template.id, template.title]));
       const labels = new Map<string, string>();
+      const ranges = new Map(paths.flatMap(path => path?.units.map(u => [u.id, studyRange(u)] as const) ?? []));
       for (const unit of workspace.dailyUnits) {
         const title = templates.get(unit.templateId);
-        if (title) labels.set(unit.id, title);
+        if (title) labels.set(unit.id, [title, ranges.get(unit.id)].filter(Boolean).join(" · "));
       }
       const proposalEvent = [...workspace.events].reverse().find(({ targetPlanVersionId }) => targetPlanVersionId === active.id);
       const claimedSkillId = candidate.replanReason === "already_known" && proposalEvent?.kind === "already_known"
@@ -46,7 +48,7 @@ export function PlanDiffReview({ workspace: value, recovery = "none", onAccept, 
         : undefined;
       const keepsUncertainLearning = active.pathVersionId === candidate.pathVersionId
         && workspace.audit.answers.some(({ skillId, level }) => skillId === claimedSkillId && level === "uncertain");
-      return { kind: "ready", candidate, diff: diffPlans({ active, candidate, completedUnitIds: completed }), labels, keepsUncertainLearning } as const;
+      return { kind: "ready", candidate, diff: diffPlans({ active: remainingPlan(active, completed), candidate, completedUnitIds: completed }), labels, keepsUncertainLearning } as const;
     } catch { return { kind: "unavailable" } as const; }
   }, [registry, value]);
   useEffect(() => { if (resolved.kind === "ready") headingRef.current?.focus(); }, [resolved]);

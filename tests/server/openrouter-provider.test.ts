@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { researchCandidateSchema } from "../../app/contracts/research";
+import { singlePassResearchRequestSchema } from "../../app/contracts/research";
 import { OpenRouterResearchProvider, OPENROUTER_LIMITS } from "../../app/server/research/openrouter-provider";
 import { RESEARCH_PROVIDER_VERSIONS, ResearchProviderError, type ProviderResearchRequest } from "../../app/server/research/provider";
 import { validAnnotations, validResearchCandidate } from "../fixtures/research/valid-candidate";
@@ -100,7 +100,7 @@ describe("OpenRouter research request boundary", () => {
     expect(body).toMatchObject({ model: config.ARC_AI_MODEL_RESEARCH, stream: false, max_tokens: 12_000, max_tool_calls: 10,
       tools: [{ type: "openrouter:web_search", parameters: { engine: "exa", mode: "fast", max_results: 5, max_uses: 10, max_total_results: 50, max_characters: 2000 } }],
       provider: { require_parameters: true, data_collection: "deny", zdr: true },
-      response_format: { type: "json_schema", json_schema: { name: "arc_research_candidate", strict: true, schema: z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }) } },
+      response_format: { type: "json_schema", json_schema: { name: "arc_research_candidate", strict: true, schema: z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }) } },
     });
     expect(body.messages.map((m: { role: string }) => m.role)).toEqual(["system", "user"]);
     expect(JSON.parse(body.messages[1].content)).toEqual({ role: request.role, locale: request.locale, versions: RESEARCH_PROVIDER_VERSIONS });
@@ -175,7 +175,7 @@ describe("OpenRouter research request boundary", () => {
     expect(body.model).toBe(config.ARC_AI_MODEL_ECONOMY);
     expect(body.max_tokens).toBe(8_000);
     expect(body.provider).toEqual({ require_parameters: true, data_collection: "deny", zdr: true });
-    expect(body.response_format.json_schema.schema).toEqual(z.toJSONSchema(researchCandidateSchema, { target: "draft-7" }));
+    expect(body.response_format.json_schema.schema).toEqual(z.toJSONSchema(singlePassResearchRequestSchema, { target: "draft-7" }));
     expect(JSON.parse(body.messages[1].content)).toEqual({ ...request, versions: RESEARCH_PROVIDER_VERSIONS, originalContent, annotations: validAnnotations });
     expect(body.messages[0].content).toMatch(/mechanical/u);
     expect(body.messages[0].content).toMatch(/no new facts, URLs, citations, or source tiers/iu);
