@@ -11,7 +11,7 @@ import { BridgeTransport } from "../../app/server/research/executor/http-transpo
 import { readResearchBridgeConnection } from "../../app/server/research/executor/connection-config";
 import { createProductionSiteBridgeHandler } from "../../app/server/research/site-bridge-factory";
 import { createExecutorBridgeHandler } from "../../worker/research-executor/http-routes";
-import { runResearchJob } from "../../worker/research-executor/execute-job";
+import { runResearchJob, runResearchStep } from "../../worker/research-executor/execute-job";
 import { runExecutorMaintenance } from "../../worker/research-executor/maintenance";
 import { singleResponseFixture } from "../../worker/research-executor-smoke/single-response-provider";
 import { createExecutionRuntime, createHttpRuntime, createMaintenanceRuntime } from "../../worker/research-executor/runtime";
@@ -254,6 +254,10 @@ export async function createResearchPublicFixture(options: { publicOrigin?: stri
       }),
       collectionCursors: () => ({ site: siteDb.database.prepare("SELECT * FROM research_site_scan_cursors ORDER BY name").all(),
         executor: executorDb.database.prepare("SELECT * FROM research_executor_maintenance_cursors ORDER BY category").all() }),
+      runWorkflowStep: (jobId: string, turn: number) => track(async () => {
+        if (!readWorkflows()[jobId]) throw new Error("Missing fixture workflow");
+        return runResearchStep(jobId, createExecutionRuntime(environment(), overrides()), turn);
+      }),
       runWorkflowBody: (jobId: string) => track(async () => {
         const records = readWorkflows();
         if (!records[jobId]) throw new Error("Only an existing durable Workflow may run");

@@ -1,7 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { z } from "zod";
 import type { ExecutorEnvironment } from "./environment";
-import { runResearchJob } from "./execute-job";
+import { runResearchStep } from "./execute-job";
+import { MAX_RESEARCH_CALLS } from "../../app/server/research/staged-provider";
 import { createExecutionRuntime, createMaintenanceRuntime } from "./runtime";
 import { PAID_STEP_CONFIG, type ExecutionReference } from "./workflow-policy";
 
@@ -60,8 +61,14 @@ export class ResearchWorkflow extends WorkflowEntrypoint<ExecutorEnvironment, { 
   async run(event: Readonly<WorkflowEvent<{ jobId: string }>>, step: WorkflowStep): Promise<ExecutionReference> {
     const jobId = validEvent(event);
     const runtime = createExecutionRuntime(this.env);
-    const result = boundedReference(await step.do("research-once", PAID_STEP_CONFIG,
-      () => runResearchJob(jobId, runtime)), jobId);
+    let turn = 0;
+    let checkpoint = await step.do("research-once", PAID_STEP_CONFIG, () => runResearchStep(jobId, runtime, 0));
+    while (checkpoint === "saved-v8") {
+      const next = ++turn;
+      if (next >= MAX_RESEARCH_CALLS) return unavailable();
+      checkpoint = await step.do("research-v8-" + next, PAID_STEP_CONFIG, () => runResearchStep(jobId, runtime, next));
+    }
+    const result = boundedReference(checkpoint, jobId);
     if (result.state === "recorded" && result.receiptHash !== null) {
       const maintenance = createMaintenanceRuntime(this.env);
       const controller = new AbortController();

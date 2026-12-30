@@ -74,6 +74,27 @@ describe("workflow RPC reference boundary", () => {
     expect(delivery).toHaveBeenCalledOnce();
   });
 
+  it("continues only on the private progress flag, with paid retries disabled for every turn", async () => {
+    vi.doMock("cloudflare:workers", () => ({ WorkflowEntrypoint: class {} }));
+    const delivery = vi.fn();
+    vi.doMock("../../worker/research-executor/runtime", () => ({
+      createExecutionRuntime: () => ({}), createMaintenanceRuntime: () => ({ delivery }),
+    }));
+    vi.resetModules();
+    const { ResearchWorkflow } = await import("../../worker/research-executor/workflow");
+    const runner = new ResearchWorkflow({} as ExecutionContext, {} as never);
+    const invoke = vi.fn().mockResolvedValueOnce("saved-v8").mockResolvedValueOnce("saved-v8").mockResolvedValue(reference());
+    const event = { payload: { jobId: JOB_ID }, instanceId: JOB_ID, timestamp: new Date(), workflowName: "ResearchWorkflow" };
+    expect(await runner.run(event, { do: invoke } as never)).toEqual(reference());
+    expect(invoke.mock.calls.map(args => args[0])).toEqual(["research-once", "research-v8-1", "research-v8-2"]);
+    for (const args of invoke.mock.calls) expect(args[1].retries.limit).toBe(0);
+    expect(delivery).toHaveBeenCalledOnce();
+    const loop = vi.fn().mockResolvedValue("saved-v8");
+    await expect(runner.run(event, { do: loop } as never)).rejects.toThrow("Research workflow unavailable");
+    expect(loop).toHaveBeenCalledTimes(12);
+    expect(delivery).toHaveBeenCalledOnce();
+  });
+
   it("preserves all permitted states and recorded null without maintenance", async () => {
     const { run, delivery } = await boundary();
     for (const state of ["recorded", "already-claimed", "closed", "unavailable"]) {

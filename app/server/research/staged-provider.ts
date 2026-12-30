@@ -9,10 +9,23 @@ import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
 import { authorUnits, citedMaterials, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
-  LessonError, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
+  LessonError, MAX_LESSON_BATCHES, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
+
+export class StepSaved extends Error {}
+export class ProgressUnavailable extends Error {}
+
+export type StagedProgress = {
+  startedAt: number;
+  load(index: number, body: string): Promise<ProviderResearchResult | null>;
+  save(index: number, body: string, result: ProviderResearchResult): Promise<void>;
+};
+
+export const MAX_RESEARCH_CALLS = 5 + MAX_LESSON_BATCHES + 1;
+
 type Dependencies = {
+  progress?: StagedProgress;
   fetch: typeof fetch;
   key?: string;
   maximumMicros?: string;
@@ -48,7 +61,8 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + "List each prerequisite in prerequisiteEdges as skillId and prerequisiteSkillId. Use [] if none. "
   + "Source URLs, publishers, country, kind and notes are input evidence only. Arc resolves them by resource ID. "
   + "For official-reference sources choose an accurate documentation, guide or reference format. "
-  + "Cover all necessary skills with specific mastery criteria and unique slug IDs. Set a meaningful role summary of at least 20 characters. "
+  + "Group related topics into at most 18 distinct core skills with specific mastery criteria and unique slug IDs. Set a meaningful role summary of at least 20 characters. "
+  + "Give each skill two or more observable mastery criteria, each at least 12 characters in the requested language. "
   + "Use acyclic prerequisites and put each skill in exactly one stage. Use only exact ref-N IDs from sources for resources and skill.resourceIds. "
   + "A resource declares one real lesson or reference. Include only used resources, each once. Each skill needs a relevant primary resource. "
   + "If a skill lacks a cited primary, keep its verified links and leave the gap for targeted search. "
@@ -171,7 +185,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     throw new ResearchProviderError("unavailable", false, false);
   }
   const start = deps.monoNow();
-  const observedAt = new Date(deps.wallNow()).toISOString().slice(0, 10);
+  const progress = deps.progress;
+  const observedAt = new Date(progress?.startedAt ?? deps.wallNow()).toISOString().slice(0, 10);
   let stage: Stage = "search";
   let actualModel: string | null = null;
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
@@ -192,18 +207,26 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure,
       failureSkill: error instanceof DraftError ? error.skill : undefined });
   }
-  function remaining() {
+  function elapsedMs() {
     const elapsed = deps.monoNow() - start;
+    if (!progress) return elapsed;
+    const wall = deps.wallNow() - progress.startedAt;
+    return wall < 0 || elapsed < 0 ? NaN : Math.max(wall, elapsed);
+  }
+  function remaining() {
+    const elapsed = elapsedMs();
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= profile.researchTimeoutMs) failure("deadline", "timeout");
     return Math.floor(profile.researchTimeoutMs - elapsed);
   }
-  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }) {
+  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0) {
     stage = next;
     const searching = next === "search" || next === "supplement";
     const input = searching ? request : { targetRole: request.role, locale: request.locale };
-    const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens);
+    // Reserve space for later lessons. The actual cost and usage of every
+    // batch still count against the same request, including the final patch.
+    const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens - futureSlots * 320);
     // Search, outline, up to two link passes, one supplemental search, lessons and one slot patch.
-    if (tokens < 512 || calls >= 7) failure("generation-limit");
+    if (tokens < 512 || calls >= MAX_RESEARCH_CALLS) failure("generation-limit");
     const body = JSON.stringify({
       model: profile.model, stream: false, max_tokens: tokens, reasoning: { effort: profile.reasoningEffort },
       provider: { data_collection: "deny", zdr: true, require_parameters: true, max_price: prices },
@@ -215,48 +238,53 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     const estimated = prices.prompt * (new TextEncoder().encode(body).length + 4096)
       + prices.completion * tokens + (searching ? 1_500_000 : 0);
     if (total.costMicros + estimated > Number(ceiling)) failure("budget", "balance");
-    const timeout = remaining();
-    let result: ProviderResearchResult;
+    // A replay rebuilds the validated state and usage before applying the
+    // shared deadline. Past calls never use the transport or reset the timer.
+    const restored = progress ? await progress.load(calls, body) : null;
     let reference: { id: string | null; micros: number | null } = { id: null, micros: null };
     async function incompleteCharge(code: ResearchProviderError["code"], model: string | null) {
       const billedMicros = await failedJobCost(reference, total.costMicros, {
         fetch: deps.fetch, key: deps.key,
-        remainingMs: () => profile.researchTimeoutMs - (deps.monoNow() - start),
+        remainingMs: () => profile.researchTimeoutMs - elapsedMs(),
       });
       warn({ stage, reason: billedMicros ? "cost-only" : "billing-unresolved", calls });
       return new ResearchProviderError(code, false, billedMicros ? true : "unknown",
         { actualModel: model, usage: null, billedMicros });
     }
-    let preflight: ProviderResponseRejectionDiagnostic["preflight"] = null;
-    try {
-      result = await sendResearchCompletion(body, deps.key, timeout, !searching, {
-        fetch: deps.fetch,
-        onBillingReference: (id, micros) => { reference = { id, micros }; },
-        onResponsePreflightDiagnostic: diagnostic => { preflight = diagnostic; },
-        onResultDiagnostic: diagnostic => {
-          if (diagnostic.outcome === "rejected") {
-            reported = true;
-            deps.onRejection({ result: diagnostic, preflight });
-          }
-        },
-      });
-    } catch (error) {
-      if (!(error instanceof ResearchProviderError)) throw new ResearchProviderError("unavailable", false, "unknown");
-      if (!reported) warn({ stage, reason: error.code, calls });
-      if (error.charged === false && !calls) throw new ResearchProviderError(error.code, false, false, error);
-      // A rejection before execution leaves prior spend intact. An uncertain
-      // last charge must never be settled as just the earlier stages.
-      const usage = error.charged === false ? total : addUsage(total, error.usage);
-      if (!usage) throw await incompleteCharge(error.code, error.actualModel ?? actualModel);
-      throw new ResearchProviderError(error.code, false, true, { actualModel: actualModel ?? error.actualModel, usage });
+    async function send(): Promise<ProviderResearchResult> {
+      const timeout = remaining();
+      let preflight: ProviderResponseRejectionDiagnostic["preflight"] = null;
+      try {
+        return await sendResearchCompletion(body, deps.key, timeout, !searching, {
+          fetch: deps.fetch,
+          onBillingReference: (id, micros) => { reference = { id, micros }; },
+          onResponsePreflightDiagnostic: diagnostic => { preflight = diagnostic; },
+          onResultDiagnostic: diagnostic => {
+            if (diagnostic.outcome === "rejected") {
+              reported = true;
+              deps.onRejection({ result: diagnostic, preflight });
+            }
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof ResearchProviderError)) throw new ResearchProviderError("unavailable", false, "unknown");
+        if (!reported) warn({ stage, reason: error.code, calls });
+        if (error.charged === false && !calls) throw new ResearchProviderError(error.code, false, false, error);
+        // A rejection before execution leaves prior spend intact. An uncertain
+        // last charge must never be settled as just the earlier stages.
+        const usage = error.charged === false ? total : addUsage(total, error.usage);
+        if (!usage) throw await incompleteCharge(error.code, error.actualModel ?? actualModel);
+        throw new ResearchProviderError(error.code, false, true, { actualModel: actualModel ?? error.actualModel, usage });
+      }
     }
+    const result = restored ?? await send();
     calls++;
     const sum = addUsage(total, result.usage);
     if (!result.usage || !sum) throw await incompleteCharge("invalid-transport", result.actualModel);
     total = sum;
     actualModel ??= result.actualModel;
     if (!actualModel || result.actualModel !== actualModel) failure("model-mismatch");
-    remaining();
+    if (!restored) remaining();
     if (total.costMicros > Number(ceiling)) failure("budget", "balance");
     // A server-tool loop can report the sum of several model turns. Deduct
     // each token from the job, while keeping single-turn stage caps strict.
@@ -265,6 +293,10 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (next === "search" && !result.usage.webSearchRequests) failure("search-not-executed");
     if (searching && result.usage.webSearchRequests > requests[next].options.max_tool_calls) failure("search-limit");
     if (!searching && (result.usage.webSearchRequests || result.annotations.length)) failure("unexpected-search");
+    if (progress && !restored) {
+      try { await progress.save(calls - 1, body, result); }
+      catch { failure("progress-storage", "unavailable"); }
+    }
     return result;
   }
 
@@ -283,7 +315,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         return more;
       },
     });
-    const unitTemplates = await authorUnits(outline, async (slots, corrections) => {
+    const unitTemplates = await authorUnits(outline, async (slots, corrections, futureSlots) => {
       const ids = new Set(slots.map(slot => slot.skillId));
       const skills = outline.skills.filter(s => ids.has(s.id)).map(s => {
         const allowedPrimaryIds = primaryIds(outline, s.id);
@@ -294,7 +326,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         .map(r => ({ ...r, skillIds: r.skillIds.filter(id => ids.has(id)) }));
       const schema = lessonRequestSchema(slots, skills.flatMap(s => s.allowedPrimaryIds));
       const result = await call(corrections ? "completion" : "lessons", { skills, resources, slots, corrections },
-        generation("arc_units", schema, corrections ? correctionPrompt : lessonPrompt));
+        generation("arc_units", schema, corrections ? correctionPrompt : lessonPrompt), futureSlots);
       return result.content;
     });
     const content = JSON.stringify({ ...outline, unitTemplates });
@@ -303,7 +335,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     remaining();
     return { candidate, content, actualModel, usage: total, annotations };
   } catch (error) {
-    if (error instanceof ResearchProviderError) throw error;
+    if (error instanceof ResearchProviderError || error instanceof StepSaved || error instanceof ProgressUnavailable) throw error;
     const reason = error instanceof DraftError ? error.reason
       : error instanceof SourcePolicyError ? error.code : "invalid-structure";
     return failure(reason, "invalid-transport", error, draftDetail(stage, error));

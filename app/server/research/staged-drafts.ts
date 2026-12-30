@@ -13,13 +13,18 @@ import { extractResearchJson } from "./research-content";
 // The final candidate, graph, access and publisher checks still apply.
 type Sources = ReturnType<typeof citedMaterials>;
 
+// Three units per skill, each skill stays together. The upper bound also
+// constrains the generated schema, before any lesson calls can run.
+export const LESSON_BATCH_SIZE = 9;
+export const MAX_LESSON_BATCHES = 6;
+
 export function outlineRequestSchema(sources?: Sources) {
   const ref = sources ? z.enum(sources.map(s => s.id)) : researchCandidateResourceSchema.shape.id;
   const resourceLimit = Math.min(sources?.length ?? 50, 50);
   return researchCandidateSchema.pick({ role: true, prerequisiteEdges: true, stages: true }).extend({
     skills: researchCandidateSchema.shape.skills.element.extend({
       resourceIds: z.array(ref).max(Math.min(resourceLimit, 32)),
-    }).array().min(1).max(64),
+    }).array().min(1).max(MAX_LESSON_BATCHES * LESSON_BATCH_SIZE / 3),
     resources: z.array(researchCandidateResourceSchema.omit({ url: true, provider: true, skillIds: true })
       .extend({ id: ref })).min(1).max(resourceLimit),
   });
@@ -320,21 +325,31 @@ function buildUnit(value: unknown, outline: Outline, index: number): ResearchCan
 }
 
 export async function authorUnits(outline: Outline,
-  generate: (slots: Slot[], corrections?: Correction[]) => Promise<string>): Promise<ResearchCandidateUnitTemplate[]> {
+  generate: (slots: Slot[], corrections: Correction[] | undefined, futureSlots: number) => Promise<string>): Promise<ResearchCandidateUnitTemplate[]> {
   const all = outline.skills.flatMap(skill => (["learn", "calibrate", "reinforce"] as const)
     .map(kind => ({ skillId: skill.id, kind })));
+  if (all.length > LESSON_BATCH_SIZE * MAX_LESSON_BATCHES) throw new DraftError("incomplete");
   const indices = new Map(all.map((slot, index) => [key(slot), index]));
   const accepted = new Map<string, ResearchCandidateUnitTemplate>();
   const issues = new Map<string, LessonIssue>();
-  async function fill(slots: Slot[], corrections?: Correction[]) {
+  async function fill(slots: Slot[], futureSlots: number, corrections?: Correction[]) {
     const pending = new Set(slots.map(key));
     function reject(issue: LessonIssue, slot?: Slot): never {
       const name = slot && outline.skills.find(skill => skill.id === slot.skillId)?.name;
       throw new LessonError(issue.reason, name, { accepted: accepted.size, expected: all.length,
         requested: slots.length, kind: slot?.kind, fields: issue.fields });
     }
-    const content = await generate(slots, corrections);
-    const { units } = parseDraft(content, envelope, "units");
+    const content = await generate(slots, corrections, futureSlots);
+    let units: unknown[];
+    try { ({ units } = parseDraft(content, envelope, "units")); }
+    catch (error) {
+      // A broken first-pass envelope can be treated as one missing batch.
+      // Never retry rejected safety checks or a malformed correction.
+      if (corrections || all.length === slots.length
+        || !(error instanceof SyntaxError || error instanceof DraftSchemaError)) throw error;
+      for (const slot of slots) issues.set(key(slot), { reason: "lesson-format" });
+      return;
+    }
     for (const raw of units) {
       const slot = slotSchema.strip().safeParse(raw);
       if (!slot.success) {
@@ -359,10 +374,14 @@ export async function authorUnits(outline: Outline,
     }
     if (corrections && pending.size) reject({ reason: "lesson-missing" }, slots.find(slot => pending.has(key(slot))));
   }
-  await fill(all);
+  for (let i = 0; i < all.length; i += LESSON_BATCH_SIZE) {
+    const batch = all.slice(i, i + LESSON_BATCH_SIZE);
+    await fill(batch, all.length - i - batch.length);
+  }
   if (!accepted.size) throw new DraftError("incomplete");
   const missing = all.filter(slot => !accepted.has(key(slot)));
-  if (missing.length) await fill(missing, missing.map(slot => ({
+  if (missing.length > LESSON_BATCH_SIZE) throw new DraftError("incomplete");
+  if (missing.length) await fill(missing, 0, missing.map(slot => ({
     ...slot, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
     allowedPrimaryIds: primaryIds(outline, slot.skillId),
   })));

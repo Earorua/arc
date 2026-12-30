@@ -25,6 +25,17 @@ describe("learning publisher authority", () => {
     ["https://hci.stanford.edu/courses/cs147/2026/au/calendar.html.evil", "Stanford University"],
     ["https://hci.stanford.edu.evil.com/courses/cs147/2026/au/", "Stanford University"],
     ["https://hci.stanford.edu/courses/cs147/2026/au/", "MIT"],
+    ["https://web.dev/blog/performance", "Google"],
+    ["https://academy.hubspot.com/courses/trial", "HubSpot"],
+    ["https://online.stat.psu.edu/people", "Penn State"],
+    ["https://www.cs.cmu.edu/~someone/labs.html", "CMU"],
+    ["https://algs4.cs.princeton.edu/15uf/", "Princeton University"],
+    ["https://algs4.cs.princeton.edu/register/", "Princeton University"],
+    ["https://www.adobe.com/learn/illustrator/community/abc", "Adobe"],
+    ["https://trailhead.salesforce.com/content/learn/modules/link/../..", "Salesforce"],
+    ["https://docs.aws.amazon.com/hands-on/latest/x/other.html", "AWS"],
+    ["https://developer.android.com/courses/android-basics-compose/enroll", "Google"],
+    ["https://openstax.org/books/principles-marketing/pages/1-1-marketing-and-the-marketing-process", "OpenStax"],
     ["https://www.woshipm.com/online/3569229.html", "MIT"],
     ["https://unknown-academy.com/course/data", "Stanford University"],
     ["https://ocw.mit.edu.evil.com/courses/data", "MIT"],
@@ -49,6 +60,15 @@ describe("learning publisher authority", () => {
 
   it.each([
     ["https://ocw.mit.edu/courses/15-060-data-models-and-decisions-fall-2014/", "MIT OpenCourseWare"],
+    ["https://web.dev/learn/accessibility/", "Google"],
+    ["https://academy.hubspot.com/courses/digital-marketing", "HubSpot"],
+    ["https://online.stat.psu.edu/stat200/Lesson01", "Penn State"],
+    ["https://online.stat.psu.edu/stat501/Lesson01", "Pennsylvania State University"],
+    ["https://www.cs.cmu.edu/~213/labs.html", "Carnegie Mellon University"],
+    ["https://www.adobe.com/learn/illustrator/web/drawing-tools-basics", "Adobe"],
+    ["https://trailhead.salesforce.com/content/learn/modules/business-process-mapping", "Salesforce"],
+    ["https://docs.aws.amazon.com/hands-on/latest/host-static-website/host-static-website.html", "AWS"],
+    ["https://developer.android.com/courses/android-basics-compose/course", "Google"],
     ["https://cs50.harvard.edu/x/", "Harvard University"],
     ["https://hci.stanford.edu/courses/cs147/2026/au/", "Stanford University"],
     ["https://hci.stanford.edu/courses/cs147/2026/au/calendar.html", "Stanford University"],
@@ -63,6 +83,12 @@ describe("learning publisher authority", () => {
     ["https://edu.alibabacloud.com/course/860/", "Alibaba Cloud Academy"],
   ])("permits an official teaching entry %s", (url, provider) => {
     expect(check(sample(url, provider)).ready).toBe(true);
+  });
+
+  it("limits university textbook sections to reading material", () => {
+    expect(check(sample("https://algs4.cs.princeton.edu/24pq/index.php", "Princeton University", "guide")).ready).toBe(true);
+    expect(check(sample("https://algs4.cs.princeton.edu/15uf/", "Princeton University", "guide")).ready).toBe(true);
+    expect(check(sample("https://openstax.org/books/principles-marketing/pages/1-1-marketing-and-the-marketing-process", "OpenStax", "guide")).ready).toBe(true);
   });
 
   it.each(["paid", "mixed"])("permits honest %s company training with a free alternative", cost => {

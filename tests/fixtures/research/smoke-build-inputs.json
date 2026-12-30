@@ -932,6 +932,9 @@
       "file": "worker/research-executor/receipt-store.ts"
     },
     {
+      "file": "worker/research-executor/research-progress.ts"
+    },
+    {
       "file": "worker/research-executor/runtime.ts"
     },
     {

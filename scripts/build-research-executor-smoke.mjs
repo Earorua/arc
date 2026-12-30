@@ -12,15 +12,17 @@ const cloudTiming = "worker/research-executor-smoke/timing.ts";
 const localTiming = "tests/fixtures/research/cloud-smoke-local-timing.ts";
 const importers = ["worker/research-executor/index.ts", "worker/research-executor/workflow.ts"];
 const reviewed = {
-  [importers[0]]: "5ec33df00e69d96e18333916b72545659b4583747624f0b524bfec15442141ae",
-  [importers[1]]: "308ece929d8fd05a97386694a222ec6ae5b809e34b868fff75b2d52e2fc3821d",
-  [productionRuntime]: "a88188e0c0ebb8262bf61f13b4dd37fb6d3ef45f796499f0fedbdfa031893843",
+  [importers[0]]: "2cba747f0f699701ed977990ba6f4002e2b5d088e0645b91141f2a7daf17258e",
+  [importers[1]]: "05b3eb9770a3ad15db13b4823e46260174c681434109aadaf795b67c09687e56",
+  [productionRuntime]: "f856b74dbdeff625de4c07b317c5b57236b922ac254faa2566860cf85f7d20dc",
   "worker/research-executor/workflow-policy.ts": "81464e2661d154a18108df30c20d036356a94c4eb0d6c135e424e9289de8b0e1",
   "app/server/research/openrouter-billing.ts": "43080f19e73b33d520769710f0dfce1b666cd7254068c96427756c2621ac489c",
   "app/server/research/openrouter-provider.ts": "c9994df1f79befd851488c3be4fde5d97e7fc62acf6a3e01a30afa57d67ce476",
-  "app/server/research/staged-drafts.ts": "83b3fb01a8014f17e0f538dbe3e7e8964d6eb485f3ccf58de26b6435509d0fd2",
-  "app/server/research/staged-provider.ts": "0b0950bf2acdeec8a408fc7734f43d3bd1a3db9287873e68529e1283f1b8172e",
-  "app/server/research/source-authority.ts": "19f60401238df2f9dd45e959ea407309d01fbf308213c4645651c3f6a4f173b8",
+  "app/server/research/staged-drafts.ts": "d515ca9a9905fbf104015692320c205b04c880153e3a68fb15484232e1aa7095",
+  "app/server/research/staged-provider.ts": "e6bb545319a8e5598f02745b01e5bc0cc70849f2b83f015f1cf1abfd6314fd8f",
+  "app/server/research/source-authority.ts": "a0eaff20b51901bdf0260d8b1f250ed8007a9491dcae4b4c34361e53f38b91ec",
+  "worker/research-executor/research-progress.ts": "6dbe56b3a18a310ba75753b99e06e26c5c60e2d0bb3c1ac31f529268a1f829b3",
+  "worker/research-executor/execute-job.ts": "d0a64cec6b6460a8c1d395e453507eee42b31a6c940649ecfb7cbfa4a352972c",
   [cloudTiming]: "7ed8d3e62efe459ac1121b9e14777093f1ab42e77071cc06e524a229adec9610",
 };
 const portable = path => relative(root, resolve(root, path)).split(sep).join("/");

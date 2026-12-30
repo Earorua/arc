@@ -1,5 +1,6 @@
 import { createExecutorBridgeHandler } from "./http-routes";
 import type { ExecutorEnvironment } from "./environment";
+import { sweepResearchProgress } from "./research-progress";
 import { runExecutorMaintenance } from "./maintenance";
 import { readExecutorMaintenanceEnabled } from "./maintenance-policy";
 import { createHttpRuntime, createMaintenanceRuntime } from "./runtime";
@@ -19,6 +20,10 @@ const executorWorker = {
   scheduled(_event: ScheduledController, environment: ExecutorEnvironment, context: ExecutionContext): void {
     if (!readExecutorMaintenanceEnabled(environment)) return;
     context.waitUntil(runExecutorMaintenance(createMaintenanceRuntime(environment)));
+    if (new Date(_event.scheduledTime).getUTCMinutes() === 0) {
+      context.waitUntil(sweepResearchProgress(environment.EXECUTOR_RECEIPTS, Date.now())
+        .catch(() => { console.warn("arc.research.progress-cleanup-deferred"); }));
+    }
   },
 };
 

@@ -30,7 +30,7 @@ function harness(responses: Array<Response | Error>, monoNow = () => 0) {
   } as unknown as ExecutorEnvironment;
   const { provider } = createExecutionRuntime(environment, { providerFetch: fetch, bridgeFetch: vi.fn(), monoNow });
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  return { run: (role: string = request.role) => provider.research({ ...request, role }), fetch, warn,
+  return { run: (role: string = request.role, locale: "en-US" | "zh-CN" = request.locale) => provider.research({ role, locale }), fetch, warn,
     bodies: () => fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body))) };
 }
 
@@ -450,9 +450,49 @@ describe("production staged Research", () => {
     } finally { await f.dispose(); }
   }, 30000);
 
+  // Exercise actual catalog paths through discovery, missing-source repair,
+  // lesson authoring and final validation. Search results and prices are fixtures.
+  it.each([
+    ["Statistician", "Regression", "Penn State", "https://online.stat.psu.edu/stat501/Lesson01", "en-US"],
+    ["系统工程师", "计算机系统", "Carnegie Mellon University", "https://www.cs.cmu.edu/~213/labs.html", "zh-CN"],
+    ["Illustrator", "Drawing", "Adobe", "https://www.adobe.com/learn/illustrator/web/drawing-tools-basics", "en-US"],
+    ["业务分析师", "业务流程", "Salesforce", "https://trailhead.salesforce.com/content/learn/modules/business-process-mapping", "zh-CN"],
+    ["Mobile Engineer", "Compose", "Google", "https://developer.android.com/courses/android-basics-compose/course", "en-US"],
+    ["Content Strategist", "Campaigns", "HubSpot", "https://academy.hubspot.com/courses/content-marketing", "en-US"],
+    ["Web Engineer", "Accessibility", "Google", "https://web.dev/learn/accessibility/", "en-US"],
+    ["Cloud Architect", "Deployment", "Amazon Web Services", "https://docs.aws.amazon.com/hands-on/latest/host-static-website/host-static-website.html", "en-US"],
+  ] as const)("restores cited teaching material for %s across roles", async (role, topic, publisher, url, locale) => {
+    const { outline, units, skill, extra, patch, resource } = gap();
+    outline.role = { id: "sample-role", name: role, summary: "Solve practical problems in " + topic + " using checked evidence." };
+    skill.name = topic;
+    skill.why = "Practice " + topic + " in a real project.";
+    skill.masteryCriteria = locale === "zh-CN"
+      ? ["独立完成一次" + topic + "的案例分析并提交记录。", "解释选择的理由并指出一个潜在的风险。"]
+      : ["Apply " + topic + " to a new case.", "Justify the chosen approach."];
+    extra.title = resource.title = "Applied " + topic;
+    extra.url = url;
+    const h = harness([discovery(), reply(outline), reply("targeted evidence", [extra], 1), reply(patch), reply({ units })]);
+    const result = await h.run(role, locale);
+    const [search, , supplement] = h.bodies();
+    expect(search.tools[0].parameters.allowed_domains).toContain(new URL(url).hostname);
+    expect(h.bodies()[1].messages[0].content).toContain("at least 12 characters");
+    expect(JSON.parse(search.messages[1].content)).toMatchObject({ role, locale });
+    expect(JSON.parse(supplement.messages[1].content).skills).toMatchObject([{ id: skill.id, name: topic }]);
+    expect(result.candidate?.resources.find(r => r.id === "ref-7")).toMatchObject({ provider: publisher, url, skillIds: [skill.id] });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(5);
+  });
+
   // Exercise different skill graphs and citation counts without calling a model.
   it.each([
+    { role: "Operations Director", topics: ["Strategy", "Planning", "Forecasting", "Quality", "Finance", "Staffing",
+      "Negotiation", "Analysis", "Delivery", "Inventory", "Suppliers", "Contracts", "Processes", "Reporting",
+      "Performance", "Coaching", "Continuity", "Improvement"] },
     { role: "Copy Editor", topics: ["Style", "Fact checking"] },
+    { role: "Financial Controller", topics: ["Closing", "Audit", "Reports"] },
+    { role: "市场策划", topics: ["定位", "创意", "渠道", "复盘"] },
+    { role: "Sales Operations", topics: ["Process", "Forecast", "CRM", "Targets", "Metrics", "Coaching"] },
+    { role: "Science Teacher", topics: ["Planning", "Experiments", "Observation", "Safety", "Analysis", "Feedback", "Assessment"] },
     { role: "Logistics Planner", topics: ["Demand", "Lead times", "Stock", "Routing", "Dispatch"] },
     { role: "云平台工程师", topics: ["Networks", "Access", "Storage", "Compute", "Costs", "Monitoring", "Backups", "Recovery"] },
   ])("bounds the first draft to the actual skills and citations for $role", async ({ role, topics }) => {
@@ -480,23 +520,52 @@ describe("production staged Research", () => {
         steps: [{ minutes: 40, label: task }], buildTask: task, completionCriteria: s.masteryCriteria,
         proofRequirement: "Submit the annotated case study.", rubric: ["Shows and justifies the decision."] };
     }));
-    const h = harness([reply("Course notes", citations, 2), reply(outline), reply({ units: units.reverse() })]);
+    const chunks = Array.from({ length: Math.ceil(skills.length / 3) }, (_, i) => units.slice(i * 9, (i + 1) * 9));
+    const h = harness([reply("Course notes", citations, 2), reply(outline), ...chunks.map(batch => reply({ units: [...batch].reverse() }))]);
     const result = await h.run(role);
     expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
-    expect(h.fetch).toHaveBeenCalledTimes(3);
-    const [search, plan, lessons] = h.bodies();
+    expect(h.fetch).toHaveBeenCalledTimes(2 + chunks.length);
+    expect(result.usage?.costMicros).toBe(10000 * (2 + chunks.length));
+    const [search, plan, ...batches] = h.bodies();
     expect(JSON.parse(search.messages[1].content).role).toBe(role);
     expect(search.messages[0].content).not.toContain(role);
     const refs = resources.map(r => r.id);
     const fields = plan.response_format.json_schema.schema.properties;
     expect(fields.resources.items.properties.id.enum).toEqual(refs);
     expect(fields.skills.items.properties.resourceIds.items.enum).toEqual(refs);
-    const contract = lessons.response_format.json_schema.schema.properties.units;
-    expect(contract).toMatchObject({ minItems: units.length, maxItems: units.length });
-    expect(contract.items.properties.skillId.enum).toEqual(skills.map(s => s.id));
-    expect(contract.items.properties.primaryResourceId.enum).toEqual(refs);
-    expect(JSON.parse(lessons.messages[1].content).skills).toMatchObject(
-      skills.map(s => ({ id: s.id, allowedPrimaryIds: s.resourceIds })));
+    batches.forEach((lessons, i) => {
+      const part = skills.slice(i * 3, i * 3 + 3);
+      const size = chunks[i]!.length;
+      const contract = lessons.response_format.json_schema.schema.properties.units;
+      expect(contract).toMatchObject({ minItems: size, maxItems: size });
+      expect(contract.items.properties.skillId.enum).toEqual(part.map(s => s.id));
+      expect(contract.items.properties.primaryResourceId.enum).toEqual(part.flatMap(s => s.resourceIds));
+      expect(JSON.parse(lessons.messages[1].content).skills).toMatchObject(
+        part.map(s => ({ id: s.id, allowedPrimaryIds: s.resourceIds })));
+      expect(lessons.max_tokens).toBeLessThanOrEqual(32768 - 30 * (i + 2) - (units.length - i * 9 - size) * 320);
+    });
+    if (chunks.length > 1) {
+      // One bad slot per batch. An earlier valid slot cannot be overwritten by a later response.
+      const stray = { ...units[1]!, title: "foreign overwrite" };
+      const partial = harness([reply("Notes", citations, 1), reply(outline),
+        ...chunks.map((batch, i) => reply({ units: i ? [stray, ...batch.slice(1)] : batch.slice(1) })),
+        reply({ units: chunks.map(batch => batch[0]) })]);
+      const repaired = await partial.run(role);
+      expect(repaired.candidate).toEqual(result.candidate);
+      expect(JSON.parse(partial.bodies().at(-1).messages[1].content).slots).toEqual(
+        chunks.map(batch => ({ kind: "learn", skillId: batch[0]!.skillId })));
+      expect(partial.fetch).toHaveBeenCalledTimes(chunks.length + 3);
+      if (chunks.length === 2) {
+        // A damaged envelope invalidates this batch only. The earlier lessons survive.
+        const malformed = harness([reply("Notes", citations, 2), reply(outline),
+          reply({ units: chunks[0] }), reply('{"units":['), reply({ units: chunks[1] })]);
+        const recovered = await malformed.run(role);
+        expect(recovered.candidate).toEqual(result.candidate);
+        expect(recovered.usage?.costMicros).toBe(50000);
+        expect(JSON.parse(malformed.bodies().at(-1).messages[1].content).slots)
+          .toEqual(chunks[1]!.map(({ skillId, kind }) => ({ skillId, kind })));
+      }
+    }
   });
 
   it("searches for accessible teaching and makes free alternatives explicit for each skill", async () => {
@@ -1045,7 +1114,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v7");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v8");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -1056,7 +1125,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

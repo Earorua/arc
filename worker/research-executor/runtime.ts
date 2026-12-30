@@ -128,16 +128,18 @@ export function createExecutionRuntime(
   const { site, wallNow, monoNow } = bridge(environment, overrides);
   const providerFetch = overrides.providerFetch ?? globalThis.fetch;
   if (typeof providerFetch !== "function") throw new Error("Executor runtime unavailable");
-  const provider: ResearchJobDependencies["provider"] = overrides.provider ?? Object.freeze({
-    research: (request: Parameters<ResearchJobDependencies["provider"]["research"]>[0]) => stagedResearch(request, {
+  const research = (request: Parameters<typeof stagedResearch>[0], progress?: Parameters<typeof stagedResearch>[1]["progress"]) =>
+    stagedResearch(request, {
+      progress,
       fetch: providerFetch, key: environment.OPENROUTER_API_KEY,
       maximumMicros: environment.ARC_AI_RESEARCH_MAX_COST_MICROS, monoNow, wallNow,
       onRejection: diagnostic => {
         console.warn(JSON.stringify({ event: "arc.research.provider-response-rejected", ...diagnostic }));
       },
-    }),
-  });
-  return Object.freeze({ jobs, receipts, site, provider, wallNow, monoNow });
+    });
+  const provider = overrides.provider ?? Object.freeze({ research });
+  return Object.freeze({ jobs, receipts, site, provider, wallNow, monoNow,
+    ...(!overrides.provider && { staged: { research, bucket: environment.EXECUTOR_RECEIPTS } }) });
 }
 
 export function createHttpRuntime(
