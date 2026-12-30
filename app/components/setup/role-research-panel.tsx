@@ -25,7 +25,7 @@ const issueCopy: Record<ResearchIssueCode, string> = {
 };
 const planUnchanged = "No new plan was created. Your saved plans and learning records are unchanged.";
 const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { state: "failed" }>["failureDetail"]>, string> = {
-  "outline-format": "The generated outline didn’t match the required format. " + planUnchanged,
+  "outline-format": "The outline didn’t match the required format, so Arc stopped before generating lessons. " + planUnchanged,
   "outline-skills": "Arc couldn’t confirm the skill sequence and prerequisites in the outline. " + planUnchanged,
   "missing-primary": "Arc couldn’t verify a main course for every skill in this outline. " + planUnchanged,
   "supplement-unconfirmed": "Arc couldn’t confirm that the additional search ran for the missing course. " + planUnchanged,

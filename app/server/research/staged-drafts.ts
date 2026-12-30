@@ -73,17 +73,55 @@ export function citedMaterials(annotations: ProviderCitationAnnotation[]) {
   });
 }
 
+const outlineFields = Object.keys(outlineSchema.shape);
+const outlineNames = new Map(outlineFields.map(name => [name.toLowerCase(), name]));
+outlineNames.set("prerequisite_edges", "prerequisiteEdges");
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Only change the spelling of a complete, one-to-one set of top-level names.
+// Leave missing, duplicate or extra fields intact for the strict validator.
+function normalizeOutlineFields(value: unknown) {
+  if (!isRecord(value)) return value;
+  const keys = Object.keys(value);
+  if (keys.length !== outlineFields.length || outlineFields.every(name => Object.hasOwn(value, name))) return value;
+  const normalized: Record<string, unknown> = {};
+  for (const key of keys) {
+    const name = /^[a-zA-Z_]+$/u.test(key) && outlineNames.get(key.toLowerCase());
+    if (!name || Object.hasOwn(normalized, name)) return value;
+    normalized[name] = value[key];
+  }
+  return normalized;
+}
+
+// Missing properties and wrong types both produce invalid_type. Summarize
+// only the failed root and never include untrusted names or draft content.
+function outlineRootDiagnostic(value: unknown) {
+  if (!isRecord(value)) return undefined;
+  const keys = Object.keys(value);
+  const recognized = keys.filter(key => outlineFields.includes(key)).length;
+  const child = keys.length === 1 && !recognized ? value[keys[0]!] : undefined;
+  const singleChild = child === undefined ? "none" : Array.isArray(child) ? "array"
+    : !isRecord(child) ? "scalar"
+    : outlineFields.every(name => Object.hasOwn(child, name)) ? "outline-fields" : "object";
+  return { recognized, extra: keys.length - recognized, singleChild };
+}
+
 // Unwrap only a single named envelope. Inspect the entire value first. Never
 // select between alternatives, discard siblings, flatten nested skills or invent fields.
 function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outline" | "units" | "courses"): z.output<T> {
   const raw = readBoundedResearchJson(JSON.parse(extractResearchJson(content)));
   let value = raw;
   let shape = "non-object";
-  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+  if (isRecord(raw)) {
     const keys = Object.keys(raw);
-    const wrappers = kind === "outline" ? ["outline", "arc_outline"] : kind === "courses" ? ["arc_course_links"] : ["arc_units"];
-    if (keys.length === 1 && [...wrappers, "result", "data", "output"].includes(keys[0]!)) {
-      value = (raw as Record<string, unknown>)[keys[0]!];
+    const key = keys[0];
+    const named = kind === "outline" ? key && /^(?:arc_?)?outline$/i.test(key)
+      : key === (kind === "courses" ? "arc_course_links" : "arc_units");
+    if (keys.length === 1 && key && (named || ["result", "data", "output"].includes(key))) {
+      value = raw[key];
       shape = "wrapped";
     } else if (keys.includes("properties") || keys.includes("json_schema") || keys.includes("$schema")) {
       shape = "schema-like";
@@ -93,13 +131,16 @@ function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outl
       shape = keys.length === 0 ? "empty" : "object";
     }
   }
+  if (kind === "outline") value = normalizeOutlineFields(value);
   const parsed = schema.safeParse(value);
-  if (!parsed.success) throw new DraftSchemaError(shape, parsed.error);
+  if (!parsed.success) throw new DraftSchemaError(shape, parsed.error,
+    kind === "outline" ? outlineRootDiagnostic(value) : undefined);
   return parsed.data;
 }
 
 export class DraftSchemaError extends Error {
-  constructor(readonly shape: string, readonly validation: z.ZodError) { super("Invalid research draft structure"); }
+  constructor(readonly shape: string, readonly validation: z.ZodError,
+    readonly outlineRoot?: ReturnType<typeof outlineRootDiagnostic>) { super("Invalid research draft structure"); }
 }
 
 // A source can be shared. Remove only links that cannot be used for this

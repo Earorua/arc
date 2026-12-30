@@ -675,6 +675,76 @@ describe("production staged Research", () => {
     expect(h.bodies()[1].messages[0].content).toContain('{"role":{"id":');
   });
 
+  it.each(["arcOutline", "ArcOutline", "ARC_OUTLINE", "Outline"])(
+    "accepts a single %s spelling of the outline contract without another model call", async wrapper => {
+      const { outline, units } = drafts();
+      outline.resources[0]!.estimatedMinutes = 2400;
+      const h = harness([discovery(), reply({ [wrapper]: outline }), reply({ units })]);
+      const result = await h.run();
+      expect(h.fetch).toHaveBeenCalledTimes(3);
+      expect(result.usage).toMatchObject({ costMicros: 30000, webSearchRequests: 3 });
+      expect(result.candidate?.resources[0]?.estimatedMinutes).toBe(2400);
+      expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    });
+
+  it("accepts lossless outline field casing changes without guessing missing fields", async () => {
+    const { outline, units } = drafts();
+    const input = { Role: outline.role, Skills: outline.skills, Prerequisite_Edges: outline.prerequisiteEdges,
+      Stages: outline.stages, Resources: outline.resources };
+    const h = harness([discovery(), reply(input), reply({ units })]);
+    const result = await h.run();
+    expect(result.candidate?.role).toEqual(outline.role);
+    expect(result.candidate?.prerequisiteEdges).toEqual(outline.prerequisiteEdges);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("separates missing fields, unexpected containers and wrong types without logging their contents", async () => {
+    const { outline } = drafts();
+    const bogus = { role: false, skills: {}, prerequisiteEdges: 1, resources: null, stages: false };
+    for (const [input, root] of [
+      [{ "private-key": outline }, { recognized: 0, extra: 1, singleChild: "outline-fields" }],
+      [{ "private-key": { summary: "private-text" } }, { recognized: 0, extra: 1, singleChild: "object" }],
+      [{ ...bogus, "private-key": 0 }, { recognized: 5, extra: 1, singleChild: "none" }],
+    ] as const) {
+      const h = harness([discovery(), reply(input)]);
+      h.warn.mockClear();
+      await expect(h.run()).rejects.toMatchObject({ draftFailure: "outline-format", retryable: false, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+      const line = String(h.warn.mock.calls[0]![0]);
+      expect(line).not.toMatch(/private-|Data Product|https:|synthetic-staged-key/);
+      expect(JSON.parse(line)).toMatchObject({ shape: "object", outlineRoot: root,
+        diagnostic: { truncated: false, issues: [{ path: "$", code: "unrecognized-keys" },
+          ...["prerequisiteEdges", "resources", "role", "skills", "stages"].map(path => ({ path, code: "invalid-type" }))] } });
+    }
+  });
+
+  it("never merges outline aliases, drops siblings or fabricates missing sections", async () => {
+    const { outline } = drafts();
+    for (const input of [{ arcOutline: outline, status: "failed" }, { arcOutline: { outline } },
+      { arcOutline: { ...outline, resources: undefined } }, { ...outline, Role: outline.role },
+      { ...outline, role: undefined, Role: outline.role, Prerequisite_Edges: [] },
+      { ...outline, role: undefined, "r_o_l_e": outline.role }, { ...outline, role: undefined, ROLE: "private" },
+      { arcOutline: { ...outline, skills: [] } }, { arcOutline: { ...outline, unknown: 1 } },
+      { arcOutline: { ...outline, role: { ...outline.role, name: "<script>unsafe</script>" } } }]) {
+      const h = harness([discovery(), reply(input)]);
+      await expect(h.run()).rejects.toMatchObject({ code: "invalid-transport", retryable: false, usage: { costMicros: 20000 } });
+      expect(h.fetch).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it.each(["citation", "access", "graph"] as const)("checks %s after normalizing a complete outline", async reason => {
+    const { outline } = drafts();
+    if (reason === "citation") outline.resources[0]!.id = "ref-99";
+    if (reason === "access") outline.resources[0]!.cost = outline.resources[1]!.cost = "paid";
+    if (reason === "graph") outline.prerequisiteEdges.push({ skillId: "data-modeling", prerequisiteSkillId: "experimentation" });
+    const { prerequisiteEdges, ...fields } = outline;
+    const h = harness([discovery(), reply({ arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } })]);
+    await expect(h.run()).rejects.toMatchObject({ draftFailure: reason === "graph" ? "outline-skills"
+      : reason === "access" ? "missing-free-alternative" : "source-citation", retryable: false, usage: { costMicros: 20000 } });
+    expect(h.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("distinguishes a schema echo from an empty outline without logging untrusted keys", async () => {
     const invalid = { type: "object", properties: { "private-extra": { type: "string" } }, required: ["private-extra"] };
     const h = harness([discovery(), reply(invalid)]);

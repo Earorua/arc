@@ -5,14 +5,16 @@ import { createResearchPublicFixture } from "../helpers/research-public-fixture"
 import { discovery, drafts, reply } from "../fixtures/research/staged-responses";
 import { sweepResearchProgress } from "../../worker/research-executor/research-progress";
 
-async function fixture() {
+async function fixture(alias = false) {
   const { outline, units } = drafts();
   const extra = { ...outline.skills[1]!, id: "measurement", name: "Measurement" };
   outline.skills.push(extra);
   outline.stages.at(-1)!.skillIds.push(extra.id);
   const final = units.filter(u => u.skillId === outline.skills[1]!.id)
     .map(u => ({ ...u, skillId: extra.id, title: "Measurement " + u.kind }));
-  const responses = [discovery(), reply(outline), reply({ units }), reply({ units: final })];
+  const { prerequisiteEdges, ...fields } = outline;
+  const plan = alias ? { arcOutline: { ...fields, prerequisite_edges: prerequisiteEdges } } : outline;
+  const responses = [discovery(), reply(plan), reply({ units }), reply({ units: final })];
   const fetch = vi.fn<typeof globalThis.fetch>(async () => responses.shift()!);
   const f = await createResearchPublicFixture({ stagedFetch: fetch });
   try {
@@ -26,8 +28,8 @@ async function fixture() {
   } catch (error) { await f.dispose(); throw error; }
 }
 
-it("recovers a verified outline and first lesson batch across restarts, settling each stage once", async () => {
-  const { f, fetch, step, jobId, list, mutation } = await fixture();
+it.each([false, true])("recovers a verified outline and first lesson batch across restarts, settling each stage once (alias %s)", async alias => {
+  const { f, fetch, step, jobId, list, mutation } = await fixture(alias);
   try {
     for (let turn = 0; turn < 3; turn++) {
       expect(await step(turn)).toBe("saved-v8");

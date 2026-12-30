@@ -209,7 +209,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         else if (error instanceof SyntaxError) diagnostic = buildResearchCandidateDiagnostic("json-syntax");
       } catch { /* Preserve the original failure and the accumulated charge. */ }
       warn({ stage, reason, calls, diagnostic, lesson: error instanceof LessonError ? error.lesson : undefined,
-        shape: error instanceof DraftSchemaError ? error.shape : undefined });
+        shape: error instanceof DraftSchemaError ? error.shape : undefined,
+        outlineRoot: error instanceof DraftSchemaError ? error.outlineRoot : undefined });
     }
     throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure,
       failureSkill: error instanceof DraftError ? error.skill : undefined });

@@ -50,6 +50,7 @@ describe("RoleResearchPanel", () => {
     } })} />);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(expected);
+    if (failureDetail === "outline-format") expect(alert).toHaveTextContent(/before generating lessons/i);
     expect(alert).toHaveTextContent(/no new plan was created/i);
     expect(alert).not.toHaveTextContent(/invalid-transport|OpenRouter|D1|JSON|workflow/i);
     expect(screen.queryByRole("button", { name: "Retry research" })).not.toBeInTheDocument();
