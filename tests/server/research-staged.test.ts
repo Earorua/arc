@@ -300,7 +300,13 @@ describe("production staged Research", () => {
     expect(plan.messages[0].content).toContain("empty resourceIds");
     expect(JSON.parse(local.messages[1].content).skills).toHaveLength(1);
     expect(search.tool_choice).toBe("required");
-    expect(update.response_format).toEqual(local.response_format);
+    for (const [body, refs] of [[local, ["ref-3", "ref-4"]], [update, ["ref-7"]]]) {
+      expect(body.response_format.json_schema).toMatchObject({ name: "arc_course_links", strict: true });
+      const additions = body.response_format.json_schema.schema.properties.additions;
+      expect(additions.maxItems).toBe(1);
+      expect(additions.items.properties.skillId.enum).toEqual([skill.id]);
+      expect(additions.items.properties.resource.properties.id.enum).toEqual(refs);
+    }
     expect(JSON.parse(lessons.messages[1].content).skills[1].resourceIds).toEqual(["ref-7"]);
     expect(JSON.parse(fix.messages[1].content).slots).toHaveLength(1);
     expect(result.candidate!.skills[1]!.resourceIds).toEqual(["ref-7"]);
@@ -444,6 +450,55 @@ describe("production staged Research", () => {
     } finally { await f.dispose(); }
   }, 30000);
 
+  // Exercise different skill graphs and citation counts without calling a model.
+  it.each([
+    { role: "Copy Editor", topics: ["Style", "Fact checking"] },
+    { role: "Logistics Planner", topics: ["Demand", "Lead times", "Stock", "Routing", "Dispatch"] },
+    { role: "云平台工程师", topics: ["Networks", "Access", "Storage", "Compute", "Costs", "Monitoring", "Backups", "Recovery"] },
+  ])("bounds the first draft to the actual skills and citations for $role", async ({ role, topics }) => {
+    const seed = drafts();
+    const skills = topics.map((name, i) => ({
+      ...seed.outline.skills[0]!, id: "skill-" + (i + 1), name, category: "foundations",
+      why: "Apply " + name + " to a realistic assignment.",
+      masteryCriteria: ["Explain a trade-off in " + name, "Evaluate an example of " + name],
+      resourceIds: ["ref-" + (i + 1)],
+    }));
+    const resources = skills.map(s => ({ ...seed.outline.resources[0]!, id: s.resourceIds[0],
+      format: "course", title: s.name + " in practice" }));
+    const citations = resources.map(r => ({ ...validAnnotations[0]!, title: r.title,
+      url: "https://ocw.mit.edu/courses/synthetic-" + r.id + "/" }));
+    const outline = {
+      role: { id: "sample-role", name: role, summary: "Practice the core tasks of a " + role + " independently." },
+      skills, resources,
+      prerequisiteEdges: skills.slice(1).map((s, i) => ({ skillId: s.id, prerequisiteSkillId: skills[i]!.id })),
+      stages: [{ id: "practice", name: "Practice", weeks: skills.length, outcome: "Demonstrate all skills in one project.",
+        skillIds: skills.map(s => s.id) }],
+    };
+    const units = skills.flatMap(s => (["learn", "calibrate", "reinforce"] as const).map(kind => {
+      const task = kind + " " + s.name + " in a case study";
+      return { skillId: s.id, kind, title: task, primaryResourceId: s.resourceIds[0], objective: task, whyNow: s.why,
+        steps: [{ minutes: 40, label: task }], buildTask: task, completionCriteria: s.masteryCriteria,
+        proofRequirement: "Submit the annotated case study.", rubric: ["Shows and justifies the decision."] };
+    }));
+    const h = harness([reply("Course notes", citations, 2), reply(outline), reply({ units: units.reverse() })]);
+    const result = await h.run(role);
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+    const [search, plan, lessons] = h.bodies();
+    expect(JSON.parse(search.messages[1].content).role).toBe(role);
+    expect(search.messages[0].content).not.toContain(role);
+    const refs = resources.map(r => r.id);
+    const fields = plan.response_format.json_schema.schema.properties;
+    expect(fields.resources.items.properties.id.enum).toEqual(refs);
+    expect(fields.skills.items.properties.resourceIds.items.enum).toEqual(refs);
+    const contract = lessons.response_format.json_schema.schema.properties.units;
+    expect(contract).toMatchObject({ minItems: units.length, maxItems: units.length });
+    expect(contract.items.properties.skillId.enum).toEqual(skills.map(s => s.id));
+    expect(contract.items.properties.primaryResourceId.enum).toEqual(refs);
+    expect(JSON.parse(lessons.messages[1].content).skills).toMatchObject(
+      skills.map(s => ({ id: s.id, allowedPrimaryIds: s.resourceIds })));
+  });
+
   it("searches for accessible teaching and makes free alternatives explicit for each skill", async () => {
     const { outline, units } = drafts();
     const h = harness([discovery(), reply(outline), reply({ units })]);
@@ -453,6 +508,8 @@ describe("production staged Research", () => {
     expect(search.messages[0].content).toContain("hci.stanford.edu");
     expect(plan.messages[0].content).toContain("hci.stanford.edu");
     expect(search.messages[0].content).toContain("free trials");
+    expect(search.messages[0].content).not.toMatch(/For UX|Stanford CS147|MIT OpenCourseWare 6\.831/iu);
+    expect(search.messages[0].content).toContain("synonyms");
     expect(plan.messages[0].content).toContain("purpose=alternative");
     expect(plan.messages[0].content).toContain("cost=free");
     expect(plan.messages[0].content).toContain("same skill");
@@ -484,6 +541,10 @@ describe("production staged Research", () => {
     expect(schema.properties.stages.items.properties.skillIds.type).toBe("array");
     expect(schema.properties.resources.items.properties).not.toHaveProperty("url");
     expect(lessons.response_format.json_schema.schema.required).toEqual(["units"]);
+    const first = lessons.response_format.json_schema.schema.properties.units;
+    expect(first).toMatchObject({ minItems: 9, maxItems: 9 });
+    expect(first.items.properties.primaryResourceId.enum).toEqual(["ref-1", "ref-3", "ref-5"]);
+    expect(JSON.parse(lessons.messages[1].content).skills[0].allowedPrimaryIds).toEqual(["ref-1"]);
     expect(patch.response_format.json_schema.schema.properties.units).toMatchObject({ minItems: 1, maxItems: 1 });
     const required = patch.response_format.json_schema.schema.properties.units.items;
     expect(required.required).toEqual(lessons.response_format.json_schema.schema.properties.units.items.required);
@@ -670,6 +731,27 @@ describe("production staged Research", () => {
       expect(f.workflowCreates()).toBe(1);
     } finally { await f.dispose(); }
   }, 30000);
+
+  it("discards an off-outline first draft lesson without losing the verified lessons", async () => {
+    const { outline, units } = drafts();
+    const stray = { ...units[0], skillId: "stray-skill", title: "Untrusted off-outline lesson" };
+    const h = harness([discovery(), reply(outline), reply({ units: [stray, ...units.slice(1)] }),
+      reply({ units: [units[0]] })]);
+    const result = await h.run();
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+    const correction = h.bodies()[3].messages[1].content;
+    expect(correction).not.toMatch(/stray-skill|off-outline/);
+    expect(JSON.parse(correction).slots).toEqual([{ skillId: units[0]!.skillId, kind: units[0]!.kind }]);
+    expect(result.candidate!.unitTemplates.map(u => u.title).sort()).toEqual(units.map(u => u.title).sort());
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it("stops without a paid correction when no lesson belongs to the outline", async () => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units: units.map(u => ({ ...u, skillId: "stray" })) })]);
+    await expect(h.run()).rejects.toMatchObject({ code: "invalid-transport", charged: true, retryable: false });
+    expect(h.fetch).toHaveBeenCalledTimes(3);
+  });
 
   it("keeps the first valid authored slot and only requests the missing one after a duplicate", async () => {
     const { outline, units } = drafts();
@@ -963,7 +1045,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v6");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v7");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -974,7 +1056,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

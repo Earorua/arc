@@ -11,29 +11,39 @@ import { extractResearchJson } from "./research-content";
 // change the target of a citation, or invent the reverse links or evidence.
 // Only the intermediate outline can have an empty link list for a skill.
 // The final candidate, graph, access and publisher checks still apply.
-export const outlineSchema = researchCandidateSchema.pick({
-  role: true, prerequisiteEdges: true, stages: true,
-}).extend({
-  skills: researchCandidateSchema.shape.skills.element.extend({
-    resourceIds: z.array(researchCandidateSchema.shape.skills.element.shape.resourceIds.element).max(32),
-  }).array().min(1).max(64),
-  resources: z.array(researchCandidateResourceSchema.omit({ url: true, provider: true, skillIds: true })).min(1).max(50),
-});
+type Sources = ReturnType<typeof citedMaterials>;
+
+export function outlineRequestSchema(sources?: Sources) {
+  const ref = sources ? z.enum(sources.map(s => s.id)) : researchCandidateResourceSchema.shape.id;
+  const resourceLimit = Math.min(sources?.length ?? 50, 50);
+  return researchCandidateSchema.pick({ role: true, prerequisiteEdges: true, stages: true }).extend({
+    skills: researchCandidateSchema.shape.skills.element.extend({
+      resourceIds: z.array(ref).max(Math.min(resourceLimit, 32)),
+    }).array().min(1).max(64),
+    resources: z.array(researchCandidateResourceSchema.omit({ url: true, provider: true, skillIds: true })
+      .extend({ id: ref })).min(1).max(resourceLimit),
+  });
+}
+// Keep parsing independent of provider enforcement. Check every returned ID
+// against the actual citations and the graph, even with strict output enabled.
+const outlineSchema = outlineRequestSchema();
 const courseSchema = outlineSchema.shape.resources.element.extend({
   purpose: z.enum(["primary"]), sourceTier: z.enum(["primary", "institutional"]),
   format: z.enum(["course", "guide", "practice"]),
 });
-export const courseLinksSchema = z.object({
-  additions: z.array(z.object({
-    skillId: researchCandidateSchema.shape.skills.element.shape.id, resource: courseSchema,
-  }).strict()).max(64),
-}).strict();
+export function courseRequestSchema(input?: RepairInputs) {
+  const skillId = input ? z.enum(input.skills.map(s => s.id)) : researchCandidateSchema.shape.skills.element.shape.id;
+  const resource = input ? courseSchema.extend({ id: z.enum(input.sources.map(s => s.id)) }) : courseSchema;
+  return z.object({
+    additions: z.array(z.object({ skillId, resource }).strict()).max(input?.skills.length ?? 64),
+  }).strict();
+}
+const courseLinksSchema = courseRequestSchema();
 
 const lessonSchema = researchCandidateUnitTemplateSchema.omit({
   id: true, alternativeResourceIds: true, checkpoints: true, estimatedMinutes: true, steps: true,
 }).extend({ steps: z.array(researchCandidateUnitStepSchema.omit({ id: true })
   .extend({ minutes: z.number().int().min(1).max(60) })).min(1).max(12) });
-export const lessonsSchema = z.object({ units: z.array(lessonSchema).min(1).max(192) }).strict();
 const envelope = z.object({ units: z.array(z.unknown()).max(192) }).strict();
 const slotSchema = lessonSchema.pick({ skillId: true, kind: true });
 type Slot = z.infer<typeof slotSchema>;
@@ -114,7 +124,6 @@ function filterAccess(skills: Outline["skills"], resources: Outline["resources"]
   return { skills: kept, resources: used };
 }
 
-type Sources = ReturnType<typeof citedMaterials>;
 type Draft = z.infer<typeof outlineSchema>;
 
 function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitationAnnotation[], observedAt: string) {
@@ -268,18 +277,18 @@ function checkpoints(id: string, steps: ResearchCandidateUnitTemplate["steps"]) 
 type LessonIssue = { reason: ResearchLessonFailure; fields?: string[] };
 type Correction = Slot & LessonIssue & { allowedPrimaryIds: string[] };
 const key = (slot: Slot) => slot.skillId + "/" + slot.kind;
-const primaryIds = (outline: Outline, skillId: string) => outline.resources
+export const primaryIds = (outline: Outline, skillId: string) => outline.resources
   .filter(r => r.purpose === "primary" && r.skillIds.includes(skillId)).map(r => r.id);
 
 // Bound generation to the requested lesson count and known IDs. The server
 // also checks each exact skill/kind/source combination before accepting it.
-export function correctionSchema(corrections: Correction[]) {
+export function lessonRequestSchema(slots: Slot[], primaryResourceIds: string[]) {
   const items = lessonSchema.extend({
-    skillId: z.enum([...new Set(corrections.map(c => c.skillId))]),
-    kind: z.enum([...new Set(corrections.map(c => c.kind))]),
-    primaryResourceId: z.enum([...new Set(corrections.flatMap(c => c.allowedPrimaryIds))]),
+    skillId: z.enum([...new Set(slots.map(s => s.skillId))]),
+    kind: z.enum([...new Set(slots.map(s => s.kind))]),
+    primaryResourceId: z.enum([...new Set(primaryResourceIds)]),
   });
-  return lessonsSchema.extend({ units: z.array(items).length(corrections.length) });
+  return z.object({ units: z.array(items).length(slots.length) }).strict();
 }
 
 export class LessonError extends DraftError {
@@ -333,9 +342,12 @@ export async function authorUnits(outline: Outline,
         continue;
       }
       const identity = key(slot.data);
-      // Keep the first valid initial lesson. A correction must never overwrite it.
-      if (!corrections && accepted.has(identity)) continue;
-      if (!pending.has(identity)) reject({ reason: "lesson-slot" });
+      // Ignore unknown or already accepted slots on the first pass. Nothing
+      // from them is forwarded. Only missing, real slots can enter the one patch.
+      if (!pending.has(identity)) {
+        if (corrections) reject({ reason: "lesson-slot" });
+        continue;
+      }
       const result = buildUnit(raw, outline, indices.get(identity)!);
       if ("reason" in result) {
         if (corrections) reject(result, slot.data);

@@ -35,11 +35,15 @@ Before lesson generation, the executor checks publisher and citation evidence fo
 
 If an otherwise valid outline lacks a primary course for a skill, Arc first checks unused teaching citations from the original search. It requests additions only for skills with gaps. If gaps remain, one additional web search targets just those skills and their mastery criteria. The same publisher, citation and access checks apply. Arc can append a verified primary course, but cannot replace approved links, promote a reference, change prices or edit the skill graph. Each addition must pass the full outline checks before lesson generation. Conflicting evidence, malformed corrections and uncovered skills stop publication.
 
-New staged jobs use the `research-staged-v6` prompt with the existing `staged-v1` pipeline setting. Versions 1 through 6 all require fresh search and cited sources. When upgrading the already staged pipeline, drain active work and update the compatible site reader before the executor as described in [billing recovery](operations/research-billing-reconciliation.md).
+New staged jobs use the `research-staged-v7` prompt with the existing `staged-v1` pipeline setting. Versions 1 through 7 all require fresh search and cited sources. When upgrading the already staged pipeline, drain active work and update the compatible site reader before the executor as described in [billing recovery](operations/research-billing-reconciliation.md).
 
 For outline, course addition, lesson and partial lesson requests the system message and the strict response format share a single schema derived from the server validator. Input `targetRole` is a title. Output `role` has an ID, name and summary. Skills belong in the top-level list, stages link to them by ID, and prerequisite edges form a separate list. The executor checks the full response for unsafe content before unwrapping at most one single-key object (`outline` or `arc_outline` for outlines, `arc_course_links` for additions, `arc_units` for lessons, `result`, `output` or `data` for any of these). The inner draft must pass the same strict checks as a direct response. An ambiguous outline or a gap that remains after repair stops before lesson generation. No extra model call is made to unwrap a draft. On a schema rejection the stage warning includes up to 16 unique, allowlisted field paths and error codes. The log distinguishes schema-like objects, echoed input and wrapped drafts without recording private values or unknown key names.
 
-If some lessons pass, the executor keeps the first valid lesson for each requested skill and activity. It can ask once for just the remaining lessons. The correction lists each missing or rejected activity, the reason, any recognized invalid field names and the approved primary course IDs for that skill. The correction schema limits the number of lessons and the allowed IDs and activities. The server checks each combination again. It rejects duplicate or unrelated corrections, long lessons that cannot be divided into 30–60 minute sessions at step boundaries and courses assigned to the wrong skill. Only the server attaches verified free alternatives. A correction cannot search again, change the outline or overwrite an accepted lesson.
+Search across roles follows the same instructions. It uses practical tasks, skill names and synonyms from course syllabi. The approved teaching pages remain available for any relevant skill. The outline request limits resource IDs to the citations that survived publisher filtering. Each course repair request lists only that round's uncovered skills and eligible unused sources.
+
+The first lesson request specifies exactly three activities per skill, the expected skill IDs and eligible primary IDs. It includes each skill's approved primary IDs so that shared materials and alternatives stay distinct. The executor checks the exact pairing independently. It discards unrelated first-pass lessons and stops if no requested lesson passed.
+
+If some lessons pass, the executor keeps the first valid lesson for each requested skill and activity. It can ask once for just the remaining lessons. The correction lists each missing or rejected activity, the reason, any recognized invalid field names and the approved primary course IDs for that skill. The correction schema specifies the exact number of remaining lessons and limits the allowed IDs and activities. The server checks each combination again. It rejects duplicate or unrelated corrections, long lessons that cannot be divided into 30–60 minute sessions at step boundaries and courses assigned to the wrong skill. Only the server attaches verified free alternatives. A correction cannot search again, change the outline or overwrite an accepted lesson.
 
 An outline can fail before the site receives a full candidate. The executor can attach a bounded reason for outline format, skill relationships, source evidence or lesson content to a non-retryable validation failure with verified search usage. The site preserves the original accounting code and stores the specific reason on the failed run. Clients sending `x-arc-research-draft-detail` version 3 or 4 can distinguish a missing primary course, an unconfirmed supplemental search, an invalid course correction, a citation mismatch, insufficient authority and a search without approved sources. For a coverage failure, the owner may also see one affected skill from the verified failure receipt. Earlier clients receive no skill label. Versions 1 and 2 use `source-evidence` for the new failures. Version 2 also distinguishes `unverified-free-access` from `missing-free-alternative`. Clients without a supported detail header receive no draft hint. Older receipts retain their original meaning. The collapsed details show a stable Research ID for the run and a separate Request ID for the latest HTTP response. Deploy the reader first and retain it for recovery if the executor is rolled back.
 
@@ -48,3 +52,34 @@ Version 4 also distinguishes missing lessons, malformed lesson data, course mism
 All stages share the 20-minute deadline, 32,768 output tokens and existing per-job spending limit. The initial search can use seven searches and 35 results. The supplemental search can use three searches and 15 results. A complete first draft needs three model requests. Two course corrections, one additional search and one lesson correction can raise this to seven. Usage from the provider is summed in one receipt. An uncertain charge stays unknown. A failed search, invalid outline, entirely unusable lesson set or invalid patch stops the job without a whole-job retry. The site checks the search evidence and full package again before publication. Previously saved plans stay unchanged.
 
 Run `node node_modules/vitest/vitest.mjs run tests/server/research-staged.test.ts` for the offline staged provider and Workflow recovery tests. These use synthetic responses and do not measure live search quality.
+
+## Measuring reliability across roles
+
+Compare completed attempts within the same prompt version and observation window. Report the counts before rates. The first-attempt breakdown excludes explicit linked retries. Repeated submissions for one role can still skew the attempt count, so compare distinct roles as well. A role may have both a success and a failure. A ready package indicates a usable Research result. Track plan saves separately.
+
+For an authorized, read-only review of the Site database, bind the two Unix timestamps in milliseconds, start inclusive and end exclusive. This query returns aggregate counts only. The admitted completion rate is `ready / completed` where `completed > 0`. Report outstanding and pre-admission outcomes separately. Keep cache hits and runs without a Site execution out of the admitted sample.
+
+```sql
+WITH attempts AS (
+  SELECT json_extract(e.validation_context_json, '$.promptVersion') AS version,
+         CASE WHEN e.close_reason = 'cached' THEN 'cached'
+              WHEN e.admitted_at IS NOT NULL THEN 'admitted'
+              ELSE coalesce(e.close_reason, 'pending') END AS admission,
+         CASE WHEN r.retry_of_run_id IS NULL THEN 'initial' ELSE 'retry' END AS attempt,
+         r.state, r.normalized_role_key AS role_key
+  FROM research_runs r JOIN research_site_executions e ON e.run_id = r.id
+  WHERE r.created_at >= ?1 AND r.created_at < ?2
+)
+SELECT version, admission, attempt, count(*) AS requests,
+       count(*) FILTER (WHERE state IN ('ready', 'failed', 'needs-review')) AS completed,
+       count(*) FILTER (WHERE state = 'ready') AS ready,
+       count(*) FILTER (WHERE state = 'failed') AS failed,
+       count(*) FILTER (WHERE state = 'needs-review') AS needs_review,
+       count(DISTINCT role_key) AS roles,
+       count(DISTINCT role_key) FILTER (WHERE state = 'ready') AS roles_ready,
+       count(DISTINCT role_key) FILTER (WHERE state = 'failed') AS roles_failed
+FROM attempts GROUP BY version, admission, attempt
+ORDER BY version, admission, attempt;
+```
+
+Keep a fixed mix of role families, languages, skill counts and course availability when comparing versions. Include missing citations, paid courses without free alternatives, shared courses, mislabeled skills, duplicates and incomplete lessons in offline fixtures. Check that recovery retains verified work and refuses unsupported material. Use broader live samples to assess retrieval quality and record source, outline, lesson and provider failures separately when the evidence permits. A generic transport failure alone does not establish a network outage.
