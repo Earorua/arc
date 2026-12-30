@@ -185,6 +185,7 @@ describe("admin health contract", () => {
     };
     const response = await createAdminHealthHandler({
       requireUser: async () => ({ id: "admin-id", name: "Admin", email: "admin@example.com" }),
+      isVerifiedAccount: async () => true,
       environment: { ARC_ADMIN_EMAILS: "admin@example.com" },
       repository: { getHealthSnapshot: async () => unsafe as never },
       createRequestId: () => "request-admin-health",

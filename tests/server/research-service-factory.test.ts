@@ -74,6 +74,74 @@ function setup(changes: ResearchProductionEnvironment = {}) {
 }
 
 describe("production Research factory remote integration", () => {
+  const admin = {
+    ARC_AI_USER_DAILY_QUOTA: "1",
+    ARC_ADMIN_EMAILS: "Owner-A@example.test,owner-b@example.test",
+    ARC_RESEARCH_UNLIMITED_ADMIN: JSON.stringify({ userId: "owner-a", email: "Owner-A@example.test" }),
+  };
+  async function useDailySlot(s: ReturnType<typeof setup>, userId: string) {
+    const startMs = Date.parse("2026-09-15T00:00:00.000Z");
+    const slot = await s.f.quota.admitResearch({ userId, purpose: "role-research", idempotencyKey: "accepted-slot",
+      units: 1, dailyQuota: 1, period: { startMs, endMs: startMs + 86_400_000 } });
+    if (!slot.allowed) throw new Error("Expected a prior slot");
+    await s.f.quota.finalize(slot.reservationId, "accepted", 1);
+  }
+
+  it("lets only the verified pinned administrator retry after using the daily slot, with accounting intact", async () => {
+    const s = setup({ ...admin, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_RESEARCH_UNLIMITED_ADMIN: undefined });
+    s.f.db.database.exec("UPDATE users SET email_verified=1");
+    await useDailySlot(s, "owner-a");
+    const denied = await s.factory.createNewCallService()!.start("owner-a", input, gate);
+    expect(denied).toMatchObject({ failureDetail: "daily-quota", retryable: true });
+    expect(s.bridgeFetch).not.toHaveBeenCalled();
+    const before = readResearchProductionConfiguration(s.environment);
+    s.environment.ARC_RESEARCH_UNLIMITED_ADMIN = admin.ARC_RESEARCH_UNLIMITED_ADMIN;
+    expect(readResearchProductionConfiguration(s.environment)).toEqual(before);
+    const service = s.factory.createNewCallService()!;
+    const retry = () => service.retry("owner-a", denied.id, "after-quota-change", gate);
+    const view = await retry();
+    expect(view).toMatchObject({ state: "queued", backgroundAccepted: true });
+    expect(await retry()).toEqual(view);
+    expect(s.bridgeFetch).toHaveBeenCalledOnce();
+    expect(s.f.readCounts()).toMatchObject({ quotaLedger: 3, aiBudgetReservations: 1 });
+    expect((await s.f.executions.read("owner-a", view.id))?.policy.userDailyQuota).toBe(1);
+    expect(JSON.stringify([view, before])).not.toMatch(/example\.test|owner-a|unlimited/i);
+  });
+
+  it.each([
+    ["ordinary account", "owner-b", { ARC_ADMIN_EMAILS: "owner-a@example.test" }, 1],
+    ["other administrator", "owner-b", {}, 1],
+    ["unverified account", "owner-a", {}, 0],
+    ["revoked administrator", "owner-a", { ARC_ADMIN_EMAILS: "owner-b@example.test" }, 1],
+    ["invalid grant", "owner-a", { ARC_RESEARCH_UNLIMITED_ADMIN: "*" }, 1],
+    ["wrong administrator email", "owner-a", { ARC_RESEARCH_UNLIMITED_ADMIN: JSON.stringify({ userId: "owner-a", email: "owner-b@example.test" }) }, 1],
+  ] as const)("preserves the daily cap for %s", async (_, userId, overrides, verified) => {
+    const s = setup({ ...admin, ...overrides });
+    s.f.db.database.prepare("UPDATE users SET email_verified=?1").run(verified);
+    await useDailySlot(s, userId);
+    const result = await s.factory.createNewCallService()!.start(userId, input, gate);
+    expect(result).toMatchObject({ state: "failed", failureDetail: "daily-quota" });
+    expect(s.f.readCounts()).toMatchObject({ quotaLedger: 2, aiBudgetReservations: 0 });
+    expect(s.bridgeFetch).not.toHaveBeenCalled();
+  });
+
+  it.each(["budget", "rate", "cohort"])("retains the %s guard for an unlimited administrator", async kind => {
+    const s = setup({ ...admin, ARC_AI_SITE_DAILY_BUDGET_MICROS: "5000000" });
+    s.f.db.database.exec("UPDATE users SET email_verified=1");
+    await useDailySlot(s, "owner-a");
+    if (kind === "budget") {
+      const other = await s.f.createRemote("owner-b", { maximumMicros: 5_000_000, dailyBudgetMicros: 5_000_000 });
+      const cost = await s.f.budget.reserveRemote(s.f.budgetCommand(other.execution));
+      if (!cost.allowed) throw new Error("Expected an earlier reservation");
+      await s.f.budget.settle("owner-b", cost.reservation.id, { kind: "unknown" });
+    }
+    const result = await s.factory.createNewCallService()!.start("owner-a", input, {
+      cohortEnabled: kind !== "cohort", rateAllowed: kind !== "rate",
+    });
+    expect(result).toMatchObject({ state: "failed", failureDetail: kind === "budget" ? "site-budget" : "start-blocked" });
+    expect(s.bridgeFetch).not.toHaveBeenCalled();
+  });
+
   it("rejects private mode without its binding before admission despite a legacy fetch override", () => {
     const s = setup();
     Object.assign(s.environment, { ARC_AI_RESEARCH_BRIDGE_TRANSPORT: "service-binding-v1" });

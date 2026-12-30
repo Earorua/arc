@@ -3,6 +3,7 @@ import { getD1 } from "../../../../db/d1";
 import { D1AdminRepository } from "../../../server/admin/d1-admin-repository";
 import {
   readAdminPolicy,
+  readUnlimitedResearchAdmin,
   readResearchRuntimePolicy,
   type AdminEnvironment,
 } from "../../../server/admin/policy";
@@ -16,6 +17,7 @@ import { apiError, apiJson } from "../../../server/http/api-response";
 export type AdminHealthRouteDependencies = {
   requireUser: (headers: Headers) => Promise<ArcUser>;
   environment: AdminEnvironment;
+  isVerifiedAccount: (userId: string, email: string) => Promise<boolean>;
   repository: AdminRepository;
   createRequestId?: () => string;
 };
@@ -25,7 +27,11 @@ export function createAdminHealthHandler(deps: AdminHealthRouteDependencies) {
     const requestId = (deps.createRequestId ?? (() => crypto.randomUUID()))();
     try {
       const user = await deps.requireUser(request.headers);
-      if (!readAdminPolicy(deps.environment).allows(user.email)) {
+      const email = user.email.trim().toLowerCase();
+      const grant = readUnlimitedResearchAdmin(deps.environment);
+      const pinned = grant?.email === email;
+      if (!readAdminPolicy(deps.environment).allows(email) || (pinned && grant.userId !== user.id)
+        || !await deps.isVerifiedAccount(user.id, email)) {
         return apiError("FORBIDDEN", "This Arc account cannot access operations.", 403, requestId);
       }
       const health = await deps.repository.getHealthSnapshot();
@@ -36,7 +42,7 @@ export function createAdminHealthHandler(deps: AdminHealthRouteDependencies) {
           enabled: health.ai.enabled && readResearchRuntimePolicy(deps.environment).enabled,
         },
       });
-      return apiJson({ health: effectiveHealth }, requestId, {
+      return apiJson({ health: effectiveHealth, ...(pinned && { unlimitedDailyResearch: true }) }, requestId, {
         headers: { "Cache-Control": "private, no-store" },
       });
     } catch (error) {
@@ -51,26 +57,10 @@ export function createAdminHealthHandler(deps: AdminHealthRouteDependencies) {
 function productionDependencies(): AdminHealthRouteDependencies {
   return {
     requireUser: (headers) => requireArcUser(headers),
-    environment: {
-      ARC_ADMIN_EMAILS: env.ARC_ADMIN_EMAILS,
-      ARC_ENVIRONMENT: env.ARC_ENVIRONMENT,
-      BETTER_AUTH_URL: env.BETTER_AUTH_URL,
-      ARC_AI_ENABLED: env.ARC_AI_ENABLED,
-      ARC_AI_RESEARCH_ENABLED: env.ARC_AI_RESEARCH_ENABLED,
-      ARC_AI_USER_DAILY_QUOTA: env.ARC_AI_USER_DAILY_QUOTA,
-      ARC_AI_RATE_LIMIT_PER_MINUTE: env.ARC_AI_RATE_LIMIT_PER_MINUTE,
-      ARC_AI_MODEL_RESEARCH: env.ARC_AI_MODEL_RESEARCH,
-      ARC_AI_MODEL_ECONOMY: env.ARC_AI_MODEL_ECONOMY,
-      ARC_AI_RESEARCH_TIMEOUT_MS: env.ARC_AI_RESEARCH_TIMEOUT_MS,
-      ARC_AI_REPAIR_TIMEOUT_MS: env.ARC_AI_REPAIR_TIMEOUT_MS,
-      ARC_AI_RESEARCH_CACHE_DAYS: env.ARC_AI_RESEARCH_CACHE_DAYS,
-      ARC_AI_SITE_DAILY_BUDGET_MICROS: env.ARC_AI_SITE_DAILY_BUDGET_MICROS,
-      ARC_AI_SITE_MONTHLY_BUDGET_MICROS: env.ARC_AI_SITE_MONTHLY_BUDGET_MICROS,
-      ARC_AI_RESEARCH_MAX_COST_MICROS: env.ARC_AI_RESEARCH_MAX_COST_MICROS,
-      ARC_AI_REPAIR_MAX_COST_MICROS: env.ARC_AI_REPAIR_MAX_COST_MICROS,
-      ARC_AI_IP_HASH_SALT: env.ARC_AI_IP_HASH_SALT,
-      OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
-    },
+    environment: env,
+    isVerifiedAccount: async (userId, email) => Boolean(await getD1().prepare(
+      "SELECT 1 FROM users WHERE id=?1 AND email_verified=1 AND lower(email)=?2",
+    ).bind(userId, email).first()),
     repository: new D1AdminRepository(getD1()),
   };
 }

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { getD1 } from "../../../db/d1";
+import { readUnlimitedResearchAdmin } from "../admin/access";
 import { D1AiRunSink } from "../ai/d1-run-recorder";
 import { D1EntitlementRepository } from "../entitlements/d1-entitlement-repository";
 import { D1FeatureCohort } from "../entitlements/d1-feature-cohort";
@@ -138,7 +139,9 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
     const repository = new D1ResearchRepository(db, options);
     const executions = new D1SiteExecutionRepository(db, repository);
     const budget = new D1ResearchBudgetRepository(db, options);
-    const entitlements = new EntitlementGate(new D1EntitlementRepository(db, options), {
+    const entitlements = new EntitlementGate(new D1EntitlementRepository(db, {
+      ...options, unlimitedAdmin: readUnlimitedResearchAdmin(runtime.environment),
+    }), {
       ARC_AI_ENABLED: runtime.environment.ARC_AI_ENABLED,
       ARC_AI_USER_DAILY_QUOTA: runtime.environment.ARC_AI_USER_DAILY_QUOTA,
       ARC_AI_RATE_LIMIT_PER_MINUTE: runtime.environment.ARC_AI_RATE_LIMIT_PER_MINUTE,
@@ -176,7 +179,7 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
       return { research, executions, bridge: new D1SiteBridgeRepository(guarded, research, executions),
         imports: { read: imports.read.bind(imports) } };
     };
-    const createOperations = (guard: () => void) => createSiteBridgeOperations(db, guard, wallNow);
+    const createOperations = (guard: () => void) => createSiteBridgeOperations(db, guard, wallNow, runtime.environment);
     const createExecutor = (guard: () => void) => connection && bridgeFetch
       ? new ExecutorBridgeClient(new BridgeTransport({ connection,
         nonces: new D1BridgeNonceStore(createGuardedD1(db, guard)),

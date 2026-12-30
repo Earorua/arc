@@ -34,6 +34,12 @@ describe("Arc admin health view", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(status === 401 ? "Sign in to view site administration" : "This account does not have administrator access");
     expect(screen.getByRole("link", { name: status === 401 ? "Sign in and return" : "Back to home" })).toHaveAttribute("href", status === 401 ? "/sign-in?next=%2Fadmin&reauth=1" : "/");
   });
+  it("distinguishes a personal daily exemption from shared spending and rate limits", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ health: snapshot, unlimitedDailyResearch: true })));
+    render(<AdminPage />);
+    expect(await screen.findByText(/No daily Research limit on your account/)).toHaveTextContent(/rate and site budget limits still apply/i);
+  });
+
   it("shows five restrained read-only operational cards", () => {
     render(<AdminHealthView snapshot={snapshot} />);
 

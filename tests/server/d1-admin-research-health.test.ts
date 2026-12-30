@@ -270,6 +270,7 @@ describe("D1 admin Research Beta health", () => {
     const fetch = vi.spyOn(globalThis, "fetch");
     const handler = createAdminHealthHandler({
       requireUser: vi.fn().mockResolvedValue({ id: "admin", name: "Admin", email: "owner@example.com" }),
+      isVerifiedAccount: async () => true,
       environment: validResearchEnvironment,
       repository: new D1AdminRepository(db as unknown as D1Database, () => new Date(NOW)),
       createRequestId: () => "request-health-beta-flag",

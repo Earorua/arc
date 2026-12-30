@@ -24,6 +24,23 @@ async function admit(repository: D1EntitlementRepository, key = "research-role-a
 }
 
 describe("D1EntitlementRepository", () => {
+  it("keeps counting accepted work for an exempt account and rechecks verification on each reservation", async () => {
+    const { db } = setup();
+    const repo = new D1EntitlementRepository(db as unknown as D1Database, {
+      now: () => day + 1000, unlimitedAdmin: { userId: "owner-a", email: "owner-a@example.test" },
+    });
+    db.database.exec("UPDATE users SET email_verified=1");
+    for (let i = 0; i < 4; i++) {
+      const id = await admit(repo, "research-admin-" + i);
+      await repo.finalize(id, "accepted", 1);
+    }
+    expect(await repo.readUsage("owner-a", "role-research", period)).toMatchObject({ userAcceptedUnits: 4 });
+    expect(await repo.admitResearch(command("research-disabled", { dailyQuota: 0 }))).toMatchObject({ allowed: false });
+    db.database.exec("UPDATE users SET email_verified=0");
+    expect(await repo.admitResearch(command("research-after-revocation"))).toEqual({ allowed: false, reason: "quota" });
+    expect(await repo.admitResearch(command("research-admin-3"))).toMatchObject({ replayed: true, finalStatus: "accepted" });
+  });
+
   it("requires one exact live Research reservation relationship", async () => {
     const { db } = setup();
     const insert = db.database.prepare("INSERT INTO quota_ledger(id,user_id,purpose,reservation_id,idempotency_key,entry_kind,units,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)");

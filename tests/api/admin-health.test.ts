@@ -75,6 +75,7 @@ function setup() {
   const deps = {
     requireUser,
     environment: { ARC_ADMIN_EMAILS: "owner@example.com" },
+    isVerifiedAccount: vi.fn().mockResolvedValue(true),
     repository: { getHealthSnapshot },
     createRequestId: () => requestId,
   } as unknown as AdminHealthRouteDependencies;
@@ -108,6 +109,23 @@ describe("GET /api/admin/health", () => {
 
     await expectApiError(response, 403, "FORBIDDEN");
     expect(harness.getHealthSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("reports the account exemption without exposing identifying configuration", async () => {
+    const harness = setup();
+    harness.deps.environment.ARC_RESEARCH_UNLIMITED_ADMIN = JSON.stringify({
+      userId: "private-user-id", email: "owner@example.com",
+    });
+    const get = () => createAdminHealthHandler(harness.deps)(new Request("https://arc.example/api/admin/health"));
+    const response = await get();
+    expect(await response.json()).toEqual({ health: snapshot, unlimitedDailyResearch: true });
+    expect(harness.deps.isVerifiedAccount).toHaveBeenCalledWith("private-user-id", "owner@example.com");
+    harness.deps.isVerifiedAccount = async () => false;
+    expect((await get()).status).toBe(403);
+    harness.deps.isVerifiedAccount = async () => true;
+    harness.requireUser.mockResolvedValue({ id: "different-account", name: "New", email: "owner@example.com" });
+    expect((await get()).status).toBe(403);
+    expect(harness.getHealthSnapshot).toHaveBeenCalledOnce();
   });
 
   it("returns only aggregate health to an allowlisted administrator", async () => {

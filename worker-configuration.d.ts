@@ -10,6 +10,7 @@ declare namespace Cloudflare {
     GITHUB_CLIENT_ID?: string;
     GITHUB_CLIENT_SECRET?: string;
     ARC_ADMIN_EMAILS?: string;
+    ARC_RESEARCH_UNLIMITED_ADMIN?: string;
     ARC_ACCOUNT_RECOVERY?: string;
     ARC_AI_ENABLED?: string;
     ARC_AI_USER_DAILY_QUOTA?: string;

@@ -1,3 +1,4 @@
+import { readUnlimitedResearchAdmin, type AdminAccessEnvironment } from "../admin/access";
 import { D1AiRunSink } from "../ai/d1-run-recorder";
 import { D1EntitlementRepository } from "../entitlements/d1-entitlement-repository";
 import { createSiteBridgeHandler } from "../http/research-bridge-routes";
@@ -76,13 +77,13 @@ export function createGuardedD1(db: D1Database, guard: () => void): D1Database {
 }
 
 export function createSiteBridgeOperations(db: D1Database, guard: () => void,
-  wallNow: () => number): SiteBridgeOperations {
+  wallNow: () => number, access: AdminAccessEnvironment = {}): SiteBridgeOperations {
   const guarded = createGuardedD1(db, guard);
   const options = { now: wallNow };
   const research = new D1ResearchRepository(guarded, options);
   const executions = new D1SiteExecutionRepository(guarded, research);
   const begin = new D1SiteBeginRepository(guarded, research, executions);
-  const entitlements = new D1EntitlementRepository(guarded, options);
+  const entitlements = new D1EntitlementRepository(guarded, { ...options, unlimitedAdmin: readUnlimitedResearchAdmin(access) });
   const budget = new D1ResearchBudgetRepository(guarded, options);
   const bridge = new D1SiteBridgeRepository(guarded, research, executions);
   const importJournal = new D1SiteImportRepository(guarded, research, executions);
@@ -124,7 +125,7 @@ export function createProductionSiteBridgeHandler(runtime: ProductionSiteBridgeR
     const nonces = new D1BridgeNonceStore(db);
     const executor = new ExecutorBridgeClient(new BridgeTransport({ connection, nonces,
       fetch: bridgeFetch, wallNow, monoNow }));
-    const createOperations = (guard: () => void) => createSiteBridgeOperations(db, guard, wallNow);
+    const createOperations = (guard: () => void) => createSiteBridgeOperations(db, guard, wallNow, runtime.environment);
     return createSiteBridgeHandler({ connection, nonces, createOperations, executor,
       newExecutionAllowed: () => readResearchPolicyConfiguration(runtime.environment)?.executor === "cloudflare-workflow-v1",
       wallNow, monoNow });

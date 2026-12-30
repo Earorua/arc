@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AdminAccessEnvironment } from "../admin/access";
 import { fingerprint } from "../../lib/planning/fingerprint";
 import { parseResearchBudgetEnvironment, type ResearchBudgetLimits } from "./budget";
 import { KIMI_RESEARCH_EXECUTION_POLICY, resolveResearchExecutionPolicy } from "./execution-policy";
@@ -34,6 +35,7 @@ type ResearchPolicyEnvironment = {
 };
 
 export type ResearchProductionEnvironment = ResearchPolicyEnvironment
+  & AdminAccessEnvironment
   & ResearchBridgeEnvironment
   & {
     ARC_AI_RESEARCH_EXECUTOR?: string;

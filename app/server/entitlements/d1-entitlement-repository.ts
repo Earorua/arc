@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { UnlimitedResearchAdmin } from "../admin/access";
 import { EntitlementRepositoryError, RESEARCH_QUOTA_PURPOSE, type EntitlementFinalStatus, type EntitlementPeriod, type EntitlementRepository, type EntitlementUsage, type RemoteResearchQuotaAdmission, type ResearchQuotaAdmission, type ResearchQuotaDecision } from "./repository";
 import { quotaLedgerPurposePeriodInvalidRowsSql, researchQuotaInvalidRowsSql, researchQuotaLedgerCte } from "./d1-research-quota-sql";
 import { siteOpenAdmissionSql } from "../research/d1-site-execution-repository";
@@ -38,9 +39,37 @@ function unavailable(): never { throw new EntitlementRepositoryError("ENTITLEMEN
 function parse<T>(schema: z.ZodType<T>, value: unknown): T { const parsed = schema.safeParse(value); return parsed.success ? parsed.data : unavailable(); }
 async function guarded<T>(operation: () => Promise<T>): Promise<T> { try { return await operation(); } catch (error) { if (error instanceof EntitlementRepositoryError) throw error; return unavailable(); } }
 
+// Enforce the exception against the current verified account in the same
+// statement as the ledger insert. A zero allowance still closes admission.
+function dailyAllowanceSql(limit: "?8" | "?11", verifiedEmail: "?9" | "?12") {
+  return `(${limit}>0 AND (
+    (${verifiedEmail} IS NOT NULL AND EXISTS(
+      SELECT 1 FROM users u WHERE u.id=?1 AND u.email_verified=1 AND lower(u.email)=${verifiedEmail}
+    ))
+    OR (SELECT count(*) FROM quota_ledger r
+        WHERE r.user_id=?1 AND r.purpose='${RESEARCH_QUOTA_PURPOSE}' AND r.entry_kind='reserved'
+          AND r.created_at>=?3 AND r.created_at<?4
+          AND NOT EXISTS(SELECT 1 FROM quota_ledger t WHERE t.user_id=r.user_id AND t.idempotency_key=r.idempotency_key
+            AND t.reservation_id=r.reservation_id AND t.purpose=r.purpose AND t.entry_kind IN ('rejected','failed'))) < ${limit}
+  ))`;
+}
+
+type RepositoryOptions = {
+  createId: () => string;
+  now: () => number;
+  unlimitedAdmin?: UnlimitedResearchAdmin | null;
+};
+
 export class D1EntitlementRepository implements EntitlementRepository {
-  private readonly options: { createId: () => string; now: () => number };
-  constructor(private readonly db: D1Database, options: Partial<{ createId: () => string; now: () => number }> = {}) { this.options = { createId: () => crypto.randomUUID(), now: () => Date.now(), ...options }; }
+  private readonly options: RepositoryOptions;
+  constructor(private readonly db: D1Database, options: Partial<RepositoryOptions> = {}) {
+    this.options = { createId: () => crypto.randomUUID(), now: () => Date.now(), ...options };
+  }
+
+  private exemptEmail(userId: string): string | null {
+    const grant = this.options.unlimitedAdmin;
+    return grant?.userId === userId ? grant.email : null;
+  }
 
   private async assertLedger(invalidRowsSql: string, values: unknown[]) {
     const row = await this.db.prepare(`${researchQuotaLedgerCte} SELECT ${invalidRowsSql} AS invalid`).bind(...values).first<{ invalid: number }>();
@@ -150,10 +179,9 @@ export class D1EntitlementRepository implements EntitlementRepository {
         SELECT ?5,?1,'${RESEARCH_QUOTA_PURPOSE}',?6,?2,'reserved',1,?7
         WHERE NOT ${invalidRowsSql}
           AND NOT EXISTS(SELECT 1 FROM research_runs r WHERE r.user_id=?1 AND r.remote_quota_key=?2)
-          AND (SELECT count(*) FROM quota_ledger r WHERE r.user_id=?1 AND r.purpose='${RESEARCH_QUOTA_PURPOSE}' AND r.entry_kind='reserved' AND r.created_at>=?3 AND r.created_at<?4
-            AND NOT EXISTS(SELECT 1 FROM quota_ledger t WHERE t.user_id=r.user_id AND t.idempotency_key=r.idempotency_key AND t.reservation_id=r.reservation_id AND t.purpose=r.purpose AND t.entry_kind IN ('rejected','failed'))) < ?8
+          AND ${dailyAllowanceSql("?8", "?9")}
         ON CONFLICT(user_id,idempotency_key,entry_kind) DO NOTHING
-      `).bind(...scopeValues, parse(identifier, this.options.createId()), id, now, command.dailyQuota).run();
+      `).bind(...scopeValues, parse(identifier, this.options.createId()), id, now, command.dailyQuota, this.exemptEmail(command.userId)).run();
       const saved = await this.findReservation(command.userId, command.idempotencyKey);
       if (!saved) { await this.assertLedger(invalidRowsSql, scopeValues); return { allowed: false, reason: "quota" }; }
       return replay(saved, result.meta.changes !== 1);
@@ -186,8 +214,7 @@ export class D1EntitlementRepository implements EntitlementRepository {
           AND ${open}
           AND ${sqlNow}>=?3 AND ${sqlNow}<?4
           AND NOT ${invalidRowsSql}
-          AND (SELECT count(*) FROM quota_ledger r WHERE r.user_id=?1 AND r.purpose='${RESEARCH_QUOTA_PURPOSE}' AND r.entry_kind='reserved' AND r.created_at>=?3 AND r.created_at<?4
-            AND NOT EXISTS(SELECT 1 FROM quota_ledger t WHERE t.user_id=r.user_id AND t.idempotency_key=r.idempotency_key AND t.reservation_id=r.reservation_id AND t.purpose=r.purpose AND t.entry_kind IN ('rejected','failed'))) < ?11
+          AND ${dailyAllowanceSql("?11", "?12")}
         ON CONFLICT(user_id,idempotency_key,entry_kind) DO NOTHING
       `).bind(
         ...scopeValues,
@@ -198,6 +225,7 @@ export class D1EntitlementRepository implements EntitlementRepository {
         entryId,
         reservationId,
         command.dailyQuota,
+        this.exemptEmail(command.userId),
       ).run();
       const saved = await this.findReservation(command.userId, command.idempotencyKey);
       if (!saved) {

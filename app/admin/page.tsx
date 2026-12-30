@@ -8,10 +8,10 @@ import { signInHref } from "../lib/navigation-context";
 
 type LoadState =
   | { status: "loading" }
-  | { status: "ready"; snapshot: AdminHealthSnapshot }
+  | { status: "ready"; snapshot: AdminHealthSnapshot; unlimitedDailyResearch: boolean }
   | { status: "failed"; signIn: boolean; forbidden: boolean };
 
-export function AdminHealthView({ snapshot }: { snapshot: AdminHealthSnapshot }) {
+export function AdminHealthView({ snapshot, unlimitedDailyResearch }: { snapshot: AdminHealthSnapshot; unlimitedDailyResearch?: boolean }) {
   return (
     <section className="admin-grid" aria-label="Arc operational health">
       <article className="admin-card admin-service">
@@ -29,6 +29,7 @@ export function AdminHealthView({ snapshot }: { snapshot: AdminHealthSnapshot })
         <h2>Usage</h2>
         <strong>{snapshot.ai.callsToday} calls / {snapshot.ai.acceptedToday} accepted</strong>
         <span>{snapshot.ai.budgetUnitsToday} budget units</span>
+        {unlimitedDailyResearch && <span>No daily Research limit on your account. Rate and site budget limits still apply.</span>}
       </article>
       <article className="admin-card">
         <p className="section-index">04 / Transfer</p>
@@ -64,10 +65,10 @@ export default function AdminPage() {
     void fetch("/api/admin/health", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw Object.assign(new Error("Admin health unavailable."), { status: response.status });
-        return response.json() as Promise<{ health: AdminHealthSnapshot }>;
+        return response.json() as Promise<{ health: AdminHealthSnapshot; unlimitedDailyResearch?: boolean }>;
       })
-      .then(({ health }) => {
-        if (active) setLoad({ status: "ready", snapshot: health });
+      .then(({ health, unlimitedDailyResearch }) => {
+        if (active) setLoad({ status: "ready", snapshot: health, unlimitedDailyResearch: unlimitedDailyResearch === true });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -99,7 +100,7 @@ export default function AdminPage() {
           <Link href={load.signIn ? signInHref("/admin", true) : "/"}>{load.signIn ? "Sign in and return" : "Back to home"}</Link>
         </div>
       )}
-      {load.status === "ready" && <AdminHealthView snapshot={load.snapshot} />}
+      {load.status === "ready" && <AdminHealthView snapshot={load.snapshot} unlimitedDailyResearch={load.unlimitedDailyResearch} />}
     </main>
   );
 }
