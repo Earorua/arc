@@ -100,13 +100,14 @@ export const RESEARCH_CONFIGURATION_VERSIONS = Object.freeze({
 });
 
 export const STAGED_VERSIONS = Object.freeze({
-  ...RESEARCH_CONFIGURATION_VERSIONS, promptVersion: "research-staged-v5", modelConfigVersion: "research-staged-model-v1",
+  ...RESEARCH_CONFIGURATION_VERSIONS, promptVersion: "research-staged-v6", modelConfigVersion: "research-staged-model-v1",
 });
 
 // In-flight jobs retain the search requirement across prompt upgrades.
 export function isStagedPrompt(version: string) {
   return version === "research-staged-v1" || version === "research-staged-v2"
-    || version === "research-staged-v3" || version === "research-staged-v4" || version === STAGED_VERSIONS.promptVersion;
+    || version === "research-staged-v3" || version === "research-staged-v4" || version === "research-staged-v5"
+    || version === STAGED_VERSIONS.promptVersion;
 }
 
 const POLICY = Object.freeze({

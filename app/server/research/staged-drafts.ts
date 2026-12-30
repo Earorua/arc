@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { researchCandidateResourceSchema, researchCandidateSchema, researchCandidateUnitStepSchema,
-  researchCandidateUnitTemplateSchema, type ProviderCitationAnnotation, type ResearchCandidate,
+  researchCandidateUnitTemplateSchema, type ProviderCitationAnnotation, type ResearchCandidate, type ResearchLessonFailure,
   type ResearchCandidateUnitTemplate } from "../../contracts/research";
 import { validateRoleBlueprint } from "../../lib/intelligence-validation";
 import { lookupLearningPublisher } from "./source-authority";
@@ -43,7 +43,7 @@ export class DraftError extends Error {
   constructor(readonly reason: "no-sources" | "citation" | "authority" | "graph"
     | "missing-primary" | "outline-repair" | "supplement-unconfirmed"
     | "unverified-free-access" | "missing-free-alternative"
-    | "incomplete" | "unexpected-slot" | "invalid-patch", readonly skill?: string) { super("Research draft rejected"); }
+    | "incomplete" | ResearchLessonFailure, readonly skill?: string) { super("Research draft rejected"); }
 }
 
 export function citedMaterials(annotations: ProviderCitationAnnotation[]) {
@@ -265,58 +265,94 @@ function checkpoints(id: string, steps: ResearchCandidateUnitTemplate["steps"]) 
   return groups.get(steps.length);
 }
 
-function buildUnit(value: unknown, outline: Outline, index: number): ResearchCandidateUnitTemplate | null {
+type LessonIssue = { reason: ResearchLessonFailure; fields?: string[] };
+type Correction = Slot & LessonIssue & { allowedPrimaryIds: string[] };
+const key = (slot: Slot) => slot.skillId + "/" + slot.kind;
+const primaryIds = (outline: Outline, skillId: string) => outline.resources
+  .filter(r => r.purpose === "primary" && r.skillIds.includes(skillId)).map(r => r.id);
+
+// Bound generation to the requested lesson count and known IDs. The server
+// also checks each exact skill/kind/source combination before accepting it.
+export function correctionSchema(corrections: Correction[]) {
+  const items = lessonSchema.extend({
+    skillId: z.enum([...new Set(corrections.map(c => c.skillId))]),
+    kind: z.enum([...new Set(corrections.map(c => c.kind))]),
+    primaryResourceId: z.enum([...new Set(corrections.flatMap(c => c.allowedPrimaryIds))]),
+  });
+  return lessonsSchema.extend({ units: z.array(items).length(corrections.length) });
+}
+
+export class LessonError extends DraftError {
+  constructor(readonly detail: ResearchLessonFailure, skill: string | undefined,
+    readonly lesson: { accepted: number; expected: number; requested: number; kind?: Slot["kind"]; fields?: string[] }) {
+    super(detail, skill);
+  }
+}
+
+function buildUnit(value: unknown, outline: Outline, index: number): ResearchCandidateUnitTemplate | LessonIssue {
   const parsed = lessonSchema.safeParse(value);
-  if (!parsed.success) return null;
+  if (!parsed.success) {
+    // Never forward rejected values or arbitrary object keys to logs or the next prompt.
+    const fields = Object.keys(lessonSchema.shape).filter(field => parsed.error.issues.some(i => i.path[0] === field));
+    return { reason: "lesson-format", fields };
+  }
   const lesson = parsed.data;
   const linked = outline.resources.filter(r => r.skillIds.includes(lesson.skillId));
   const primary = linked.find(r => r.id === lesson.primaryResourceId && r.purpose === "primary");
-  if (!primary) return null;
   const alternatives = linked.filter(r => r.purpose === "alternative" && r.cost === "free");
-  if (primary.cost !== "free" && !alternatives.length) return null;
+  if (!primary || (primary.cost !== "free" && !alternatives.length)) return { reason: "lesson-resource" };
   const id = "unit-" + (index + 1) + "-" + lesson.kind;
   const steps = lesson.steps.map((s, i) => ({ ...s, id: id + "-step-" + (i + 1) }));
   const blocks = checkpoints(id, steps);
-  if (!blocks) return null;
+  if (!blocks) return { reason: "lesson-timing" };
   return { ...lesson, id, steps, checkpoints: blocks, estimatedMinutes: minutes(steps),
     alternativeResourceIds: alternatives.slice(0, 8).map(r => r.id),
     completionCriteria: [...new Set(lesson.completionCriteria)], rubric: [...new Set(lesson.rubric)] };
 }
 
-const key = (slot: Slot) => slot.skillId + "/" + slot.kind;
-
 export async function authorUnits(outline: Outline,
-  generate: (slots: Slot[], patch: boolean) => Promise<string>): Promise<ResearchCandidateUnitTemplate[]> {
+  generate: (slots: Slot[], corrections?: Correction[]) => Promise<string>): Promise<ResearchCandidateUnitTemplate[]> {
   const all = outline.skills.flatMap(skill => (["learn", "calibrate", "reinforce"] as const)
     .map(kind => ({ skillId: skill.id, kind })));
   const indices = new Map(all.map((slot, index) => [key(slot), index]));
   const accepted = new Map<string, ResearchCandidateUnitTemplate>();
-  async function fill(slots: Slot[], patch: boolean) {
+  const issues = new Map<string, LessonIssue>();
+  async function fill(slots: Slot[], corrections?: Correction[]) {
     const pending = new Set(slots.map(key));
-    const content = await generate(slots, patch);
+    function reject(issue: LessonIssue, slot?: Slot): never {
+      const name = slot && outline.skills.find(skill => skill.id === slot.skillId)?.name;
+      throw new LessonError(issue.reason, name, { accepted: accepted.size, expected: all.length,
+        requested: slots.length, kind: slot?.kind, fields: issue.fields });
+    }
+    const content = await generate(slots, corrections);
     const { units } = parseDraft(content, envelope, "units");
     for (const raw of units) {
       const slot = slotSchema.strip().safeParse(raw);
       if (!slot.success) {
-        if (patch) throw new DraftError("invalid-patch");
+        if (corrections) reject({ reason: "lesson-slot" });
         continue;
       }
       const identity = key(slot.data);
-      // The initial batch can duplicate a slot in place of another. Keep its
-      // first valid unit. Patches are strictly limited to the outstanding slots.
-      if (!patch && accepted.has(identity)) continue;
-      if (!pending.has(identity)) throw new DraftError("unexpected-slot");
-      const unit = buildUnit(raw, outline, indices.get(identity)!);
-      if (unit) {
-        accepted.set(identity, unit);
+      // Keep the first valid initial lesson. A correction must never overwrite it.
+      if (!corrections && accepted.has(identity)) continue;
+      if (!pending.has(identity)) reject({ reason: "lesson-slot" });
+      const result = buildUnit(raw, outline, indices.get(identity)!);
+      if ("reason" in result) {
+        if (corrections) reject(result, slot.data);
+        issues.set(identity, result);
+      } else {
+        accepted.set(identity, result);
         pending.delete(identity);
-      } else if (patch) throw new DraftError("invalid-patch");
+      }
     }
+    if (corrections && pending.size) reject({ reason: "lesson-missing" }, slots.find(slot => pending.has(key(slot))));
   }
-  await fill(all, false);
-  const missing = all.filter(slot => !accepted.has(key(slot)));
+  await fill(all);
   if (!accepted.size) throw new DraftError("incomplete");
-  if (missing.length) await fill(missing, true);
-  if (accepted.size !== all.length) throw new DraftError("invalid-patch");
+  const missing = all.filter(slot => !accepted.has(key(slot)));
+  if (missing.length) await fill(missing, missing.map(slot => ({
+    ...slot, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
+    allowedPrimaryIds: primaryIds(outline, slot.skillId),
+  })));
   return all.map(slot => accepted.get(key(slot))!);
 }

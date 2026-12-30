@@ -4,7 +4,7 @@ import {
   researchRecoverRequestSchema,
   researchRetryRequestSchema,
   researchRunPublicViewSchema,
-  researchDraftDetailHeader, researchCoverageFailureSchema,
+  researchDraftDetailHeader, researchCoverageFailureSchema, researchLessonFailureSchema,
   researchDraftFailureSchema,
   researchStartupDetailHeader,
   researchSuccessEnvelopeSchema,
@@ -216,7 +216,11 @@ function responseRun(run: unknown, request: Request): ResearchRunPublicView {
   if (view.state === "failed" && view.failureDetail) {
     if (researchDraftFailureSchema.safeParse(view.failureDetail).success) {
       const version = request.headers.get(researchDraftDetailHeader);
-      if (version !== "3") {
+      if (version !== "4" && researchLessonFailureSchema.safeParse(view.failureDetail).success) {
+        delete view.failureSkill;
+        view.failureDetail = "lesson-content";
+      }
+      if (version !== "4" && version !== "3") {
         delete view.failureSkill;
         if (researchCoverageFailureSchema.safeParse(view.failureDetail).success) view.failureDetail = "source-evidence";
       }
@@ -224,7 +228,7 @@ function responseRun(run: unknown, request: Request): ResearchRunPublicView {
         if (view.failureDetail === "unverified-free-access" || view.failureDetail === "missing-free-alternative") {
           view.failureDetail = "source-evidence";
         }
-      } else if (version !== "2" && version !== "3") delete view.failureDetail;
+      } else if (version !== "2" && version !== "3" && version !== "4") delete view.failureDetail;
     } else if (request.headers.get(researchStartupDetailHeader) !== "1") delete view.failureDetail;
   }
   return view;

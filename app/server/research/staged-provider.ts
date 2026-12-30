@@ -8,7 +8,7 @@ import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as p
 import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
-import { authorUnits, citedMaterials, completeOutline, courseLinksSchema, DraftError, DraftSchemaError, lessonsSchema, outlineSchema } from "./staged-drafts";
+import { authorUnits, citedMaterials, completeOutline, correctionSchema, courseLinksSchema, DraftError, DraftSchemaError, LessonError, lessonsSchema, outlineSchema } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
 type Dependencies = {
@@ -77,6 +77,14 @@ const lessonPrompt = untrusted + "Author exactly one distinct substantive unit f
   + "Use realistic consecutive steps of up to 60 minutes each. Longer units must split at step boundaries into blocks of 30 to 60 minutes. "
   + "Do not add URLs, introduce resources, change the outline or repeat accepted units.";
 
+const correctionPrompt = lessonPrompt
+  + " Return only the slots in corrections, once each, in order. Never repeat any other lessons. "
+  + "Choose primaryResourceId from that correction's allowedPrimaryIds. The server supplies the free alternatives. "
+  + "For lesson-missing supply the omitted activity. For lesson-resource check the main course for that skill. "
+  + "For lesson-format fix the listed fields and follow the exact contract. Do not echo the correction metadata. "
+  + "For lesson-timing use steps that fit together, for example two 20-minute steps followed by two 25-minute steps. "
+  + "This produces two complete sessions of 40 and 50 minutes without an isolated short step.";
+
 function format(name: string, schema: z.ZodType) {
   return { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { target: "draft-7" }) } };
 }
@@ -125,6 +133,7 @@ function addUsage(total: ProviderUsage, usage: ProviderUsage | null) {
 }
 
 function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undefined {
+  if (error instanceof LessonError) return error.detail;
   if (error instanceof DraftError) {
     if (error.reason === "missing-primary" || error.reason === "outline-repair" || error.reason === "supplement-unconfirmed") return error.reason;
     if (error.reason === "no-sources") return "no-approved-sources";
@@ -143,7 +152,7 @@ function draftDetail(stage: Stage, error: unknown): ResearchDraftFailure | undef
   }
   if (error instanceof DraftSchemaError || error instanceof z.ZodError || error instanceof SyntaxError) {
     if (stage === "outline") return "outline-format";
-    if (stage === "lessons" || stage === "completion") return "lesson-content";
+    if (stage === "lessons" || stage === "completion") return "lesson-format";
   }
   return undefined;
 }
@@ -177,7 +186,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         if (validation instanceof z.ZodError) diagnostic = buildResearchCandidateDiagnostic("schema-rejected", validation.issues);
         else if (error instanceof SyntaxError) diagnostic = buildResearchCandidateDiagnostic("json-syntax");
       } catch { /* Preserve the original failure and the accumulated charge. */ }
-      warn({ stage, reason, calls, diagnostic, shape: error instanceof DraftSchemaError ? error.shape : undefined });
+      warn({ stage, reason, calls, diagnostic, lesson: error instanceof LessonError ? error.lesson : undefined,
+        shape: error instanceof DraftSchemaError ? error.shape : undefined });
     }
     throw new ResearchProviderError(code, false, calls > 0, { actualModel, usage: calls ? total : null, draftFailure,
       failureSkill: error instanceof DraftError ? error.skill : undefined });
@@ -187,10 +197,10 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= profile.researchTimeoutMs) failure("deadline", "timeout");
     return Math.floor(profile.researchTimeoutMs - elapsed);
   }
-  async function call(next: Stage, data: object) {
+  async function call(next: Stage, data: object, correction?: ReturnType<typeof generation>) {
     stage = next;
     const searching = next === "search" || next === "supplement";
-    const { system, options } = requests[next];
+    const { system, options } = correction ?? requests[next];
     const input = searching ? request : { targetRole: request.role, locale: request.locale };
     const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens);
     // Search, outline, up to two link passes, one supplemental search, lessons and one slot patch.
@@ -273,11 +283,21 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         return more;
       },
     });
-    const unitTemplates = await authorUnits(outline, async (slots, patch) => {
+    const unitTemplates = await authorUnits(outline, async (slots, corrections) => {
       const ids = new Set(slots.map(slot => slot.skillId));
       const skills = outline.skills.filter(s => ids.has(s.id));
       const resources = outline.resources.filter(r => r.skillIds.some(id => ids.has(id)));
-      const result = await call(patch ? "completion" : "lessons", { skills, resources, slots });
+      if (corrections) {
+        const allowed = new Set(corrections.flatMap(c => c.allowedPrimaryIds));
+        const correction = generation("arc_units", correctionSchema(corrections), correctionPrompt);
+        const result = await call("completion", {
+          slots, corrections,
+          skills: skills.map(s => ({ ...s, resourceIds: s.resourceIds.filter(id => allowed.has(id)) })),
+          resources: resources.filter(r => allowed.has(r.id)).map(r => ({ ...r, skillIds: r.skillIds.filter(id => ids.has(id)) })),
+        }, correction);
+        return result.content;
+      }
+      const result = await call("lessons", { skills, resources, slots });
       return result.content;
     });
     const content = JSON.stringify({ ...outline, unitTemplates });

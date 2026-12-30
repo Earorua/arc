@@ -41,6 +41,9 @@ describe("RoleResearchPanel", () => {
     ["outline-format", /outline.*required format/i], ["outline-skills", /skill.*prerequisites/i],
     ["unverified-free-access", /trial or limited/i], ["missing-free-alternative", /free alternative.*same skill/i],
     ["source-evidence", /verify.*sources/i], ["lesson-content", /lesson.*incomplete/i],
+    ["lesson-missing", /lesson.*missing/i], ["lesson-format", /lesson.*required/i],
+    ["lesson-resource", /lesson.*main course/i], ["lesson-timing", /lesson.*30.*60/i],
+    ["lesson-slot", /lesson.*skill.*activity/i],
   ] as const)("explains a verified %s failure without offering to repeat the charge", (failureDetail, expected) => {
     render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, run: {
       ...identity, backgroundAccepted: true, state: "failed", retryable: false, failureCategory: "invalid-result", failureDetail,

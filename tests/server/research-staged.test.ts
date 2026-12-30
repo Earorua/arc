@@ -309,7 +309,7 @@ describe("production staged Research", () => {
     expect(h.fetch).toHaveBeenCalledTimes(7);
   });
 
-  it("recovers a missing UX Designer primary from a cited Stanford CS147 usability lecture", async () => {
+  it.each([false, true])("recovers a missing UX Designer primary using Stanford CS147 (lesson correction %s)", async repair => {
     const { outline, units, skill, extra, patch, resource } = gap();
     const role = "UX Designer";
     outline.role = { id: "ux-designer", name: role, summary: "Design and evaluate accessible, usable interfaces with observed evidence." };
@@ -319,10 +319,22 @@ describe("production staged Research", () => {
     extra.url = "https://hci.stanford.edu/courses/cs147/2026/au/lectures/14-usability-testing.pdf";
     extra.title = resource.title = "CS147 Usability Testing";
     const uxReply = (data: unknown) => reply(JSON.stringify(data).replaceAll(skill.id, "usability-testing"));
-    const h = harness([discovery(), uxReply(outline), reply("A Stanford lecture", [extra], 1), uxReply(patch), uxReply({ units })]);
+    const first = structuredClone(units);
+    const target = units.findIndex(u => u.skillId === skill.id && u.kind === "learn");
+    if (repair) first[target]!.steps = [{ label: "Test", minutes: 55 }, { label: "Report", minutes: 10 }];
+    const h = harness([discovery(), uxReply(outline), reply("A Stanford lecture", [extra], 1), uxReply(patch),
+      uxReply({ units: first }), ...(repair ? [uxReply({ units: [units[target]] })] : [])]);
     const result = await h.run(role);
     const targeted = JSON.parse(h.bodies()[2].messages[1].content);
     expect(targeted).toMatchObject({ role, skills: [{ id: "usability-testing", name: skill.name }] });
+    expect(h.fetch).toHaveBeenCalledTimes(repair ? 6 : 5);
+    if (repair) {
+      const correction = JSON.parse(h.bodies()[5].messages[1].content);
+      expect(correction.corrections).toEqual([{ skillId: "usability-testing", kind: "learn", reason: "lesson-timing",
+        allowedPrimaryIds: [resource.id] }]);
+      expect(correction.resources).toMatchObject([{ id: resource.id, purpose: "primary", provider: "Stanford University" }]);
+      expect(result.candidate!.unitTemplates.map(u => u.title).sort()).toEqual(units.map(u => u.title).sort());
+    }
     expect(result.candidate!.role).toEqual(outline.role);
     expect(result.candidate!.resources.at(-1)).toMatchObject({
       provider: "Stanford University", url: extra.url, skillIds: ["usability-testing"], purpose: "primary",
@@ -408,13 +420,13 @@ describe("production staged Research", () => {
       await f.reopen();
       expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
       await f.runCron();
-      for (const version of ["3", "2", "1", "unknown"]) {
+      for (const version of ["4", "3", "2", "1", "unknown"]) {
         const recovery = f.request("/api/intelligence/research/recover", { kind: "start", ...mutation });
         recovery.headers.set("x-arc-research-draft-detail", version);
         const body = await (await f.dispatch(recovery, "owner-a")).json();
         const restored = researchSuccessEnvelopeSchema.parse(body).run;
         expect(restored).toMatchObject({ state: "failed", failureCategory: "invalid-result", retryable: false, id: run.id });
-        if (version === "3") expect(restored).toMatchObject({ failureDetail: "missing-primary", failureSkill: "Product analytics" });
+        if (version === "4" || version === "3") expect(restored).toMatchObject({ failureDetail: "missing-primary", failureSkill: "Product analytics" });
         else {
           expect(restored).not.toHaveProperty("failureSkill");
           if (version === "unknown") expect(restored).not.toHaveProperty("failureDetail");
@@ -472,7 +484,12 @@ describe("production staged Research", () => {
     expect(schema.properties.stages.items.properties.skillIds.type).toBe("array");
     expect(schema.properties.resources.items.properties).not.toHaveProperty("url");
     expect(lessons.response_format.json_schema.schema.required).toEqual(["units"]);
-    expect(patch.response_format).toEqual(lessons.response_format);
+    expect(patch.response_format.json_schema.schema.properties.units).toMatchObject({ minItems: 1, maxItems: 1 });
+    const required = patch.response_format.json_schema.schema.properties.units.items;
+    expect(required.required).toEqual(lessons.response_format.json_schema.schema.properties.units.items.required);
+    expect(required.properties.skillId.enum).toEqual([units[0]!.skillId]);
+    expect(required.properties.primaryResourceId.enum).toEqual([units[0]!.primaryResourceId]);
+    expect(required.properties.kind.enum).toEqual([units[0]!.kind]);
   });
 
   it.each(["outline", "arc_outline", "result", "data", "output"])("accepts a single %s envelope only after validating all content", async wrapper => {
@@ -543,6 +560,116 @@ describe("production staged Research", () => {
         { path: "resources[]", code: "unrecognized-keys" },
       ]) } });
   });
+
+  it("directs the one correction at failed lessons with safe reasons and skill-specific approved resources", async () => {
+    const { outline, units } = drafts();
+    // First draft has one impossible split, one unrelated source, one missing lesson and one malformed rubric.
+    const broken = structuredClone(units);
+    broken[0]!.steps = [{ label: "private-first-step", minutes: 58 }, { label: "private-tail", minutes: 7 }];
+    broken[1]!.primaryResourceId = "ref-5";
+    broken[3]!.rubric = [];
+    broken.splice(2, 1);
+    const h = harness([discovery(), reply(outline), reply({ units: broken }), reply({ units: units.slice(0, 4) })]);
+    const result = await h.run();
+    const [, , original, patch] = h.bodies();
+    const data = JSON.parse(patch.messages[1].content);
+    expect(data.corrections).toHaveLength(4);
+    for (const [index, reason] of ["lesson-timing", "lesson-resource", "lesson-missing", "lesson-format"].entries()) {
+      const { skillId, kind, primaryResourceId } = units[index]!;
+      expect(data.corrections).toContainEqual(expect.objectContaining({ skillId, kind, reason, allowedPrimaryIds: [primaryResourceId] }));
+    }
+    expect(data.corrections.find((c: { reason: string }) => c.reason === "lesson-format").fields).toEqual(["rubric"]);
+    expect(patch.messages[1].content).not.toMatch(/private-first-step|private-tail/);
+    expect(patch.messages[0].content).toContain("allowedPrimaryIds");
+    expect(patch.messages[0].content).toContain("corrections");
+    expect(patch.messages[0].content).not.toEqual(original.messages[0].content);
+    expect(patch.tools).toBeUndefined();
+    expect(patch.response_format.json_schema.schema.properties.units).toMatchObject({ minItems: 4, maxItems: 4 });
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+    expect(result.usage).toMatchObject({ costMicros: 40000, webSearchRequests: 3 });
+    expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
+  });
+
+  it.each(["lesson-missing", "lesson-format", "lesson-resource", "lesson-timing", "lesson-slot"] as const)(
+    "diagnoses a rejected lesson correction (%s) without logging returned content or repeating payment", async detail => {
+      const { outline, units } = drafts();
+      const first = { ...units[0]!, title: "private-lesson" };
+      if (detail === "lesson-format") first.rubric = [];
+      if (detail === "lesson-resource") first.primaryResourceId = "ref-4";
+      if (detail === "lesson-timing") first.steps = [{ label: "private-lesson", minutes: 55 }, { label: "private-tail", minutes: 10 }];
+      if (detail === "lesson-slot") first.skillId = "unrequested-private-skill";
+      const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }),
+        reply({ units: detail === "lesson-missing" ? [] : [first] })]);
+      const error = await h.run().catch(e => e);
+      expect(error).toMatchObject({ code: "invalid-transport", draftFailure: detail, retryable: false, charged: true,
+        usage: { costMicros: 40000, webSearchRequests: 3 } });
+      if (detail !== "lesson-slot") expect(error.failureSkill).toBe("Data modeling");
+      else expect(error.failureSkill).toBeUndefined();
+      expect(h.warn).toHaveBeenCalledOnce();
+      const line = String(h.warn.mock.calls[0]![0]);
+      expect(JSON.parse(line)).toMatchObject({ stage: "completion", reason: detail, calls: 4,
+        lesson: { accepted: 8, expected: 9, requested: 1 } });
+      if (detail === "lesson-format") expect(JSON.parse(line).lesson.fields).toEqual(["rubric"]);
+      expect(line).not.toMatch(/Data modeling|ref-4|private|https:|synthetic-staged-key/);
+      expect(h.fetch).toHaveBeenCalledTimes(4);
+    });
+
+  it("allows each lesson to use only its own skill's course when several lessons need correction", async () => {
+    const { outline, units } = drafts();
+    const [a, b] = units;
+    const swapped = [{ ...a, primaryResourceId: b!.primaryResourceId }, { ...b, primaryResourceId: a!.primaryResourceId }];
+    const h = harness([discovery(), reply(outline), reply({ units: units.slice(2) }), reply({ units: swapped })]);
+    await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-resource", failureSkill: "Data modeling", retryable: false });
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("labels a malformed lesson correction envelope without displaying a guessed skill", async () => {
+    const { outline, units } = drafts();
+    const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }), reply({ units: "private-content" })]);
+    const error = await h.run().catch(e => e);
+    expect(error).toMatchObject({ draftFailure: "lesson-format", retryable: false, usage: { costMicros: 40000 } });
+    expect(error.failureSkill).toBeUndefined();
+    expect(JSON.stringify(h.warn.mock.calls)).not.toContain("private-content");
+    expect(h.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps a repeated lesson failure scoped to its owner and settles the original job once", async () => {
+    const { outline, units } = drafts();
+    const bad = { ...units[0]!, steps: [{ label: "Observe", minutes: 54 }, { label: "Review", minutes: 11 }] };
+    const replies = [discovery(), reply(outline), reply({ units: [bad, ...units.slice(1)] }), reply({ units: [bad] })];
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => replies.shift()!);
+    const f = await createResearchPublicFixture({ stagedFetch: fetch });
+    try {
+      const mutation = { ...request, mutationId: "lesson-failure-recovery-01" };
+      const start = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+      const { run } = researchSuccessEnvelopeSchema.parse(await start.json());
+      const job = await f.ownedJob("owner-a", run.id);
+      expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+      await f.reopen();
+      expect((await f.runWorkflowBody(job.jobId)).state).toBe("recorded");
+      await f.runCron();
+      for (const version of ["4", "3", "2", "1", "unknown"]) {
+        const recovery = f.request("/api/intelligence/research/recover", { kind: "start", ...mutation });
+        recovery.headers.set("x-arc-research-draft-detail", version);
+        const restored = researchSuccessEnvelopeSchema.parse(await (await f.dispatch(recovery, "owner-a")).json()).run;
+        expect(restored).toMatchObject({ state: "failed", failureCategory: "invalid-result", retryable: false, id: run.id });
+        if (version === "4") expect(restored).toMatchObject({ failureDetail: "lesson-timing", failureSkill: "Data modeling" });
+        else {
+          expect(restored).not.toHaveProperty("failureSkill");
+          if (version === "unknown") expect(restored).not.toHaveProperty("failureDetail");
+          else expect(restored).toMatchObject({ failureDetail: "lesson-content" });
+        }
+      }
+      const other = f.request("/api/intelligence/research/recover", { kind: "start", ...mutation });
+      other.headers.set("x-arc-research-draft-detail", "4");
+      expect(await (await f.dispatch(other, "owner-b")).text()).not.toContain("Data modeling");
+      expect(f.siteDb.database.prepare("SELECT status,settled_micros FROM ai_budget_reservations").get())
+        .toEqual({ status: "settled", settled_micros: 40000 });
+      expect(f.businessCounts()).toMatchObject({ research_packages: 0, research_runs: 1, research_site_imports: 1 });
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(f.workflowCreates()).toBe(1);
+    } finally { await f.dispose(); }
+  }, 30000);
 
   it("keeps the first valid authored slot and only requests the missing one after a duplicate", async () => {
     const { outline, units } = drafts();
@@ -836,7 +963,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v5");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v6");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -847,7 +974,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

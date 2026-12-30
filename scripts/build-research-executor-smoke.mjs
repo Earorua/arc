@@ -18,8 +18,8 @@ const reviewed = {
   "worker/research-executor/workflow-policy.ts": "81464e2661d154a18108df30c20d036356a94c4eb0d6c135e424e9289de8b0e1",
   "app/server/research/openrouter-billing.ts": "43080f19e73b33d520769710f0dfce1b666cd7254068c96427756c2621ac489c",
   "app/server/research/openrouter-provider.ts": "c9994df1f79befd851488c3be4fde5d97e7fc62acf6a3e01a30afa57d67ce476",
-  "app/server/research/staged-drafts.ts": "a8232bce1399f4301e6c890e59a4a03b231e97dd4e601586e4b777a700d0e0df",
-  "app/server/research/staged-provider.ts": "882602f39af5bb51c01f60a13312fca526e118dbce45c335f0c28137bc6e99b1",
+  "app/server/research/staged-drafts.ts": "086e6b8be9514a89676229cfaaa81f19bedb50f39cbbb44fef851b69a55b19c7",
+  "app/server/research/staged-provider.ts": "03c9f8a6a981bf10c1b4a2fbc95e14b92524e366aca04fb4ba79c8c4bb3cee27",
   "app/server/research/source-authority.ts": "19f60401238df2f9dd45e959ea407309d01fbf308213c4645651c3f6a4f173b8",
   [cloudTiming]: "7ed8d3e62efe459ac1121b9e14777093f1ab42e77071cc06e524a229adec9610",
 };
