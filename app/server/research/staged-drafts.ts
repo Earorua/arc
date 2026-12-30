@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { LESSON_BATCH_SIZE, MAX_LESSON_BATCHES, lessonBatchSize, splitPractice } from "./lesson-planning";
+import { lessonFields, type ActivityCounts } from "./search-signals";
 import { researchCandidateResourceSchema, researchCandidateSchema, researchCandidateUnitStepSchema,
   researchCandidateUnitTemplateSchema, type ProviderCitationAnnotation, type ResearchCandidate, type ResearchLessonFailure,
   type ResearchCandidateUnitTemplate } from "../../contracts/research";
@@ -15,8 +17,7 @@ type Sources = ReturnType<typeof citedMaterials>;
 
 // Three units per skill, each skill stays together. The upper bound also
 // constrains the generated schema, before any lesson calls can run.
-export const LESSON_BATCH_SIZE = 9;
-export const MAX_LESSON_BATCHES = 6;
+export { MAX_LESSON_BATCHES, LESSON_BATCH_SIZE };
 
 export function outlineRequestSchema(sources?: Sources) {
   const ref = sources ? z.enum(sources.map(s => s.id)) : researchCandidateResourceSchema.shape.id;
@@ -49,8 +50,8 @@ const courseLinksSchema = z.object({ additions: z.array(z.unknown()).max(64) }).
 const lessonSchema = researchCandidateUnitTemplateSchema.omit({
   id: true, alternativeResourceIds: true, checkpoints: true, estimatedMinutes: true, steps: true,
 }).extend({ steps: z.array(researchCandidateUnitStepSchema.omit({ id: true })
-  .extend({ minutes: z.number().int().min(1).max(60) })).min(1).max(12) });
-const envelope = z.object({ units: z.array(z.unknown()).max(192) }).strict();
+  .extend({ minutes: z.number().int().min(1).max(480) })).min(1).max(12) });
+const envelope = z.object({ units: z.union([z.array(z.unknown()).max(192), z.record(z.string(), z.unknown())]) }).strict();
 const slotSchema = lessonSchema.pick({ skillId: true, kind: true });
 type Slot = z.infer<typeof slotSchema>;
 type Outline = Omit<ResearchCandidate, "unitTemplates">;
@@ -110,10 +111,31 @@ function outlineRootDiagnostic(value: unknown) {
   return { recognized, extra: keys.length - recognized, singleChild };
 }
 
+// JSON.parse keeps only the last occurrence of a duplicate. Once syntax and
+// size checks have passed, reject ambiguous object members, including escapes.
+function checkUniqueMembers(json: string) {
+  const stack: Set<string>[] = [];
+  for (const token of json.matchAll(/"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    if (token[0] === "{") stack.push(new Set());
+    else if (token[0] === "}") stack.pop();
+    else if (stack.length) {
+      let end = token.index + token[0].length;
+      while (/\s/.test(json.charAt(end))) end++;
+      if (json[end] !== ":") continue;
+      const name = JSON.parse(token[0]) as string;
+      const members = stack[stack.length - 1]!;
+      if (members.has(name)) throw new SyntaxError("Ambiguous activity field");
+      members.add(name);
+    }
+  }
+}
+
 // Unwrap only a single named envelope. Inspect the entire value first. Never
 // select between alternatives, discard siblings, flatten nested skills or invent fields.
 function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outline" | "units" | "courses"): z.output<T> {
-  const raw = readBoundedResearchJson(JSON.parse(extractResearchJson(content)));
+  const json = extractResearchJson(content);
+  const raw = readBoundedResearchJson(JSON.parse(json));
+  if (kind === "units") checkUniqueMembers(json);
   let value = raw;
   let shape = "non-object";
   if (isRecord(raw)) {
@@ -220,6 +242,7 @@ function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitat
 type Gap = Pick<Outline["skills"][number], "id" | "name" | "masteryCriteria"> & { hasFreeAlternative: boolean };
 type RepairInputs = { skills: Gap[]; sources: Sources; notes: unknown };
 type RepairCallbacks = {
+  initial?: (covered: boolean) => void;
   choose: (input: RepairInputs) => Promise<string>;
   search?: (skills: Gap[]) => Promise<{ annotations: ProviderCitationAnnotation[]; content: string }>;
 };
@@ -268,6 +291,7 @@ export async function completeOutline(content: string, original: Sources, citati
   let annotations = citations;
   let sources = original;
   let checked = checkOutline(draft, sources, annotations, observedAt);
+  repair.initial?.(!checked.gaps.length);
   const targets = () => checked.gaps.map(({ id, name, masteryCriteria, resourceIds }) => ({
     id, name, masteryCriteria, hasFreeAlternative: checked.outline.resources.some(r =>
       resourceIds.includes(r.id) && r.purpose === "alternative" && r.cost === "free"),
@@ -343,15 +367,73 @@ const key = (slot: Slot) => slot.skillId + "/" + slot.kind;
 export const primaryIds = (outline: Outline, skillId: string) => outline.resources
   .filter(r => r.purpose === "primary" && r.skillIds.includes(skillId)).map(r => r.id);
 
-// Bound generation to the requested lesson count and known IDs. The server
-// also checks each exact skill/kind/source combination before accepting it.
-export function lessonRequestSchema(slots: Slot[], primaryResourceIds: string[]) {
-  const items = lessonSchema.extend({
-    skillId: z.enum([...new Set(slots.map(s => s.skillId))]),
-    kind: z.enum([...new Set(slots.map(s => s.kind))]),
-    primaryResourceId: z.enum([...new Set(primaryResourceIds)]),
-  });
-  return z.object({ units: z.array(items).length(slots.length) }).strict();
+// Bind identity on the server after the source audit. Use the outline's
+// course order for equally suitable primary materials. Never promote a link.
+export type Assignment = Slot & { key: string; primaryResourceId: string };
+function assign(outline: Outline, slot: Slot, index: number): Assignment {
+  const allowed = primaryIds(outline, slot.skillId);
+  const skill = outline.skills.find(s => s.id === slot.skillId)!;
+  const courses = skill.resourceIds.filter(id => allowed.includes(id))
+    .map(id => outline.resources.find(r => r.id === id)!);
+  const rank = (r: typeof courses[number]) => (r.cost === "free" ? 0 : 4)
+    + (r.format === "course" || r.format === "practice" ? 0 : 2)
+    + (r.sourceTier === "primary" || r.sourceTier === "institutional" ? 0 : 1);
+  const preference = (r: typeof courses[number]) => {
+    const source = lookupLearningPublisher(r.url);
+    if (source?.kind === "official-reference") return 2;
+    return source?.publisherCountry === "US" ? 0 : 1;
+  };
+  const primary = courses.sort((a, b) => rank(a) - rank(b) || preference(a) - preference(b))[0];
+  if (!primary) throw new DraftError("missing-primary", skill.name);
+  return { ...slot, key: "activity_" + String(index + 1).padStart(2, "0"), primaryResourceId: primary.id };
+}
+
+const activitySchema = lessonSchema.omit({ skillId: true, kind: true, primaryResourceId: true });
+export const workedExample = activitySchema.parse({
+  title: "Reconcile a supply log", objective: "Identify why the closing count differs from the ledger.",
+  whyNow: "A verified starting count is needed before ordering supplies.",
+  steps: [{ label: "Total deliveries and withdrawals from a sample ledger", minutes: 20 },
+    { label: "Reconcile the count and annotate a discrepancy", minutes: 15 }],
+  buildTask: "Prepare a reconciliation sheet with the opening count and each change.",
+  completionCriteria: ["The closing balance can be reproduced from the sheet."],
+  proofRequirement: "Submit the annotated supply ledger with a balance formula.",
+  rubric: ["Every difference is traced to a dated transaction or marked unresolved."],
+});
+
+export function lessonRequestSchema(assignments: Assignment[]) {
+  const properties = Object.fromEntries(assignments.map(a => [a.key, activitySchema]));
+  return z.object({ units: z.object(properties).strict() }).strict();
+}
+
+const fieldAliases = new Map(Object.keys(lessonSchema.shape).map(k => [k.toLowerCase(), k]));
+const spelling = (key: string) => /^[a-zA-Z]+(?:[_-][a-zA-Z]+)*$/.test(key)
+  ? fieldAliases.get(key.replace(/[_-]/g, "").toLowerCase()) : undefined;
+const canonicalKey = (k: string) => /^activity[-_]\d{2}$/i.test(k) ? k.toLowerCase().replace("-", "_") : k;
+
+function normalizedFields(raw: unknown) {
+  if (!isRecord(raw)) return { value: raw, adjusted: false };
+  const value: Record<string, unknown> = Object.create(null);
+  let adjusted = false;
+  for (const [name, input] of Object.entries(raw)) {
+    const field = spelling(name);
+    if (!field || Object.hasOwn(value, field)) return { value: raw, adjusted: false };
+    if (field !== name) adjusted = true;
+    value[field] = input;
+    if (!Array.isArray(input)) continue;
+    if (field === "steps") value.steps = input.map(step => {
+      if (isRecord(step) && typeof step.minutes === "string" && /^[1-9]\d{0,2}$/.test(step.minutes)) {
+        adjusted = true;
+        return { ...step, minutes: Number(step.minutes) };
+      }
+      return step;
+    });
+    if (field === "rubric" || field === "completionCriteria") {
+      const unique = [...new Set(input)];
+      if (unique.length !== input.length) adjusted = true;
+      value[field] = unique;
+    }
+  }
+  return { value, adjusted };
 }
 
 export class LessonError extends DraftError {
@@ -361,7 +443,7 @@ export class LessonError extends DraftError {
   }
 }
 
-function buildUnit(value: unknown, outline: Outline, index: number): ResearchCandidateUnitTemplate | LessonIssue {
+function buildUnit(value: unknown, outline: Outline, index: number, changes: { rescheduled: boolean }): ResearchCandidateUnitTemplate | LessonIssue {
   const parsed = lessonSchema.safeParse(value);
   if (!parsed.success) {
     // Never forward rejected values or arbitrary object keys to logs or the next prompt.
@@ -373,10 +455,21 @@ function buildUnit(value: unknown, outline: Outline, index: number): ResearchCan
   const primary = linked.find(r => r.id === lesson.primaryResourceId && r.purpose === "primary");
   const alternatives = linked.filter(r => r.purpose === "alternative" && r.cost === "free");
   if (!primary || (primary.cost !== "free" && !alternatives.length)) return { reason: "lesson-resource" };
+  // A copied example is not evidence of work on the requested skill.
+  if (lesson.title === workedExample.title || lesson.proofRequirement === workedExample.proofRequirement
+    || lesson.buildTask === workedExample.buildTask) return { reason: "lesson-format" };
   const id = "unit-" + (index + 1) + "-" + lesson.kind;
-  const steps = lesson.steps.map((s, i) => ({ ...s, id: id + "-step-" + (i + 1) }));
-  const blocks = checkpoints(id, steps);
-  if (!blocks) return { reason: "lesson-timing" };
+  const numberSteps = (parts: typeof lesson.steps) => parts.map((s, i) => ({ ...s, id: id + "-step-" + (i + 1) }));
+  let steps = numberSteps(lesson.steps);
+  let blocks = checkpoints(id, steps);
+  if (!blocks) {
+    const parts = splitPractice(lesson.steps);
+    if (!parts) return { reason: "lesson-timing" };
+    steps = numberSteps(parts);
+    blocks = checkpoints(id, steps);
+    if (!blocks) return { reason: "lesson-timing" };
+    changes.rescheduled = true;
+  }
   return { ...lesson, id, steps, checkpoints: blocks, estimatedMinutes: minutes(steps),
     alternativeResourceIds: alternatives.slice(0, 8).map(r => r.id),
     completionCriteria: [...new Set(lesson.completionCriteria)], rubric: [...new Set(lesson.rubric)] };
@@ -389,8 +482,9 @@ const groundedLesson = lessonSchema.pick({
 }).strip();
 
 export async function authorUnits(outline: Outline,
-  generate: (slots: Slot[], corrections: Correction[] | undefined, futureSlots: number) => Promise<string>,
-  plan: (counts: { expected: number; accepted: number; matched: number }) => boolean): Promise<ResearchCandidateUnitTemplate[]> {
+  generate: (slots: Assignment[], corrections: Correction[] | undefined, futureSlots: number) => Promise<string>,
+  plan: (counts: { expected: number; accepted: number; matched: number }, activity: ActivityCounts) => boolean,
+  remainingTokens: () => number): Promise<ResearchCandidateUnitTemplate[]> {
   const all = outline.skills.flatMap(skill => (["learn", "calibrate", "reinforce"] as const)
     .map(kind => ({ skillId: skill.id, kind })));
   if (all.length > LESSON_BATCH_SIZE * MAX_LESSON_BATCHES) throw new DraftError("incomplete");
@@ -399,67 +493,121 @@ export async function authorUnits(outline: Outline,
   const issues = new Map<string, LessonIssue>();
   const matched = new Set<string>();
   const grounded = new Set<string>();
-  async function fill(slots: Slot[], futureSlots: number, corrections?: Correction[]) {
-    const pending = new Set(slots.map(key));
+  const assigned = all.map((slot, i) => assign(outline, slot, i));
+  const stats: ActivityCounts = { adjusted: 0, rescheduled: 0, format: 0, resource: 0, missing: 0, timing: 0, fields: {} };
+  async function fill(batch: Assignment[], futureSlots: number, corrections?: Correction[]) {
+    const pending = new Set(batch.map(key));
     function reject(issue: LessonIssue, slot?: Slot): never {
       const name = slot && outline.skills.find(skill => skill.id === slot.skillId)?.name;
       throw new LessonError(issue.reason, name, { accepted: accepted.size, expected: all.length,
-        requested: slots.length, kind: slot?.kind, fields: issue.fields });
+        requested: batch.length, kind: slot?.kind, fields: issue.fields });
     }
-    const content = await generate(slots, corrections, futureSlots);
-    let units: unknown[];
+    const content = await generate(batch, corrections, futureSlots);
+    let units: z.infer<typeof envelope>["units"];
     try { ({ units } = parseDraft(content, envelope, "units")); }
     catch (error) {
-      // A broken first-pass envelope can be treated as one missing batch.
-      // Never retry rejected safety checks or a malformed correction.
-      if (corrections || all.length === slots.length
-        || !(error instanceof SyntaxError || error instanceof DraftSchemaError)) throw error;
-      for (const slot of slots) issues.set(key(slot), { reason: "lesson-format" });
+      if (corrections || !(error instanceof SyntaxError || error instanceof DraftSchemaError)) throw error;
+      if (all.length === batch.length) {
+        plan({ expected: all.length, matched: 0, accepted: 0 }, { ...stats, missing: all.length });
+        throw error;
+      }
       return;
     }
-    for (const raw of units) {
-      const slot = slotSchema.strip().safeParse(raw);
-      if (!slot.success) {
-        if (corrections) reject({ reason: "lesson-slot" });
-        continue;
+    function visit(item: unknown, expected?: Assignment, renamed = false) {
+      const normalized = normalizedFields(item);
+      let raw = normalized.value;
+      // A named activity receives server-owned identifiers. Explicit, conflicting
+      // metadata is never overwritten. Unkeyed legacy lists need exact identities.
+      if (expected) {
+        const value = isRecord(raw) ? raw : {};
+        const identity = key(expected);
+        const mismatched = (["kind", "skillId", "primaryResourceId"] as const)
+          .find(k => Object.hasOwn(value, k) && value[k] !== expected[k]);
+        if (mismatched) {
+          const issue: LessonIssue = { reason: mismatched === "primaryResourceId" ? "lesson-resource" : "lesson-slot" };
+          if (corrections) reject(issue, expected);
+          if (issue.reason === "lesson-resource") {
+            matched.add(identity);
+            issues.set(identity, issue);
+          }
+          return;
+        }
+        if (["skillId", "kind", "primaryResourceId"].some(k => Object.hasOwn(value, k))) renamed = true;
+        raw = { ...value, skillId: expected.skillId, kind: expected.kind, primaryResourceId: expected.primaryResourceId };
       }
-      const identity = key(slot.data);
-      // Ignore unknown or already accepted slots on the first pass. Nothing
-      // from them is forwarded. Each real slot can enter at most one patch.
-      if (!pending.has(identity)) {
+      const slot = slotSchema.strip().safeParse(raw);
+      const identity = slot.success ? key(slot.data) : "";
+      if (!slot.success || !pending.has(identity)) {
         if (corrections) reject({ reason: "lesson-slot" });
-        continue;
+        return;
       }
       if (!corrections) matched.add(identity);
-      const result = buildUnit(raw, outline, indices.get(identity)!);
+      const changes = { rescheduled: false };
+      const target = assigned[indices.get(identity)!]!;
+      const result: ResearchCandidateUnitTemplate | LessonIssue =
+        isRecord(raw) && Object.hasOwn(raw, "primaryResourceId") && raw.primaryResourceId !== target.primaryResourceId
+          ? { reason: "lesson-resource" } : buildUnit(raw, outline, indices.get(identity)!, changes);
       if ("reason" in result) {
         if (corrections) reject(result, slot.data);
         const evidence = groundedLesson.safeParse(raw);
-        if (evidence.success && primaryIds(outline, slot.data.skillId).includes(evidence.data.primaryResourceId)) {
+        if (evidence.success && evidence.data.primaryResourceId === target.primaryResourceId
+          && evidence.data.title !== workedExample.title && evidence.data.proofRequirement !== workedExample.proofRequirement
+          && isRecord(raw) && raw.buildTask !== workedExample.buildTask) {
           grounded.add(identity);
         }
         issues.set(identity, result);
       } else {
+        if (!corrections && (changes.rescheduled || normalized.adjusted || renamed || !expected)) stats.adjusted++;
+        if (!corrections && changes.rescheduled) stats.rescheduled++;
         accepted.set(identity, result);
         pending.delete(identity);
       }
     }
-    if (corrections && pending.size) reject({ reason: "lesson-missing" }, slots.find(slot => pending.has(key(slot))));
+    if (Array.isArray(units)) {
+      for (const item of units) visit(item);
+    } else {
+      const items = new Map<string, [unknown, boolean] | null>();
+      for (const [id, item] of Object.entries(units)) {
+        const normalized = canonicalKey(id);
+        if (!batch.some(a => a.key === normalized) || items.has(normalized)) {
+          if (corrections) reject({ reason: "lesson-slot" });
+          items.set(normalized, null);
+          continue;
+        }
+        items.set(normalized, [item, id !== normalized]);
+      }
+      for (const task of batch) {
+        const entry = items.get(task.key);
+        if (entry) visit(entry[0], task, entry[1]);
+      }
+    }
+    if (corrections && pending.size) reject({ reason: "lesson-missing" }, batch.find(s => pending.has(key(s))));
   }
-  for (let i = 0; i < all.length; i += LESSON_BATCH_SIZE) {
-    const batch = all.slice(i, i + LESSON_BATCH_SIZE);
-    await fill(batch, all.length - i - batch.length);
+  for (let i = 0, turns = MAX_LESSON_BATCHES; i < all.length; turns--) {
+    const size = lessonBatchSize(outline.skills.slice(i / 3), turns, remainingTokens());
+    await fill(assigned.slice(i, i + size), all.length - i - size);
+    i += size;
   }
-  const missing = all.filter(slot => !accepted.has(key(slot)));
-  const fits = plan({ expected: all.length, accepted: accepted.size, matched: matched.size });
+  const missing = assigned.filter(slot => !accepted.has(key(slot)));
+  for (const slot of missing) {
+    const issue = issues.get(key(slot));
+    if (!matched.has(key(slot))) stats.missing++;
+    else if (issue?.reason === "lesson-resource") stats.resource++;
+    else if (issue?.reason === "lesson-timing") stats.timing++;
+    else {
+      stats.format++;
+      for (const f of lessonFields) if (issue?.fields?.includes(f)) stats.fields[f] = (stats.fields[f] ?? 0) + 1;
+    }
+  }
+  const fits = plan({ expected: all.length, accepted: accepted.size, matched: matched.size }, stats);
   if (!fits || (!accepted.size && grounded.size !== all.length)) throw new DraftError("incomplete");
   // Freeze the gaps before correcting. No patch can overwrite an accepted
   // lesson, include another batch's activity or request an activity twice.
   for (let i = 0; i < missing.length; i += LESSON_BATCH_SIZE) {
     const slots = missing.slice(i, i + LESSON_BATCH_SIZE);
     await fill(slots, missing.length - i - slots.length, slots.map(slot => ({
-      ...slot, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
-      allowedPrimaryIds: primaryIds(outline, slot.skillId),
+      skillId: slot.skillId, kind: slot.kind, ...(issues.get(key(slot)) ?? { reason: "lesson-missing" as const }),
+      allowedPrimaryIds: [slot.primaryResourceId],
     })));
   }
   return all.map(slot => accepted.get(key(slot))!);

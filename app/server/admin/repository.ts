@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { researchReasons, researchStages } from "../../lib/research-quality-labels";
+import { researchActivityFields, researchReasons, researchStages } from "../../lib/research-quality-labels";
 import type { ResearchBudgetLimits } from "../research/budget";
 
 const boundedIntegerSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -28,7 +28,21 @@ const budgetPeriodSchema = z.object({
 
 const qualityStage = z.enum(Object.keys(researchStages) as (keyof typeof researchStages)[]);
 const qualityReason = z.enum(Object.keys(researchReasons) as (keyof typeof researchReasons)[]);
+const firstPassSchema = z.object({
+  runs: boundedIntegerSchema.positive(), direct: boundedIntegerSchema, found: boundedIntegerSchema,
+  outlines: boundedIntegerSchema, covered: boundedIntegerSchema, activities: boundedIntegerSchema,
+  adjusted: boundedIntegerSchema, accepted: boundedIntegerSchema, requested: boundedIntegerSchema,
+  rescheduled: boundedIntegerSchema, missing: boundedIntegerSchema, format: boundedIntegerSchema,
+  resource: boundedIntegerSchema, timing: boundedIntegerSchema,
+  fields: z.partialRecord(z.enum(Object.keys(researchActivityFields) as (keyof typeof researchActivityFields)[]),
+    boundedIntegerSchema),
+}).strict().refine(p => p.found <= p.runs && p.covered <= p.outlines && p.outlines <= p.runs
+  && p.direct <= p.runs && p.accepted <= p.activities && p.activities <= p.outlines * 54
+  && p.rescheduled <= p.adjusted && p.adjusted <= p.accepted && p.requested <= p.activities - p.accepted
+  && p.missing + p.format + p.timing + p.resource === p.activities - p.accepted
+  && Object.values(p.fields).every(n => n <= p.format));
 export const researchQualitySchema = z.object({
+  firstPass: firstPassSchema.optional(),
   asOf: boundedIntegerSchema, total: boundedIntegerSchema, ready: boundedIntegerSchema,
   blocked: boundedIntegerSchema, measured: boundedIntegerSchema, attempts: boundedIntegerSchema,
   repaired: boundedIntegerSchema, seen: boundedIntegerSchema, removed: boundedIntegerSchema,
@@ -40,6 +54,7 @@ export const researchQualitySchema = z.object({
     reason: qualityReason, count: boundedIntegerSchema.positive(),
   }).strict()).max(qualityReason.options.length),
 }).strict().refine(q => q.ready <= q.total && q.measured <= q.total && q.attempts <= q.measured
+  && (!q.firstPass || (q.firstPass.runs <= q.measured && q.firstPass.direct <= q.ready))
   && q.repaired <= Math.min(q.ready, q.attempts) && q.removed <= q.seen
   && q.costs <= q.total && q.timed <= q.total && q.seen <= 512 * q.measured
   && q.stages.every(s => s.failed <= s.reached && s.reached <= q.measured)

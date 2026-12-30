@@ -266,7 +266,10 @@ describe("production staged Research", () => {
     expect(JSON.parse(plan.messages[1].content).sources.map((s: { url: string }) => s.url).sort())
       .toEqual(validAnnotations.map(a => a.url).sort());
     expect(result.annotations).toEqual(validAnnotations);
-    expect(result.searchStats).toEqual({ seen: 6, removed: 0, repair: false, stage: "lessons", stages: ["search", "outline", "lessons"] });
+    expect(result.searchStats).toEqual({ seen: 6, removed: 0, repair: false, stage: "lessons", stages: ["search", "outline", "lessons"],
+      lessons: { expected: 9, accepted: 9, matched: 9, requested: 0 },
+      firstPass: { search: true, outline: true, activities: { adjusted: 9, rescheduled: 0, missing: 0,
+        resource: 0, timing: 0, format: 0, fields: {} } } });
   });
 
   it("prefers matching teaching pages by authority without changing original reference IDs", async () => {
@@ -306,7 +309,10 @@ describe("production staged Research", () => {
     expect(JSON.parse(fallback.messages[1].content).queries).not.toEqual(JSON.parse(search.messages[1].content).queries);
     expect(fallback.max_tool_calls + search.max_tool_calls).toBe(10);
     expect(plan.response_format.json_schema.name).toBe("arc_outline");
-    expect(result.searchStats).toEqual({ seen: 7, removed: 1, repair: true, stage: "lessons", stages: ["search", "supplement", "outline", "lessons"] });
+    expect(result.searchStats).toEqual({ seen: 7, removed: 1, repair: true, stage: "lessons", stages: ["search", "supplement", "outline", "lessons"],
+      lessons: { expected: 9, accepted: 9, matched: 9, requested: 0 },
+      firstPass: { search: false, outline: true, activities: { adjusted: 9, rescheduled: 0, missing: 0,
+        resource: 0, timing: 0, format: 0, fields: {} } } });
     expect(result.usage).toMatchObject({ costMicros: 40000, webSearchRequests: 7 });
     expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
     expect(h.fetch).toHaveBeenCalledTimes(4);
@@ -552,7 +558,7 @@ describe("production staged Research", () => {
     const uxReply = (data: unknown) => reply(JSON.stringify(data).replaceAll(skill.id, "usability-testing"));
     const first = structuredClone(units);
     const target = units.findIndex(u => u.skillId === skill.id && u.kind === "learn");
-    if (repair) first[target]!.steps = [{ label: "Test", minutes: 55 }, { label: "Report", minutes: 10 }];
+    if (repair) first[target]!.steps = [{ label: "Test", minutes: 475 }, { label: "Report", minutes: 10 }];
     const h = harness([discovery(), uxReply(outline), reply("A Stanford lecture", [extra], 1), uxReply(patch),
       uxReply({ units: first }), ...(repair ? [uxReply({ units: [units[target]] })] : [])]);
     const result = await h.run(role);
@@ -762,9 +768,14 @@ describe("production staged Research", () => {
       const part = skills.slice(i * 3, i * 3 + 3);
       const size = chunks[i]!.length;
       const contract = lessons.response_format.json_schema.schema.properties.units;
-      expect(contract).toMatchObject({ minItems: size, maxItems: size });
-      expect(contract.items.properties.skillId.enum).toEqual(part.map(s => s.id));
-      expect(contract.items.properties.primaryResourceId.enum).toEqual(part.flatMap(s => s.resourceIds));
+      const assignments = JSON.parse(lessons.messages[1].content).assignments;
+      expect(contract.type).toBe("object");
+      expect(contract.additionalProperties).toBe(false);
+      expect(contract.required).toHaveLength(size);
+      expect(contract.required).toEqual(assignments.map((a: { key: string }) => a.key));
+      expect(assignments).toEqual(chunks[i]!.map(u => expect.objectContaining({
+        skillId: u.skillId, kind: u.kind, primaryResourceId: u.primaryResourceId,
+      })));
       expect(JSON.parse(lessons.messages[1].content).skills).toMatchObject(
         part.map(s => ({ id: s.id, allowedPrimaryIds: s.resourceIds })));
       expect(lessons.max_tokens).toBeLessThanOrEqual(32768 - 30 * (i + 2) - (units.length - i * 9 - size) * 320);
@@ -843,15 +854,21 @@ describe("production staged Research", () => {
     expect(schema.properties.resources.items.properties).not.toHaveProperty("url");
     expect(lessons.response_format.json_schema.schema.required).toEqual(["units"]);
     const first = lessons.response_format.json_schema.schema.properties.units;
-    expect(first).toMatchObject({ minItems: 9, maxItems: 9 });
-    expect(first.items.properties.primaryResourceId.enum).toEqual(["ref-1", "ref-3", "ref-5"]);
-    expect(JSON.parse(lessons.messages[1].content).skills[0].allowedPrimaryIds).toEqual(["ref-1"]);
-    expect(patch.response_format.json_schema.schema.properties.units).toMatchObject({ minItems: 1, maxItems: 1 });
-    const required = patch.response_format.json_schema.schema.properties.units.items;
-    expect(required.required).toEqual(lessons.response_format.json_schema.schema.properties.units.items.required);
-    expect(required.properties.skillId.enum).toEqual([units[0]!.skillId]);
-    expect(required.properties.primaryResourceId.enum).toEqual([units[0]!.primaryResourceId]);
-    expect(required.properties.kind.enum).toEqual([units[0]!.kind]);
+    const input = JSON.parse(lessons.messages[1].content);
+    expect(first.required).toHaveLength(9);
+    expect(first.additionalProperties).toBe(false);
+    expect(input.assignments.map((a: { key: string }) => a.key)).toEqual(first.required);
+    expect(input.skills[0].allowedPrimaryIds).toEqual(["ref-1"]);
+    expect(input.assignments[0]).toEqual({ key: "activity_01", skillId: units[0]!.skillId,
+      kind: units[0]!.kind, primaryResourceId: units[0]!.primaryResourceId });
+    const contract = first.properties.activity_01;
+    expect(contract.additionalProperties).toBe(false);
+    expect(contract.required.sort()).toEqual(["buildTask", "completionCriteria", "objective", "proofRequirement",
+      "rubric", "steps", "title", "whyNow"]);
+    const repaired = patch.response_format.json_schema.schema.properties.units;
+    expect(repaired.required).toEqual(["activity_01"]);
+    expect(repaired.properties.activity_01.required.sort()).toEqual(contract.required);
+    expect(JSON.parse(patch.messages[1].content).assignments).toEqual([input.assignments[0]]);
   });
 
   it.each(["outline", "arc_outline", "result", "data", "output"])("accepts a single %s envelope only after validating all content", async wrapper => {
@@ -1020,7 +1037,7 @@ describe("production staged Research", () => {
       expect(patches.flatMap(p => JSON.parse(p.messages[1].content).slots))
         .toEqual(outline.skills.flatMap(s => ["learn", "calibrate", "reinforce"].map(kind => ({ skillId: s.id, kind })))
           .filter(s => s.skillId !== kept.skillId || s.kind !== kept.kind));
-      expect(patches.every(p => !p.tools && p.response_format.json_schema.schema.properties.units.maxItems <= 9)).toBe(true);
+      expect(patches.every(p => !p.tools && p.response_format.json_schema.schema.properties.units.required.length <= 9)).toBe(true);
       expect(JSON.stringify(patches)).not.toContain(kept.title);
       expect(result.usage).toMatchObject({ costMicros: 60000, webSearchRequests: 3 });
     });
@@ -1072,11 +1089,14 @@ describe("production staged Research", () => {
     it("keeps the final one-activity correction above the provider minimum", async () => {
       const { outline, units, last } = twoBatches();
       const first = await discovery().json() as { usage: { completion_tokens: number; total_tokens: number } };
-      first.usage.completion_tokens = 32768 - 3400 - 3 * 30;
+      first.usage.completion_tokens = 32768 - 6500 - 30;
       first.usage.total_tokens = first.usage.completion_tokens + 20;
       const missing = outline.skills.flatMap(s => ["learn", "calibrate", "reinforce"].map(kind =>
         [...units, ...last].find(u => u.skillId === s.id && u.kind === kind)!)).filter(u => !units.slice(0, 2).includes(u));
-      const h = harness([Response.json(first), reply(outline), reply({ units: units.slice(0, 2) }), reply({ units: [] }),
+      const initial = await reply({ units: units.slice(0, 2) }).json() as typeof first;
+      initial.usage.completion_tokens = 3070;
+      initial.usage.total_tokens = 3090;
+      const h = harness([Response.json(first), reply(outline), Response.json(initial), reply({ units: [] }),
         reply({ units: missing.slice(0, 9) }), reply({ units: missing.slice(9) })]);
       const result = await h.run();
       expect(result.searchStats?.lessons?.requested).toBe(10);
@@ -1086,9 +1106,12 @@ describe("production staged Research", () => {
     it("reserves generation room for the entire repair before sending any part of it", async () => {
       const { outline, units } = twoBatches();
       const first = await discovery().json() as { usage: { completion_tokens: number; total_tokens: number } };
-      first.usage.completion_tokens = 30000;
-      first.usage.total_tokens = 30020;
-      const h = harness([Response.json(first), reply(outline), reply({ units: units.slice(0, 1) }), reply({ units: [] })]);
+      first.usage.completion_tokens = 32768 - 6500 - 30;
+      first.usage.total_tokens = first.usage.completion_tokens + 20;
+      const initial = await reply({ units: units.slice(0, 1) }).json() as typeof first;
+      initial.usage.completion_tokens = 3380;
+      initial.usage.total_tokens = 3400;
+      const h = harness([Response.json(first), reply(outline), Response.json(initial), reply({ units: [] })]);
       await expect(h.run()).rejects.toMatchObject({ draftFailure: "lesson-content",
         searchStats: { repair: false, lessons: { expected: 12, accepted: 1, requested: 0 } } });
       expect(h.fetch).toHaveBeenCalledTimes(4);
@@ -1116,7 +1139,7 @@ describe("production staged Research", () => {
     const { outline, units } = drafts();
     // First draft has one impossible split, one unrelated source, one missing lesson and one malformed rubric.
     const broken = structuredClone(units);
-    broken[0]!.steps = [{ label: "private-first-step", minutes: 58 }, { label: "private-tail", minutes: 7 }];
+    broken[0]!.steps = [{ label: "private-first-step", minutes: 478 }, { label: "private-tail", minutes: 7 }];
     broken[1]!.primaryResourceId = "ref-5";
     broken[3]!.rubric = [];
     broken.splice(2, 1);
@@ -1135,7 +1158,7 @@ describe("production staged Research", () => {
     expect(patch.messages[0].content).toContain("corrections");
     expect(patch.messages[0].content).not.toEqual(original.messages[0].content);
     expect(patch.tools).toBeUndefined();
-    expect(patch.response_format.json_schema.schema.properties.units).toMatchObject({ minItems: 4, maxItems: 4 });
+    expect(patch.response_format.json_schema.schema.properties.units.required).toHaveLength(4);
     expect(h.fetch).toHaveBeenCalledTimes(4);
     expect(result.usage).toMatchObject({ costMicros: 40000, webSearchRequests: 3 });
     expect(validateResearchCandidate(result.candidate, result.annotations, context).ready).toBe(true);
@@ -1147,7 +1170,7 @@ describe("production staged Research", () => {
       const first = { ...units[0]!, title: "private-lesson" };
       if (detail === "lesson-format") first.rubric = [];
       if (detail === "lesson-resource") first.primaryResourceId = "ref-4";
-      if (detail === "lesson-timing") first.steps = [{ label: "private-lesson", minutes: 55 }, { label: "private-tail", minutes: 10 }];
+      if (detail === "lesson-timing") first.steps = [{ label: "private-lesson", minutes: 475 }, { label: "private-tail", minutes: 10 }];
       if (detail === "lesson-slot") first.skillId = "unrequested-private-skill";
       const h = harness([discovery(), reply(outline), reply({ units: units.slice(1) }),
         reply({ units: detail === "lesson-missing" ? [] : [first] })]);
@@ -1186,7 +1209,7 @@ describe("production staged Research", () => {
 
   it("keeps a repeated lesson failure scoped to its owner and settles the original job once", async () => {
     const { outline, units } = drafts();
-    const bad = { ...units[0]!, steps: [{ label: "Observe", minutes: 54 }, { label: "Review", minutes: 11 }] };
+    const bad = { ...units[0]!, steps: [{ label: "Observe", minutes: 474 }, { label: "Review", minutes: 11 }] };
     const replies = [discovery(), reply(outline), reply({ units: [bad, ...units.slice(1)] }), reply({ units: [bad] })];
     const fetch = vi.fn<typeof globalThis.fetch>(async () => replies.shift()!);
     const f = await createResearchPublicFixture({ stagedFetch: fetch });
@@ -1272,7 +1295,7 @@ describe("production staged Research", () => {
   it("requests only failed slots once and preserves every valid lesson and every original citation", async () => {
     const { outline, units } = drafts();
     const broken = structuredClone(units);
-    broken[0]!.steps = [{ label: "Impossible split", minutes: 90 }];
+    broken[0]!.steps = [{ label: "Impossible split", minutes: 481 }];
     broken.splice(1, 1);
     const h = harness([discovery(), reply(outline), reply({ units: broken }), reply({ units: units.slice(0, 2) })]);
     const result = await h.run();
@@ -1549,7 +1572,7 @@ it("imports a repaired Research job exactly once through the durable workflow, r
     expect(next.status).toBe(200);
     expect(researchSuccessEnvelopeSchema.parse(await next.json()).run.state).toBe("queued");
     expect(f.workflowCreates()).toBe(2);
-    expect(job.validationContext.promptVersion).toBe("research-staged-v11");
+    expect(job.validationContext.promptVersion).toBe("research-staged-v12");
   } finally { await f.dispose(); }
 }, 30000);
 
@@ -1560,7 +1583,7 @@ it("isolates staged jobs from legacy cache identities and rejects unknown pipeli
   expect(readResearchPolicyConfiguration({ ...TEST_PRODUCTION_ENVIRONMENT, ARC_AI_RESEARCH_PIPELINE: "typo" })).toBeNull();
 });
 
-it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9", "research-staged-v10", "research-staged-v11"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
+it.each(["research-staged-v1", "research-staged-v2", "research-staged-v3", "research-staged-v4", "research-staged-v5", "research-staged-v6", "research-staged-v7", "research-staged-v8", "research-staged-v9", "research-staged-v10", "research-staged-v11", "research-staged-v12"])("keeps Site search checks for %s and legacy receipt recovery", async promptVersion => {
   const f = await createSiteImportFixture();
   try {
     const receipt = validReceipt(f.execution);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArcHomeLink } from "../components/brand/arc-home-link";
 import { useEffect, useState } from "react";
 import type { AdminHealthSnapshot } from "../server/admin/repository";
-import { researchReasons, researchStages } from "../lib/research-quality-labels";
+import { researchActivityFields, researchReasons, researchStages } from "../lib/research-quality-labels";
 import { signInHref } from "../lib/navigation-context";
 
 type LoadState =
@@ -70,6 +70,57 @@ function duration(ms: number) {
   return seconds < 60 ? seconds + "s" : Math.floor(seconds / 60) + "m " + String(seconds % 60).padStart(2, "0") + "s";
 }
 
+type FirstPassData = NonNullable<NonNullable<AdminHealthSnapshot["researchQuality"]>["firstPass"]>;
+
+function FirstPass({ data }: { data?: FirstPassData }) {
+  if (!data) return (
+    <div className="first-pass">
+      <h3>First-pass quality</h3>
+      <p>Waiting for a run with first-pass data. Earlier runs are excluded.</p>
+    </div>
+  );
+  const rows = [
+    ["Approved links on first search", data.found, data.runs],
+    ["Complete initial outlines", data.covered, data.outlines],
+    ["Activities accepted unchanged", data.accepted - data.adjusted, data.activities],
+    ["Activities ready after local checks", data.accepted, data.activities],
+    ["Plans ready without model repair", data.direct, data.runs],
+  ] as const;
+  const issues = [
+    ["Missing or mismatched activity", data.missing], ["Invalid format", data.format],
+    ["Course mismatch", data.resource], ["Timing conflict", data.timing],
+  ] as const;
+  const fields = (Object.keys(researchActivityFields) as (keyof typeof researchActivityFields)[])
+    .filter(k => data.fields[k]).sort((a, b) => data.fields[b]! - data.fields[a]!);
+  return (
+    <div className="quality-reports first-pass">
+      <div>
+        <h3>First-pass quality</h3>
+        <p>{data.runs} measured · Passed / evaluated</p>
+        <ul>{rows.map(([label, n, total]) => (
+          <li key={label}>
+            <span>{label}</span>
+            <span className="quality-ratio">{total ? n + " / " + total : "No samples"}</span>
+            <strong>{rate(n, total)}</strong>
+          </li>
+        ))}</ul>
+      </div>
+      <div>
+        <h3>Activity corrections</h3>
+        <p>{data.adjusted} fixed locally · {data.rescheduled} rescheduled · {data.requested} sent for repair</p>
+        {data.activities > data.accepted ? (
+          <ul>{issues.filter(([, n]) => n).map(([label, n]) => <li key={label}><span>{label}</span><strong>{n}</strong></li>)}</ul>
+        ) : <p className="quality-empty">{data.activities ? "All activities passed local checks." : "No activity samples yet."}</p>}
+        {fields.length > 0 && <details>
+          <summary>Fields that failed validation</summary>
+          <ul>{fields.map(k => <li key={k}><span>{researchActivityFields[k]}</span><strong>{data.fields[k]}</strong></li>)}</ul>
+          <p>One activity may have several invalid fields.</p>
+        </details>}
+      </div>
+    </div>
+  );
+}
+
 function ResearchQuality({ data: q }: { data: NonNullable<AdminHealthSnapshot["researchQuality"]> }) {
   const metrics = [
     ["Success rate", rate(q.ready, q.total), q.total && q.ready + " of " + q.total + " ready"],
@@ -90,6 +141,7 @@ function ResearchQuality({ data: q }: { data: NonNullable<AdminHealthSnapshot["r
           <div key={name}><dt>{name}</dt><dd><strong>{value}</strong><span>{detail || "No samples"}</span></dd></div>
         ))}
       </dl>
+      <FirstPass data={q.firstPass} />
       <div className="quality-reports">
         <div>
           <h3>Failures by stage</h3>
@@ -120,6 +172,9 @@ function ResearchQuality({ data: q }: { data: NonNullable<AdminHealthSnapshot["r
         <p>Success means the site accepted the result. Running requests and blocked starts are excluded.
           Auto-repair counts each run with an extra search, course match or lesson correction once.
           Filtered links failed URL or publisher checks. Each stage counts a run once, even after a restart.</p>
+        <p>First-pass data includes only runs that report it. An outline passes when all skills have verified courses before correction.
+          Activity rates use completed first drafts. Local adjustments include rescheduling and format fixes.
+          A plan can pass without model repair even if it needed local adjustments.</p>
         <p>{q.measured} of {q.total} finished runs include stage, repair and link data. Averages use settled charges and recorded execution times.</p>
       </details>
     </section>

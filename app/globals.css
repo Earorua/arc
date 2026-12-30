@@ -472,6 +472,14 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .quality-reports li strong { min-width: 4.25em; text-align: right; font-weight: 600; }
 .quality-reports .quality-line { position: absolute; left: 0; bottom: -1px; height: 2px; background: #ab521e; }
 .quality-reports .quality-empty { margin-top: 14px; }
+.first-pass { padding: 22px 0; margin: 0 0 22px; border-block: 1px solid var(--hairline); }
+.first-pass h3 { font-size: 0.98rem; font-weight: 600; }
+.first-pass .quality-ratio, .first-pass strong { font-variant-numeric: tabular-nums; }
+.first-pass li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .first-pass li { gap: 6px; font-size: 0.85rem; }
+  .first-pass .quality-ratio { font-size: 0.8rem; }
+}
 .admin-quality details { margin-top: 22px; max-width: 76ch; }
 .admin-quality summary { color: var(--signal); cursor: pointer; font-size: 0.9rem; }
 .admin-quality details p { margin-top: 10px; }

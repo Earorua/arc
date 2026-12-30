@@ -23,6 +23,18 @@ it("validates a bounded set of stages and never accepts private fields or imposs
   }
 });
 
+it("rejects impossible first-pass totals and unapproved field labels", () => {
+  const counts = { adjusted: 1, rescheduled: 1, missing: 1, format: 1, timing: 0, resource: 0, fields: { rubric: 1 } };
+  const sample = (activities: unknown) => ({ stage: "lessons", stages: ["search", "outline", "lessons"],
+    seen: 1, removed: 0, repair: false, lessons: { expected: 3, accepted: 1, matched: 2, requested: 0 },
+    firstPass: { search: true, outline: true, activities } });
+  expect(searchStatsSchema.safeParse(sample(counts)).success).toBe(true);
+  for (const change of [{ adjusted: 2 }, { missing: 2 }, { format: 0 }, { fields: { rubric: 2 } },
+    { fields: { privateLabel: 1 } }, { timing: 1 }, { rescheduled: 2 }]) {
+    expect(searchStatsSchema.safeParse(sample({ ...counts, ...change })).success).toBe(false);
+  }
+});
+
 it.each(["ready", "failed"] as const)("counts a %s job once across workflow restarts, without private data", async state => {
   const { outline, units } = drafts();
   const bad = { ...validAnnotations[0]!, url: "http://ocw.mit.edu/courses/excluded/" };
@@ -53,6 +65,9 @@ it.each(["ready", "failed"] as const)("counts a %s job once across workflow rest
     const ok = state === "ready" ? 1 : 0;
     expect(report).toMatchObject({ total: 1, ready: ok, measured: 1, attempts: 1, repaired: ok,
       seen: ok ? 7 : 2, removed: ok ? 1 : 2, costs: 1, spentMicros: calls * 10000, timed: 1 });
+    expect(report.firstPass).toMatchObject({ runs: 1, found: ok, outlines: ok, covered: ok,
+      direct: 0, activities: ok * 9, accepted: ok * 8, adjusted: ok * 8, requested: ok,
+      missing: ok, format: 0, resource: 0, timing: 0, rescheduled: 0, fields: {} });
     expect(report.durationMs).toBeGreaterThanOrEqual(1500);
     expect(report.stages).toContainEqual({ stage: "search", reached: 1, failed: 0 });
     if (ok) {

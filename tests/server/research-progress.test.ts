@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { D1AdminRepository } from "../../app/server/admin/d1-admin-repository";
 import { expect, it, vi } from "vitest";
 import { researchSuccessEnvelopeSchema } from "../../app/contracts/research";
 import { createResearchPublicFixture } from "../helpers/research-public-fixture";
@@ -79,6 +80,53 @@ it.each([false, true])("recovers a verified outline and first lesson batch acros
       .toEqual({ status: "settled", settled_micros: 40000 });
     expect(f.businessCounts()).toMatchObject({ research_packages: 1, research_executor_results: 1 });
     expect(fetch).toHaveBeenCalledTimes(4);
+  } finally { await f.dispose(); }
+}, 45000);
+
+it("rebuilds the same v12 assignments after a restart, then counts direct and adjusted activities separately", async () => {
+  const { outline, units } = drafts();
+  for (const skill of outline.skills) skill.masteryCriteria.push("Explain the decision in a review.", "Check an alternative example.");
+  const fetch = vi.fn<typeof globalThis.fetch>(async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    if (body.tools) return discovery();
+    if (body.response_format.json_schema.name === "arc_outline") return reply(outline);
+    const { assignments } = JSON.parse(body.messages[1].content);
+    const result: Record<string, unknown> = {};
+    for (const a of assignments) {
+      const u = units.find(x => x.skillId === a.skillId && x.kind === a.kind)!;
+      const { title, objective, whyNow, steps, buildTask, completionCriteria, proofRequirement, rubric } = u;
+      result[a.key] = { title, objective, whyNow, steps: a.key === "activity_01" ? [{ label: "Document", minutes: 95 }] : steps,
+        buildTask, completionCriteria, proofRequirement, rubric: a.key === "activity_02" && !body.messages[1].content.includes('"corrections":') ? [] : rubric };
+    }
+    return reply({ units: result });
+  });
+  const f = await createResearchPublicFixture({ stagedFetch: fetch });
+  try {
+    const mutation = { role: "Digital Archivist", locale: "en-US", mutationId: "v12-resume-01" };
+    const response = await f.dispatch(f.request("/api/intelligence/research", mutation), "owner-a");
+    const { run } = researchSuccessEnvelopeSchema.parse(await response.json());
+    const { jobId } = await f.ownedJob("owner-a", run.id);
+    for (let step = 0; step < 4; step++) {
+      expect(await f.runWorkflowStep(jobId, step)).toBe("saved-v8");
+      f.setWallNow(f.wallNow() + 1000);
+      await f.reopen();
+      expect(await f.runWorkflowStep(jobId, step)).toBe("saved-v8");
+      expect(fetch).toHaveBeenCalledTimes(step + 1);
+    }
+    expect(await f.runWorkflowStep(jobId, 4)).toMatchObject({ state: "recorded" });
+    const batches = fetch.mock.calls.slice(2).map(([, init]) => JSON.parse(JSON.parse(String(init?.body)).messages[1].content).assignments);
+    expect(batches.map(b => b.length)).toEqual([6, 3, 1]);
+    expect(batches[2][0]).toEqual(batches[0][1]);
+    await f.runCron();
+    await f.runCron();
+    const report = (await new D1AdminRepository(f.siteDb as unknown as D1Database,
+      () => new Date(f.wallNow())).getHealthSnapshot()).researchQuality!;
+    expect(report).toMatchObject({ total: 1, ready: 1, attempts: 1, repaired: 1, spentMicros: 50000,
+      firstPass: { runs: 1, direct: 0, found: 1, outlines: 1, covered: 1, activities: 9, adjusted: 1, accepted: 8,
+        requested: 1, missing: 0, resource: 0, timing: 0, format: 1, rescheduled: 1, fields: { rubric: 1 } } });
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(f.businessCounts()).toMatchObject({ research_packages: 1 });
+    expect(JSON.stringify(report)).not.toMatch(/Digital Archivist|owner-a|activity_01|Document|https:/);
   } finally { await f.dispose(); }
 }, 45000);
 

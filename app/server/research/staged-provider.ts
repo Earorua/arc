@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MIN_TOKENS_PER_ACTIVITY } from "./lesson-planning";
 import { courseSearch } from "./course-search";
 import type { SearchStats } from "./search-signals";
 import { providerUsageSchema, type ProviderUsage, type ResearchDraftFailure } from "../../contracts/research";
@@ -11,7 +12,7 @@ import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { canonicalizePublicCitationUrl, readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { lookupLearningPublisher, RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
 import { authorUnits, citedMaterials, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
-  LessonError, MAX_LESSON_BATCHES, LESSON_BATCH_SIZE, lessonRequestSchema, outlineRequestSchema, primaryIds } from "./staged-drafts";
+  LessonError, MAX_LESSON_BATCHES, LESSON_BATCH_SIZE, lessonRequestSchema, outlineRequestSchema, workedExample } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
 
@@ -27,7 +28,7 @@ export type StagedProgress = {
 // Preserve the twelve-step Workflow ceiling. A second disjoint correction
 // batch can use an unused step, never extend the Workflow.
 export const MAX_RESEARCH_CALLS = 5 + MAX_LESSON_BATCHES + 1;
-const MIN_TOKENS_PER_ACTIVITY = 320;
+
 const minimumOutput = (slots: number) => Math.max(512, slots * MIN_TOKENS_PER_ACTIVITY);
 
 type Dependencies = {
@@ -103,25 +104,18 @@ const linksPrompt = untrusted + "Supply only missing main courses for the listed
   + "Include paid or mixed courses only where hasFreeAlternative is true. Repeat identical resource metadata for a shared lesson. "
   + "Skip any skill without an appropriate verified match. Return an empty additions array if none match. "
   + "Do not return links, skills, stages or changes to other courses. " + STAGED_SOURCE_AUTHORITY_POLICY;
-const lessonPrompt = untrusted + "Author exactly one distinct substantive unit for each supplied skillId and kind pair in slots. "
-  + "The only top-level field is units. Use steps with label and minutes. Arc supplies IDs, totals, checkpoints and alternatives. "
-  + "Follow the slots in order. Choose primaryResourceId only from the matching skill's allowedPrimaryIds. "
-  + "Check each skillId and kind against its slot. Never reuse a slot or borrow a different skill's course. "
-  + "Teach the specified skill, assess independent application in calibrate, and transfer it to a fresh problem in reinforce. "
-  + "Include specific exercises, observable outputs, completion criteria, evidence and scoring rubrics. "
-  + "Keep wording concise and distribute the available space across all slots. "
-  + "For a primary course with a known duration, Arc schedules the coursework separately before practice. "
-  + "Author only the applied exercises for that lesson. Do not count course study again in the steps. "
-  + "Use realistic consecutive steps of up to 60 minutes each. Longer units must split at step boundaries into blocks of 30 to 60 minutes. "
-  + "Do not add URLs, introduce resources, change the outline or repeat accepted units.";
-
+const lessonPrompt = untrusted + "Write one substantive exercise for each assignment. Return units as an object keyed by the exact assignment keys. "
+  + "Use assignments[].key as the outer key for each exercise in units. Omit skillId, kind, primaryResourceId, URLs and costs from the exercise. "
+  + "Use that course and the matching skill criteria. Never share one answer across keys. Teach through guided work in learn, test independent application in calibrate, "
+  + "and transfer to a different problem in reinforce. Never repeat the same exercise. "
+  + "Supply concrete outputs, practical tasks, measurable completion criteria and a rubric. Use short plain text. "
+  + "Estimate practice steps in positive whole minutes. Prefer steps of 10 to 30 minutes. Arc handles totals and scheduling. "
+  + "Do not count course study again, add links or change the outline. Use the example for structure only. Never copy it. "
+  + "\nWORKED_EXAMPLE\n" + JSON.stringify({ units: { example: workedExample } }) + "\n";
 const correctionPrompt = lessonPrompt
-  + " Return only the slots in corrections, once each, in order. Never repeat any other lessons. "
-  + "Choose primaryResourceId from that correction's allowedPrimaryIds. The server supplies the free alternatives. "
-  + "For lesson-missing supply the omitted activity. For lesson-resource check the main course for that skill. "
-  + "For lesson-format fix the listed fields and follow the exact contract. Do not echo the correction metadata. "
-  + "For lesson-timing use steps that fit together, for example two 20-minute steps followed by two 25-minute steps. "
-  + "This produces two complete sessions of 40 and 50 minutes without an isolated short step.";
+  + "Return only the slots in corrections. Use their fixed assignments and allowedPrimaryIds. "
+  + "For lesson-missing supply the omitted activity. For lesson-resource follow the supplied course. "
+  + "For lesson-format fix the listed fields. For lesson-timing use manageable practice steps. Never echo the rejection data.";
 
 function format(name: string, schema: z.ZodType) {
   return { type: "json_schema", json_schema: { name, strict: true, schema: z.toJSONSchema(schema, { target: "draft-7" }) } };
@@ -251,7 +245,8 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
   let seen = 0, removed = 0, repair = false;
   const stages = new Set<Stage>(["search"]);
   let lessons: SearchStats["lessons"];
-  const stats = (): SearchStats => ({ seen, removed, repair, stage, stages: [...stages],
+  const firstPass: NonNullable<SearchStats["firstPass"]> = { search: false };
+  const stats = (): SearchStats => ({ seen, removed, repair, stage, stages: [...stages], firstPass: { ...firstPass },
     ...(lessons && { lessons: { ...lessons } }) });
   let actualModel: string | null = null;
   let total: ProviderUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, costMicros: 0, webSearchRequests: 0 };
@@ -284,7 +279,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= profile.researchTimeoutMs) failure("deadline", "timeout");
     return Math.floor(profile.researchTimeoutMs - elapsed);
   }
-  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0, patchSize = 0) {
+  async function call(next: Stage, data: object, { system, options }: { system: string; options: object }, futureSlots = 0, activityCount = 0) {
     stage = next;
     stages.add(stage);
     const searching = next === "search" || next === "supplement";
@@ -293,7 +288,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     // batch still count against the same request, including every correction.
     const reserve = futureSlots ? minimumOutput(futureSlots) : 0;
     const tokens = Math.min(tokenLimits[next], profile.maxOutputTokens - total.completionTokens - reserve);
-    if (tokens < minimumOutput(patchSize) || calls >= MAX_RESEARCH_CALLS) failure("generation-limit");
+    if (tokens < minimumOutput(activityCount) || calls >= MAX_RESEARCH_CALLS) failure("generation-limit");
     const body = JSON.stringify({
       model: profile.model, stream: false, max_tokens: tokens, reasoning: { effort: profile.reasoningEffort },
       provider: { data_collection: "deny", zdr: true, require_parameters: true, max_price: prices },
@@ -309,7 +304,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     // shared deadline. Past calls never use the transport or reset the timer.
     const restored = progress ? await progress.load(calls, body) : null;
     if (next === "course-links" || next === "supplement" || next === "completion") repair = true;
-    if (next === "completion" && lessons) lessons.requested += patchSize;
+    if (next === "completion" && lessons) lessons.requested += activityCount;
     let reference: { id: string | null; micros: number | null } = { id: null, micros: null };
     async function incompleteCharge(code: ResearchProviderError["code"], model: string | null) {
       const billedMicros = await failedJobCost(reference, total.costMicros, {
@@ -391,6 +386,7 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     let sources = citedMaterials(search.annotations);
     // One shared supplemental allowance, either here or after the outline.
     const fallback = !sources.length;
+    firstPass.search = !fallback;
     if (fallback) {
       const queries = discovery.queries[0]!.map(term => term + " fundamentals course exercises and syllabus");
       search = await call("supplement", { observedAt, queries }, fallbackSearch);
@@ -400,9 +396,11 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
     if (!sources.length) throw new DraftError("no-sources");
     const notes = readBoundedResearchJson(search.content);
     const suggestedIds = discovery.courseLeads.flatMap(lead => sources.filter(s => s.url === lead.url).map(s => s.id));
+    firstPass.outline = false;
     const plan = await call("outline", { sources, notes, suggestedIds },
       generation("arc_outline", outlineRequestSchema(sources), outlinePrompt));
     const { outline, annotations } = await completeOutline(plan.content, sources, search.annotations, notes, observedAt, {
+      initial: covered => { firstPass.outline = covered; },
       choose: async data => (await call("course-links", data,
         generation("arc_course_links", courseRequestSchema(data), linksPrompt))).content,
       search: fallback ? undefined : async skills => {
@@ -413,30 +411,33 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
         return more;
       },
     });
-    const unitTemplates = await authorUnits(outline, async (slots, corrections, futureSlots) => {
-      const ids = new Set(slots.map(slot => slot.skillId));
-      const skills = outline.skills.filter(s => ids.has(s.id)).map(s => {
-        const allowedPrimaryIds = primaryIds(outline, s.id);
-        return { ...s, allowedPrimaryIds, resourceIds: corrections ? allowedPrimaryIds : s.resourceIds };
+    const unitTemplates = await authorUnits(outline, async (assignments, corrections, futureSlots) => {
+      const slots = assignments.map(({ skillId, kind }) => ({ skillId, kind }));
+      const courseFor = new Map(assignments.map(a => [a.skillId, a.primaryResourceId]));
+      const skills = outline.skills.filter(s => courseFor.has(s.id)).map(s => {
+        const selected = [courseFor.get(s.id)!];
+        return { ...s, allowedPrimaryIds: selected, resourceIds: selected };
       });
-      const resources = outline.resources
-        .filter(r => (!corrections || r.purpose === "primary") && r.skillIds.some(id => ids.has(id)))
-        .map(r => ({ ...r, skillIds: r.skillIds.filter(id => ids.has(id)) }));
-      const schema = lessonRequestSchema(slots, skills.flatMap(s => s.allowedPrimaryIds));
-      const result = await call(corrections ? "completion" : "lessons", { skills, resources, slots, corrections },
+      const resources = outline.resources.filter(r => r.purpose === "primary").flatMap(r => {
+        const skillIds = r.skillIds.filter(id => courseFor.get(id) === r.id);
+        return skillIds.length ? [{ ...r, skillIds }] : [];
+      });
+      const schema = lessonRequestSchema(assignments);
+      const result = await call(corrections ? "completion" : "lessons", { skills, resources, slots, assignments, corrections },
         generation("arc_units", schema, corrections ? correctionPrompt : lessonPrompt), futureSlots,
-        corrections?.length);
+        assignments.length);
       return result.content;
-    }, counts => {
+    }, (counts, activity) => {
       const gaps = counts.expected - counts.accepted;
-      if (!gaps) return true;
       lessons = { ...counts, requested: 0 };
+      firstPass.activities = activity;
+      if (!gaps) return true;
       const batches = Math.ceil(gaps / LESSON_BATCH_SIZE);
       const tail = gaps - (batches - 1) * LESSON_BATCH_SIZE;
       const minimum = (gaps - tail) * MIN_TOKENS_PER_ACTIVITY + minimumOutput(tail);
       return batches <= 2 && calls + batches <= MAX_RESEARCH_CALLS
         && total.completionTokens + minimum <= profile.maxOutputTokens;
-    });
+    }, () => profile.maxOutputTokens - total.completionTokens);
     const content = JSON.stringify({ ...outline, unitTemplates });
     const candidate = candidateFromContent(content);
     if (!candidate) failure("invalid-package");

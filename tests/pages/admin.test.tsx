@@ -78,6 +78,21 @@ describe("Arc admin health view", () => {
     expect(container).not.toHaveTextContent(/\$0\.00|\b0%|NaN|Infinity/);
   });
 
+  it("separates raw generation, safe local changes and first-pass issues", () => {
+    const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchQuality: {
+      total: 2, ready: 2, measured: 2, seen: 20, removed: 3, attempts: 1, repaired: 1, blocked: 0,
+      spentMicros: 600000, costs: 2, durationMs: 370000, timed: 2, asOf: 1797900000000, stages: [], reasons: [],
+      firstPass: { runs: 2, direct: 1, found: 2, outlines: 2, covered: 1, activities: 12, adjusted: 2,
+        accepted: 11, requested: 1, missing: 0, format: 1, resource: 0, timing: 0, rescheduled: 1, fields: { rubric: 1 } },
+    } }} />);
+    expect(screen.getByRole("heading", { name: "First-pass quality" })).toBeVisible();
+    expect(container).toHaveTextContent("9 / 12");
+    expect(container).toHaveTextContent("75%");
+    expect(container).toHaveTextContent("91.7%");
+    expect(container).toHaveTextContent("Scoring rubric");
+    expect(container).toHaveTextContent("1 / 2");
+  });
+
   it("shows five restrained read-only operational cards", () => {
     render(<AdminHealthView snapshot={snapshot} />);
 

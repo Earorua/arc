@@ -1,3 +1,8 @@
+export const researchActivityFields = {
+  title: "Title", objective: "Learning objective", whyNow: "Rationale", steps: "Practice steps",
+  buildTask: "Assignment", completionCriteria: "Completion criteria", proofRequirement: "Evidence", rubric: "Scoring rubric",
+} as const;
+
 export const researchStages = {
   search: "Course search",
   outline: "Outline",
