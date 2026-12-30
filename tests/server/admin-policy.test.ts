@@ -89,6 +89,11 @@ describe("D1AdminRepository", () => {
     expect(snapshot).toEqual({
       service: "degraded",
       ai: { enabled: false, callsToday: 7, acceptedToday: 5, budgetUnitsToday: 5 },
+      researchQuality: {
+        asOf: Date.parse("2026-07-28T08:00:00.000Z"),
+        total: 0, ready: 0, blocked: 0, measured: 0, attempts: 0, repaired: 0, seen: 0, removed: 0,
+        stages: [], reasons: [], costs: 0, spentMicros: 0, timed: 0, durationMs: 0,
+      },
       research: {
         queued: 1,
         researching: 0,
@@ -113,6 +118,11 @@ describe("D1AdminRepository", () => {
     expect(sql).toMatch(/ai_runs/);
     expect(sql).toMatch(/quota_ledger/);
     expect(sql).toMatch(/research_runs/);
+    const quality = db.calls.filter(c => c.sql.includes("research_site_imports"));
+    expect(quality).toHaveLength(1);
+    expect(quality[0]!.values).toEqual([
+      Date.parse("2026-07-21T08:00:00.000Z"), Date.parse("2026-07-28T08:00:00.000Z"),
+    ]);
     expect(sql).toMatch(/ai_budget_reservations/);
     expect(sql).toMatch(/ai_budget_buckets/);
     expect(sql).toMatch(/migration_runs/);
