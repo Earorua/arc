@@ -54,13 +54,15 @@ export class OpenRouterAgentProvider implements AgentProvider {
     const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(timeout)]);
     try {
       signal.throwIfAborted();
-      const response = await this.fetcher(BASE, { method: "POST",
+      // Workers requires native fetch to be called without the provider as its receiver.
+      const fetcher = this.fetcher;
+      const response = await fetcher(BASE, { method: "POST",
         headers: { Authorization: `Bearer ${this.config.apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({ ...body, service_tier: "default", store: false, stream: true,
           // Prices are USD / million tokens, numerically equal to micro-USD / token.
           provider: { require_parameters: true, allow_fallbacks: false,
             max_price: { prompt: this.config.inputMicrosPerToken, completion: this.config.outputMicrosPerToken, request: 0 } } }),
-        signal, redirect: "error" });
+        signal, redirect: "manual" });
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
         throw new AgentProviderError();
