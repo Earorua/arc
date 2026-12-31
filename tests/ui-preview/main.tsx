@@ -36,6 +36,10 @@ import { getPathProgress } from "../../app/lib/planning/path-progress";
 window.fetch = async (input) => {
   const url = new URL(String(input), window.location.origin);
   const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+  if (url.pathname === "/api/intelligence/research/eligibility") {
+    const params = new URLSearchParams(window.location.search);
+    return response({ eligible: params.get("research") === "available", requestId: "preview-eligibility" });
+  }
   if (url.pathname === "/api/auth/providers") return response({ providers: ["google", "github"] });
   if (url.pathname === "/api/admin/health") return response({}, 403);
   if (url.pathname === "/api/planning/history") {

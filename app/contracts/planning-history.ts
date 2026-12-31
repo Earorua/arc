@@ -20,7 +20,7 @@ export const historyChangeSchema = z.discriminatedUnion("action", [
 ]);
 export type HistoryChange = z.infer<typeof historyChangeSchema>;
 export type HistoryRef = z.infer<typeof ref>;
-const label = { roleId: z.string().min(1).max(256), name: planNameSchema.optional() };
+const label = { roleId: z.string().min(1).max(256), name: planNameSchema.optional(), hasResearchSource: z.boolean().optional() };
 const historyProgressSchema = z.object({
   completedUnits: z.number().int().nonnegative().max(2000),
   totalUnits: z.number().int().positive().max(2000),

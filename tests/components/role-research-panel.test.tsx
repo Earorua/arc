@@ -12,7 +12,7 @@ const base: RoleResearchController = { state: { kind: "idle" }, run: null, plann
 const identity = { id: "research-run-1", role: "Data Product Manager", locale: "en-US" as const, backgroundAccepted: false };
 const backgroundGuidance = "Research is running in the background. You can leave this page and return to check progress.";
 const ready = { ...identity, state: "ready" as const, retryable: false as const, packageId: "package-one", summary: "Research grounded in observable product decisions.", skillCount: 3, sourceCount: 6, observedAt: "2026-09-05", quality: { passed: true as const, issueCodes: [] }, planningData: { id: "package-one", blueprint: flagshipBlueprint, registry: flagshipUnitRegistry } };
-function props(controller = base) { return { controller, role: identity.role, eligible: true, onStart: vi.fn(), onUse: vi.fn(), onFlagship: vi.fn() }; }
+function props(controller = base) { return { controller, role: identity.role, eligible: true, onStart: vi.fn(), onUse: vi.fn() }; }
 
 describe("RoleResearchPanel", () => {
   it.each([
@@ -34,7 +34,8 @@ describe("RoleResearchPanel", () => {
     expect(screen.getByText(/request-safe/)).not.toBeVisible();
     await userEvent.setup().click(screen.getByText("Details", { selector: "summary" }));
     expect(screen.getByText(/request-safe/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Use curated path" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Retry research" })).toBeEnabled();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(retry).not.toHaveBeenCalled();
   });
 
@@ -103,7 +104,7 @@ describe("RoleResearchPanel", () => {
     expect(within(status).getByText(backgroundGuidance)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2 })).toHaveFocus();
     expect(status).not.toHaveTextContent(/OpenRouter|provider|model|token|jobId|owner|executor|guaranteed/i);
-    expect(screen.getByRole("button", { name: "Use curated path" })).toBeEnabled();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Use research results" })).not.toBeInTheDocument();
   });
   it.each(["queued", "researching", "validating"] as const)("does not infer background acceptance from busy or restoring %s", (kind) => {
@@ -130,12 +131,15 @@ describe("RoleResearchPanel", () => {
       busy: true, restoring: true, run })} />);
     expect(screen.queryByText(backgroundGuidance)).not.toBeInTheDocument();
   });
-  it.each(["ai-native-full-stack-engineer", " AI-NATIVE-FULL-STACK-ENGINEER ", "AI-Native Full-Stack Engineer", " ai-native   full-stack\tengineer ", "ＡＩ-Native Full-Stack Engineer", flagshipBlueprint.name, " ai　原生全栈工程师 "])("excludes only new starts for Flagship alias %s", async (role) => {
+  it.each(["ai-native-full-stack-engineer", " AI-NATIVE-FULL-STACK-ENGINEER ", "AI-Native Full-Stack Engineer", " ai-native   full-stack\tengineer ", "ＡＩ-Native Full-Stack Engineer", flagshipBlueprint.name, " ai　原生全栈工程师 "])("researches %s like any other role and only accepts a completed run", async (role) => {
     const p = props(); const page = render(<RoleResearchPanel {...p} role={role} />);
-    expect(screen.queryByRole("button", { name: "Research this role" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(p.onStart).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Use curated path" })).toBeInTheDocument();
-    page.rerender(<RoleResearchPanel {...p} role={role} eligible={false} controller={{ ...base, state: { kind: "ready", runId: identity.id }, run: ready }} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Research this role" }));
+    expect(p.onStart).toHaveBeenCalledOnce();
+    expect(p.onUse).not.toHaveBeenCalled();
+    page.rerender(<RoleResearchPanel {...p} role={role} eligible={false} controller={{ ...base, state: { kind: "ready", runId: identity.id }, run: { ...ready, role } }} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Use research results" }));
     expect(p.onUse).toHaveBeenCalledWith(identity.id);
     const retry = vi.fn();
@@ -143,15 +147,16 @@ describe("RoleResearchPanel", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Retry research" }));
     expect(retry).toHaveBeenCalledOnce();
   });
-  it.each(["Senior AI-Native Full-Stack Engineer", "AI-Native Full-Stack Engineer导师", "ai-native-full-stack-engineer-educator"])("does not fuzzy-match another role %s", (role) => {
+  it.each(["Senior AI-Native Full-Stack Engineer", "AI-Native Full-Stack Engineer导师", "ai-native-full-stack-engineer-educator"])("supports research for a related role %s", (role) => {
     render(<RoleResearchPanel {...props()} role={role} />);
     expect(screen.getByRole("button", { name: "Research this role" })).toBeInTheDocument();
   });
-  it("requires an explicit keyboard action and keeps a Flagship fallback", async () => {
+  it("offers only role research and waits for an explicit keyboard action", async () => {
     const p = props(); const user = userEvent.setup(); render(<RoleResearchPanel {...p} />);
     const start = screen.getByRole("button", { name: "Research this role" });
     start.focus(); await user.keyboard("{Enter}"); expect(p.onStart).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Use curated path" })).toHaveClass("research-action");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByText(/curated path|flagship|basic path/i)).not.toBeInTheDocument();
     expect(start).toHaveClass("research-action");
   });
   it.each(["submitting", "queued", "researching", "validating"] as const)("announces %s factually and focuses state changes", (kind) => {
@@ -203,6 +208,16 @@ describe("RoleResearchPanel", () => {
     expect(screen.getByText("Request ID: status-request")).toBeVisible();
   });
 
+  it.each(["RESEARCH_UNAVAILABLE", "ALLOWANCE_REACHED"] as const)("allows an explicit retry after %s without jumping to another path", async (code) => {
+    const p = props({ ...base, state: { kind: "failed" }, error: new ResearchClientError(code) });
+    render(<RoleResearchPanel {...p} />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByText(/curated path|flagship|basic path/i)).not.toBeInTheDocument();
+    expect(p.onStart).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Research this role" }));
+    expect(p.onStart).toHaveBeenCalledOnce();
+    expect(p.onUse).not.toHaveBeenCalled();
+  });
   it("keeps recovery visible and request diagnostics collapsed until requested", async () => {
     render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed" }, error: new ResearchClientError("RESEARCH_UNAVAILABLE", "request-safe"), requestId: "request-safe" })} />);
     expect(screen.getByRole("alert")).toHaveTextContent("The research service is temporarily unavailable.");
@@ -277,7 +292,7 @@ describe("RoleResearchPanel", () => {
   it("keeps an actionable device-storage error visible beside its failed Retry source", () => {
     const storageError = Object.assign(new Error("Arc could not save recovery details in device storage. Make storage available, then try again."), {
       name: "LocalResearchStorageError", status: 503, code: "RESEARCH_UNAVAILABLE" as const,
-      requestId: null, recovery: "retry-or-flagship" as const,
+      requestId: null, recovery: "retry" as const,
     }) as unknown as NonNullable<RoleResearchController["error"]>;
     render(<RoleResearchPanel {...props({ ...base, state: { kind: "failed", runId: identity.id },
       run: { ...identity, state: "failed", failureCategory: "timeout", retryable: true }, error: storageError })} />);

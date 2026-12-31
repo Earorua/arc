@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { createOfflineVite, offlineAliases } from "./server.mjs";
 import {
   all, applyMigrations, canonicalHash, createRetainedRuntime, databaseHealth,
-  LEGACY_OBJECTS, LEGACY_TABLES, legacyRowCount, loadRetainedMigrations,
+  LEGACY_OBJECTS, LEGACY_TABLES, legacyRowCount, loadCurrentMigrations, loadRetainedMigrations,
   seedLegacy, snapshotObjects, snapshotRows, tableNames,
   snapshotLegacyFixtureRows,
 } from "./retained-storage.mjs";
@@ -379,7 +379,7 @@ export async function runRetainedCompatibility() {
     audit.realFactoryLoaded = loadedModuleIds.some((id) => /\/app\/server\/research\/service-factory\.ts(?:\?|$)/u.test(id));
     audit.realAdapterLoaded = loadedModuleIds.some((id) => /\/app\/server\/research\/openrouter-provider\.ts(?:\?|$)/u.test(id));
     assert.equal(audit.realFactoryLoaded, false); assert.equal(audit.realAdapterLoaded, false);
-    const current = await runCurrentLifecycle(runtime, archive, migrations, fixtureModule);
+    const current = await runCurrentLifecycle(runtime, archive, await loadCurrentMigrations(), fixtureModule);
     const health = await databaseHealth(legacyDb); const upgradedTableCount = (await tableNames(legacyDb)).length;
     assert.equal(upgradedTableCount, 41); assert.equal(applicationOutboundAttempts, 0); assert.equal(workerOutbound.attempts, 0);
     const differenceEvidence = {

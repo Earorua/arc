@@ -1,6 +1,4 @@
 import { planningWorkspaceResponseSchema, type PlanningWorkspaceResponse } from "../../contracts/planning-api";
-import { flagshipBlueprint } from "../../data/flagship-blueprint";
-import { flagshipUnitRegistry } from "../../data/flagship-unit-registry";
 import { applyPlanningEvent } from "../../lib/planning/event-reducer";
 import { planningEventSchema } from "../../contracts/planning";
 import type { AgentLearningContext, AgentRequest, PlannerAdvice } from "../../contracts/agents";
@@ -16,10 +14,8 @@ export function learningContext(response: PlanningWorkspaceResponse, now = new D
   const parsed = planningWorkspaceResponseSchema.safeParse(response);
   if (!parsed.success) throw new AgentServiceError(503, "Your learning path is temporarily unavailable. Refresh and try again.");
   const { workspace, sourceContext } = parsed.data;
-  if (!workspace) throw new AgentSetupRequiredError();
-  // The response schema permits a missing source only for the exact legacy Flagship identity.
-  const blueprint = sourceContext?.blueprint ?? flagshipBlueprint;
-  const registry = sourceContext?.registry ?? flagshipUnitRegistry;
+  if (!workspace || sourceContext?.reference.source !== "research") throw new AgentSetupRequiredError();
+  const { blueprint, registry } = sourceContext;
   const path = workspace.pathVersions.find(path => path.id === workspace.activePathVersionId)!;
   const plan = workspace.planVersions.find(plan => plan.id === workspace.activePlanVersionId)!;
   if (plan.pathVersionId !== path.id) throw new AgentServiceError(503, "Your learning path is temporarily unavailable. Refresh and try again.");
@@ -43,7 +39,7 @@ export function learningContext(response: PlanningWorkspaceResponse, now = new D
   const resources = currentUnit ? [currentUnit.primaryResourceId, ...currentUnit.alternativeResourceIds]
     .flatMap(id => catalog.has(id) ? [catalog.get(id)!] : []) : [];
   const publicContext: AgentLearningContext = {
-    source: sourceContext?.reference.source ?? "flagship", date: planningDate, timeZone: workspace.availability.timeZone,
+    source: sourceContext.reference.source, date: planningDate, timeZone: workspace.availability.timeZone,
     completedUnits: path.units.filter(unit => completed.has(unit.id)).length, totalUnits: path.units.length,
     task: currentUnit ? { id: currentUnit.id, title: currentTask!, scheduledDate: currentUnit.scheduledDate } : null,
     resources,

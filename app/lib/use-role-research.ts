@@ -45,7 +45,7 @@ class LocalResearchStorageError extends Error {
   readonly status = 503;
   readonly code = "RESEARCH_UNAVAILABLE" as const;
   readonly requestId = null;
-  readonly recovery = "retry-or-flagship" as const;
+  readonly recovery = "retry" as const;
 
   constructor(kind: "read" | "write") {
     super(kind === "read"

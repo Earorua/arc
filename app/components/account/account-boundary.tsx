@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { authClient } from "../../lib/auth-client";
-import { safeReturnTo, signInHref } from "../../lib/navigation-context";
+import { safeReturnTo, setupHref, signInHref } from "../../lib/navigation-context";
 import { useHydrated } from "../../lib/use-hydrated";
 import { useAccountLocation } from "./use-account-location";
 
@@ -30,12 +30,14 @@ export function AccountBoundary({
     ? safeReturnTo(location, destination)
     : safeReturnTo(destination);
 
+  const setup = safeReturnTo(setupHref(next), "/setup?mode=create");
   return <section className="account-boundary paper-surface" aria-label="Sign in to continue">
     <p className="section-index">Your learning workspace</p>
     <h1>{title}</h1>
     <p className="account-boundary-description">{description}</p>
     <div className="account-boundary-actions">
-      <Link className="primary-action" href={signInHref(next)}>Sign in and continue</Link>
+      <Link className="primary-action" href={signInHref(setup) + "&signup=1"}>Create account</Link>
+      <Link className="text-action" href={signInHref(next)}>Sign in and continue</Link>
       <Link className="text-action" href="/showcase">Explore the showcase</Link>
     </div>
     <p className="account-device-note">Your learning records stay on this device. After signing in, you can choose whether to import eligible records into your account.</p>

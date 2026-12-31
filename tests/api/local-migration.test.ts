@@ -23,7 +23,7 @@ function migrationBody() {
   return {
     migrationId: "migration-1",
     consent: true,
-    state: createDemoState(),
+    state: { ...createDemoState(), completedUnitIds: ["saved-unit"] },
     conflictResolution: "reject",
   };
 }
@@ -35,13 +35,22 @@ function setup() {
 }
 
 describe("POST /api/migrations/local-state", () => {
+  it.each([{}, { conflictResolution: "activate-import" }, { intent: "research-setup", expectedGoalId: null }])(
+    "rejects an empty device snapshot without an explicit research run %j", async extra => {
+      const harness = setup();
+      const response = await createMigrationHandler(harness.deps)(jsonRequest("https://arc.example/api/migrations/local-state",
+        "POST", { ...migrationBody(), state: createDemoState(), ...extra }));
+      await expectApiError(response, 400, "INVALID_INPUT");
+      expect(harness.service.importLocalState).not.toHaveBeenCalled();
+    },
+  );
   it("preserves the explicit Research guard in the authenticated command", async () => {
-    const harness = setup(); const body = { ...migrationBody(), intent: "research-setup" };
+    const harness = setup(); const body = { ...migrationBody(), state: createDemoState(), intent: "research-setup", researchRunId: "run-owner", expectedGoalId: null };
     const response = await createMigrationHandler(harness.deps)(jsonRequest("https://arc.example/api/migrations/local-state", "POST", body));
     expect(response.status).toBe(200); expect(harness.service.importLocalState).toHaveBeenCalledWith("user-owner", body);
   });
   it.each(["history", "proof", "replace", "archive", "unknown"])("rejects a Research activation with %s before the service", async (invalid) => {
-    const harness = setup(); const body = { ...migrationBody(), intent: invalid === "unknown" ? "unknown" : "research-setup", conflictResolution: invalid === "replace" ? "activate-import" : "reject" };
+    const harness = setup(); const body = { ...migrationBody(), state: createDemoState(), researchRunId: "run-owner", expectedGoalId: null, intent: invalid === "unknown" ? "unknown" : "research-setup", conflictResolution: invalid === "replace" ? "activate-import" : "reject" };
     if (invalid === "history") body.state.completedUnitIds.push("unrelated-unit");
     if (invalid === "proof") body.state.proofs.push({ id: "unrelated-proof", title: "Device proof", kind: "note", skillIds: [], verified: false });
     if (invalid === "archive") body.conflictResolution = "archive-import";
@@ -50,7 +59,7 @@ describe("POST /api/migrations/local-state", () => {
   });
   it("maps the atomic Research guard to a bounded stable conflict", async () => {
     const harness = setup(); harness.service.importLocalState.mockRejectedValue(new ResearchSetupConflictError());
-    const response = await createMigrationHandler(harness.deps)(jsonRequest("https://arc.example/api/migrations/local-state", "POST", { ...migrationBody(), intent: "research-setup" }));
+    const response = await createMigrationHandler(harness.deps)(jsonRequest("https://arc.example/api/migrations/local-state", "POST", { ...migrationBody(), state: createDemoState(), intent: "research-setup", researchRunId: "run-owner", expectedGoalId: null }));
     await expectApiError(response, 409, "CONFLICT");
   });
   it("returns 401 for an anonymous import", async () => {

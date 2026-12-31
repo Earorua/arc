@@ -168,7 +168,7 @@ function maximumCardinalityWorkspace(): PlanningWorkspace {
 function generateRequest() {
   return {
     mutationId: "security-generate",
-    roleId: "ai-native-full-stack-engineer" as const,
+    source: { source: "research", researchRunId: "research-security" },
     planningDate: PLANNING_DATE,
     audit: auditFixture(),
     availability: availabilityFixture(),

@@ -111,7 +111,7 @@ function errorResponse(error: unknown, requestId: string): RouteResult {
   if (error instanceof RateLimitUnavailableError || error instanceof ResearchRouteUnavailableError
     || error instanceof ResearchRepositoryError && error.code === "RESEARCH_UNAVAILABLE") return {
     resultCode: "RESEARCH_UNAVAILABLE", response: publicError(
-      "RESEARCH_UNAVAILABLE", "Research is temporarily unavailable.", 503, requestId, "retry-or-flagship",
+      "RESEARCH_UNAVAILABLE", "Research is temporarily unavailable.", 503, requestId, "retry",
     ),
   };
   return { resultCode: "INTERNAL", response: publicError(
@@ -247,7 +247,7 @@ function writeResponse(run: ResearchRunPublicView, requestId: string): RouteResu
     resultCode: "RESEARCH_NEEDS_REVIEW",
     response: publicError(
       "RESEARCH_NEEDS_REVIEW", "Research needs review before it can be used.", 422,
-      requestId, "retry-or-flagship", run,
+      requestId, "retry", run,
     ),
   };
   if (run.state === "failed") {
@@ -262,14 +262,14 @@ function writeResponse(run: ResearchRunPublicView, requestId: string): RouteResu
       resultCode: "ALLOWANCE_REACHED",
       response: publicError(
         "ALLOWANCE_REACHED", "The current Research allowance has been reached.", 429,
-        requestId, "use-flagship", run, 60,
+        requestId, "retry", run, 60,
       ),
     };
     return {
       resultCode: "RESEARCH_UNAVAILABLE",
       response: publicError(
         "RESEARCH_UNAVAILABLE", "Research is temporarily unavailable.", 503,
-        requestId, "retry-or-flagship", run,
+        requestId, "retry", run,
       ),
     };
   }
@@ -338,7 +338,7 @@ async function runRoute<T>(
           resultCode = "ALLOWANCE_REACHED";
           response = publicError(
             "ALLOWANCE_REACHED", "The current Research allowance has been reached.", 429,
-            requestId, "use-flagship", undefined, 60,
+            requestId, "retry", undefined, 60,
           );
         } else {
           const result = await action(

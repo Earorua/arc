@@ -13,7 +13,7 @@ vi.mock("../../app/lib/auth-client", () => ({ authClient: { useSession: mocks.se
 vi.mock("../../app/lib/cloud-client", async original => ({ ...await original<typeof import("../../app/lib/cloud-client")>(), arcCloudClient: { loadWorkspace: mocks.load } }));
 vi.mock("../../app/lib/planning-client", () => ({ planningClient: { loadWorkspace: mocks.planning } }));
 const draft = { step: 1, customRole: "", answers: { roleId: "ai-native-full-stack-engineer", level: "beginner", weeklyMinutes: 420, targetWeeks: 18 },
-  source: { source: "flagship", roleId: "ai-native-full-stack-engineer" }, adaptiveSelected: true, adaptiveStarted: true } as const;
+  source: { source: "research", researchRunId: "research-draft" }, adaptiveSelected: true, adaptiveStarted: true } as const;
 const tree = () => <LearningEntry><HomeLearningAction /><HomeLearningAction /></LearningEntry>;
 const signedIn = (id = "learner") => mocks.session.mockReturnValue({ data: { user: { id } }, isPending: false, refetch: mocks.refetch });
 beforeEach(() => { localStorage.clear(); mocks.load.mockReset().mockResolvedValue(null); mocks.planning.mockReset(); mocks.refetch.mockReset(); mocks.session.mockReturnValue({ data: null, isPending: false, refetch: mocks.refetch }); });

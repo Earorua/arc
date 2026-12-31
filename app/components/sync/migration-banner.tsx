@@ -137,9 +137,9 @@ function V7MigrationBanner({
     <aside className="migration-banner" aria-labelledby="migration-title">
       <p className="section-index">Device work found</p>
       <div className="migration-copy">
-        <h2 id="migration-title">Continue this path in your Arc. account?</h2>
+        <h2 id="migration-title">Save this work in your Arc. account?</h2>
         <p>
-          {getRoleDisplayName(state.setup.roleId)} · {levelLabels[state.setup.level]} · {state.setup.weeklyMinutes} min/week · {state.setup.targetWeeks} weeks
+          {state.setup.roleId === "ai-native-full-stack-engineer" ? "Saved device work" : getRoleDisplayName(state.setup.roleId)} · {levelLabels[state.setup.level]} · {state.setup.weeklyMinutes} min/week · {state.setup.targetWeeks} weeks
         </p>
         <p className="migration-progress">
           {completed} completed {completed === 1 ? "unit" : "units"} · {proofs} {proofs === 1 ? "proof" : "proofs"}

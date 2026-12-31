@@ -718,7 +718,7 @@ describe("role Research controller", () => {
     let postCount = 0;
     const fetcher = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.method === "POST" && ++postCount === 1) return new Response(JSON.stringify({
-        run, requestId: "request-terminal", error: { code: run.state === "needs-review" ? "RESEARCH_NEEDS_REVIEW" : "RESEARCH_UNAVAILABLE", recovery: "retry-or-flagship", message: "private upstream text" },
+        run, requestId: "request-terminal", error: { code: run.state === "needs-review" ? "RESEARCH_NEEDS_REVIEW" : "RESEARCH_UNAVAILABLE", recovery: "retry", message: "private upstream text" },
       }), { status: run.state === "needs-review" ? 422 : 503 });
       return new Response(JSON.stringify({ run: init?.method === "GET" ? run : { ...active, id: "research-run-2" }, requestId: "request-restored" }));
     });
@@ -727,7 +727,7 @@ describe("role Research controller", () => {
     await flush();
     await act(() => result.current.start(input));
     expect(result.current.state).toEqual({ kind: run.state, runId: run.id });
-    expect(result.current.error).toMatchObject({ recovery: "retry-or-flagship", requestId: "request-terminal" });
+    expect(result.current.error).toMatchObject({ recovery: "retry", requestId: "request-terminal" });
     expect(result.current.error?.message).not.toContain("private");
     expect(await timerCount()).toBe(0);
     await act(() => result.current.refresh());

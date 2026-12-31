@@ -41,7 +41,7 @@ const pages = [
   { Page: TodayPage, route: "/today", pending: "", guest: "Start with one task today", signedIn: "" },
   { Page: PathPage, route: "/path", pending: "", guest: "A clear path to your next step", signedIn: "" },
   { Page: HistoryPage, route: "/history?offset=20", pending: "Checking your session…", guest: "Revisit your learning journey", signedIn: "Past learning plans" },
-  { Page: SetupPage, route: "/setup?step=confirm", pending: "Checking your account…", guest: "What role or field do you want to learn?", signedIn: "What role or field do you want to learn?" },
+  { Page: SetupPage, route: "/setup?step=confirm", pending: "Checking your account…", guest: "Create an account to start your path", signedIn: "Loading your current plan…" },
 ];
 
 describe("page session hydration", () => {

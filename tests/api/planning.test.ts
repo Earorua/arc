@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { researchAgentFixture } from "../helpers/research-agent-fixture";
 import { flagshipBlueprint } from "../../app/data/flagship-blueprint";
 import { flagshipUnitRegistry } from "../../app/data/flagship-unit-registry";
 import type { PlanningMutationResult } from "../../app/contracts/planning";
@@ -61,6 +62,17 @@ function generateRequest() {
     },
     target: { id: "target-1", schemaVersion: "2026.08.1" as const, targetWeeks: 18, inputFingerprint: "target-fingerprint" },
     selectedScope: "full-scope" as const,
+  };
+}
+
+function researchRequest() {
+  const { sourceContext, workspace } = researchAgentFixture();
+  const { reference } = sourceContext;
+  if (reference.source !== "research") throw new Error("Expected a research fixture");
+  return {
+    mutationId: "mutation-research-1", source: { source: "research", researchRunId: reference.researchRunId },
+    planningDate: "2026-10-14", audit: workspace.audit, availability: workspace.availability,
+    target: workspace.target, selectedScope: "full-scope",
   };
 }
 
@@ -158,13 +170,38 @@ describe("authenticated adaptive planning routes", () => {
     expectSafety(response);
   });
 
+  it("rejects both sample formats, including a basic-goal replacement, before generation", async () => {
+    const harness = setup(await resultFixture());
+    const handler = createPlanningGenerateHandler(harness.deps);
+    const legacy = generateRequest();
+    const { roleId, ...base } = legacy;
+    const sample = { ...base, source: { source: "flagship", roleId } };
+    for (const input of [legacy, sample, { ...sample, newGoal: { previousGoalId: "goal-1", previousKind: "basic" } }]) {
+      const response = await handler(post("/api/planning/generate", input));
+      expect(response.status).toBe(400);
+      expect(await body(response)).toMatchObject({ error: { code: "INVALID_INPUT" } });
+      expectSafety(response);
+    }
+    expect(harness.service.generateResponse).not.toHaveBeenCalled();
+  });
+
+  it("does not return an old sample receipt for a research request", async () => {
+    const harness = setup(await resultFixture());
+    const response = await createPlanningGenerateHandler(harness.deps)(post("/api/planning/generate", researchRequest()));
+    expect(response.status).toBe(409);
+    expect(await body(response)).toMatchObject({ error: { code: "CONFLICT" } });
+  });
+
   it("generates and mutates with exact request bodies and safe counters", async () => {
-    const result = await resultFixture();
+    const { workspace, sourceContext } = researchAgentFixture();
+    const result: PlanningMutationResult = { outcome: "active", workspace, diff: null };
     const harness = setup(result);
-    const generate = generateRequest();
+    harness.service.generateResponse.mockResolvedValue({ result, sourceContext });
+    harness.service.appendEventResponse.mockResolvedValue({ result, sourceContext });
+    const generate = researchRequest();
     const generated = await createPlanningGenerateHandler(harness.deps)(post("/api/planning/generate", generate));
     expect(generated.status).toBe(200);
-    expect(await body(generated)).toEqual({ result, sourceContext: harness.sourceContext });
+    expect(await body(generated)).toEqual({ result, sourceContext });
     expect(harness.service.generateResponse).toHaveBeenCalledWith("user-owner", generate);
 
     const event = { mutationId: "mutation-event-1", baseVersionId: result.workspace.activePlanVersionId,
@@ -173,7 +210,7 @@ describe("authenticated adaptive planning routes", () => {
     expect(harness.service.appendEventResponse).toHaveBeenCalledWith("user-owner", event);
     const recorded = JSON.stringify(harness.recordEvent.mock.calls);
     expect(recorded).not.toContain("learner@example.com");
-    expect(recorded).not.toContain("audit-fingerprint");
+    expect(recorded).not.toContain(generate.audit.inputFingerprint);
     expect(recorded).not.toContain(result.workspace.dailyUnits[0]!.buildTask);
   });
 
@@ -192,9 +229,9 @@ describe("authenticated adaptive planning routes", () => {
     const harness = setup(result);
     const handler = createPlanningGenerateHandler(harness.deps);
     const invalid = await handler(new Request("https://arc.example/api/planning/generate", { method: "POST", body: "{" }));
-    const unknown = await handler(post("/api/planning/generate", { ...generateRequest(), ownerId: "attacker" }));
+    const unknown = await handler(post("/api/planning/generate", { ...researchRequest(), ownerId: "attacker" }));
     const oversized = await handler(new Request("https://arc.example/api/planning/generate", {
-      method: "POST", body: JSON.stringify({ ...generateRequest(), padding: "x".repeat(4 * 1024 * 1024) }),
+      method: "POST", body: JSON.stringify({ ...researchRequest(), padding: "x".repeat(4 * 1024 * 1024) }),
     }));
     for (const response of [invalid, unknown, oversized]) {
       expect(response.status).toBe(400);
@@ -226,7 +263,7 @@ describe("authenticated adaptive planning routes", () => {
 
     const limited = setup(result);
     limited.reserve.mockResolvedValue({ allowed: false, retryAfterSeconds: 17 });
-    const response = await createPlanningGenerateHandler(limited.deps)(post("/api/planning/generate", generateRequest()));
+    const response = await createPlanningGenerateHandler(limited.deps)(post("/api/planning/generate", researchRequest()));
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("17");
     expect(await body(response)).toEqual({ error: { code: "RATE_LIMITED", message: "Too many planning requests. Try again shortly.", requestId, action: "retry" } });
@@ -299,7 +336,8 @@ describe("authenticated adaptive planning routes", () => {
     harness.service.generateResponse.mockRejectedValue(new PlanningInputError([{
       code: "private-input-code", path: "audit.answers[0].private",
     }]));
-    const response = await createPlanningGenerateHandler(harness.deps)(post("/api/planning/generate", generateRequest()));
+    const response = await createPlanningGenerateHandler(harness.deps)(post("/api/planning/generate", researchRequest()));
+    expect(harness.service.generateResponse).toHaveBeenCalledOnce();
     expect(response.status).toBe(400);
     expect(await body(response)).toEqual({ error: {
       code: "INVALID_INPUT", message: "Planning input is invalid.", requestId,

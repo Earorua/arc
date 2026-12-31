@@ -108,6 +108,22 @@ describe("demo store", () => {
     });
   });
 
+  it("prevents stale tabs from replacing newer records without blocking first saves", () => {
+    let stored: string | null = null;
+    const storage = {
+      getItem: () => stored,
+      setItem: (_key: string, value: string) => { stored = value; },
+    };
+    const initial = createDemoState();
+    expect(saveDemoState(initial, storage, initial)).toBe(true);
+    const newer = completeDemoUnit(initial, flagshipRole.today);
+    expect(saveDemoState(newer, storage, initial)).toBe(true);
+    const staleEdit = mergeSetup(initial, { ...initial.setup, weeklyMinutes: 180 });
+    expect(saveDemoState(staleEdit, storage, initial)).toBe(false);
+    expect(loadDemoState(storage)).toEqual(newer);
+    expect(readDemoStateForMigration(storage)).toMatchObject({ found: true, state: newer });
+  });
+
   it("reports whether device storage accepted a write", () => {
     expect(saveDemoState(createDemoState(), { setItem() {} })).toBe(true);
     const storage = { setItem() { throw new Error("storage unavailable"); } };

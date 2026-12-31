@@ -8,7 +8,7 @@ import StackPage from "../../app/stack/page";
 import ProofPage from "../../app/proof/page";
 import SetupPage from "../../app/setup/page";
 import type { PlanningClient } from "../../app/lib/planning-client";
-import { ArcApiError, type ArcCloudClient } from "../../app/lib/cloud-client";
+import { arcCloudClient, ArcApiError, type ArcCloudClient } from "../../app/lib/cloud-client";
 import type { PlanningRepository, PlanningRepositoryPayload } from "../../app/server/planning/repository";
 import type { PlanningWorkspace } from "../../app/contracts/planning";
 import { PlanningService } from "../../app/server/planning/service";
@@ -50,6 +50,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 let service: PlanningService;
 let initial: PlanningWorkspace;
 let clearPlanningForSetup: () => void;
+function activationReceipt(migrationId?: string): Awaited<ReturnType<ArcCloudClient["importLocal"]>> {
+  return { migrationId: migrationId!, status: "imported", activeGoalId: "goal-pages",
+    importedCompletionCount: 0, importedProofCount: 0, availableResolutions: [] };
+}
 
 beforeEach(async () => {
   window.history.replaceState(null, "", "/");
@@ -58,7 +62,18 @@ beforeEach(async () => {
   injected.arcClient = { loadWorkspace: vi.fn(async () => snapshot), importLocal: vi.fn(), saveSetup: vi.fn(async (setup) => ({ ...snapshot, state: mergeSetup(snapshot.state, setup) })), completeUnit: vi.fn(), replay: vi.fn() };
   let stored: PlanningRepositoryPayload | null = null;
   const mutations = new Map<string, PlanningRepositoryPayload>();
-  clearPlanningForSetup = () => { stored = null; mutations.clear(); };
+  clearPlanningForSetup = () => {
+    stored = null;
+    mutations.clear();
+    let activated = false;
+    vi.spyOn(arcCloudClient, "loadWorkspace").mockImplementation((...args) => injected.arcClient.loadWorkspace(...args));
+    vi.spyOn(arcCloudClient, "importLocal").mockImplementation((...args) => injected.arcClient.importLocal(...args));
+    injected.arcClient.loadWorkspace = vi.fn(async () => activated ? snapshot : null);
+    injected.arcClient.importLocal = vi.fn<ArcCloudClient["importLocal"]>(async (_state, _resolution, id) => {
+      activated = true;
+      return activationReceipt(id);
+    });
+  };
   const save: PlanningRepository["saveEvent"] = async (command) => {
     stored = { ownerId: command.ownerId, goalId: command.goalId, payload: command.result.workspace, sourceReference: command.sourceReference };
     const result = { ...stored, payload: command.result }; mutations.set(command.mutationId, result); return structuredClone(result);
@@ -84,7 +99,7 @@ beforeEach(async () => {
     appendEvent: vi.fn((input) => service.appendEventResponse("owner-a", input)), acceptReplan: vi.fn((input) => service.acceptReplanResponse("owner-a", input)), discardReplan: vi.fn((input) => service.discardReplanResponse("owner-a", input)),
   };
 });
-afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.useRealTimers(); });
 function noFlagship() { expect(screen.queryByText(/AI-Native Full-Stack Engineer|AI-native full-stack sample|Web platform|Typed service boundary/i)).not.toBeInTheDocument(); }
 async function headingReady() { await screen.findByTitle(`${data.blueprint.name} · 18 weeks`); noFlagship(); }
 
@@ -170,31 +185,31 @@ describe("research workspace page adapters with real controllers and determinist
 
   function researchReply() { return Response.json({ requestId: "request-research-pages", run: { id: "research-run-pages", role: data.blueprint.name, locale: "en-US", state: "ready", retryable: false, packageId: data.id, summary: data.blueprint.summary, skillCount: data.blueprint.skills.length, sourceCount: data.sourceEvidence.length, observedAt: data.observedAt, quality: { passed: true, issueCodes: [] }, planningData: { id: data.id, blueprint: data.blueprint, registry: data.registry } } }); }
   function storedResearch() { localStorage.setItem("arc:role-research:v1", JSON.stringify({ runId: "research-run-pages", role: data.blueprint.name, locale: "en-US" })); }
-  it.each(["account", "roundtrip", "unmount"].flatMap((transition) => ["resolve", "reject"].map((settlement) => ({ transition, settlement }))))("drops common-role save $settlement after $transition invalidates the connector", async ({ transition, settlement }) => {
+  it.each(["account", "roundtrip", "unmount"].flatMap((transition) => ["resolve", "reject"].map((settlement) => ({ transition, settlement }))))("drops first-goal activation $settlement after $transition invalidates the connector", async ({ transition, settlement }) => {
     clearPlanningForSetup();
     storedResearch(); const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn(async (input) => String(input).endsWith("/eligibility") ? Response.json({ eligible: false, requestId: "request-eligibility" }) : researchReply()));
     let rejectSave!: (error: unknown) => void;
-    let resolveSave!: (snapshot: Awaited<ReturnType<ArcCloudClient["saveSetup"]>>) => void;
-    injected.arcClient.saveSetup = vi.fn(() => new Promise<Awaited<ReturnType<ArcCloudClient["saveSetup"]>>>((resolve, reject) => { resolveSave = resolve; rejectSave = reject; }));
+    let resolveSave!: (snapshot: Awaited<ReturnType<ArcCloudClient["importLocal"]>>) => void;
+    injected.arcClient.importLocal = vi.fn(() => new Promise<Awaited<ReturnType<ArcCloudClient["importLocal"]>>>((resolve, reject) => { resolveSave = resolve; rejectSave = reject; }));
     const page = render(<SetupPage />);
     await user.click(await screen.findByRole("button", { name: "Use research results" }));
     for (let index = 0; index < 2; index++) await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Create path" }));
-    await waitFor(() => expect(injected.arcClient.saveSetup).toHaveBeenCalledOnce());
+    await waitFor(() => expect(injected.arcClient.importLocal).toHaveBeenCalledOnce());
     if (transition === "unmount") page.unmount();
     else {
       injected.owner = "owner-b"; page.rerender(<SetupPage />);
       if (transition === "roundtrip") { injected.owner = "owner-a"; page.rerender(<SetupPage />); }
     }
     await act(async () => {
-      if (settlement === "resolve") resolveSave({ state: mergeSetup(createDemoState(), { roleId: data.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 }), activeGoalId: "goal-pages", revision: "revision-pages" });
+      if (settlement === "resolve") resolveSave(activationReceipt(vi.mocked(injected.arcClient.importLocal).mock.calls[0]![2]));
       else rejectSave(new Error("synthetic-offline"));
     });
     expect(injected.planningClient.generate).not.toHaveBeenCalled();
     expect(injected.navigate).not.toHaveBeenCalled();
     expect(localStorage.getItem("arc-offline-queue-v1")).toBeNull();
-    expect(vi.mocked(injected.arcClient.saveSetup).mock.calls[0]![2]?.aborted).toBe(true);
+    expect(vi.mocked(injected.arcClient.importLocal).mock.calls[0]![3]?.aborted).toBe(true);
   });
   it("restores an owner Ready run while ineligible and saves its actual role before submitting only source plus answers", async () => {
     clearPlanningForSetup();
@@ -208,8 +223,11 @@ describe("research workspace page adapters with real controllers and determinist
     for (let index = 0; index < 2; index++) await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Create path" }));
     await waitFor(() => expect(injected.planningClient.generate).toHaveBeenCalledOnce());
-    expect(injected.arcClient.saveSetup).toHaveBeenCalledWith(expect.objectContaining({ roleId: data.blueprint.name }), expect.any(String), expect.any(AbortSignal), "research-setup");
-    expect(vi.mocked(injected.arcClient.saveSetup).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(injected.planningClient.generate).mock.invocationCallOrder[0]!);
+    expect(injected.arcClient.importLocal).toHaveBeenCalledWith(
+      { setup: expect.objectContaining({ roleId: data.blueprint.name }), completedUnitIds: [], proofs: [] },
+      "reject", expect.any(String), expect.any(AbortSignal), "research-setup", null, "research-run-pages");
+    expect(injected.arcClient.saveSetup).not.toHaveBeenCalled();
+    expect(vi.mocked(injected.arcClient.importLocal).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(injected.planningClient.generate).mock.invocationCallOrder[0]!);
     await waitFor(() => expect(injected.navigate).toHaveBeenCalledWith("/path?created=1"));
     const request = vi.mocked(injected.planningClient.generate).mock.calls[0]![0];
     expect(request).toMatchObject({ source: { source: "research", researchRunId: "research-run-pages" }, audit: { blueprintId: data.blueprint.id } });
@@ -225,23 +243,25 @@ describe("research workspace page adapters with real controllers and determinist
     expect(localStorage.getItem("arc:role-research:v1")).toBeNull();
     expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/research-run-pages"))).toBe(false);
   });
-  it("starts Research explicitly and suspends its polling when the learner continues with legacy setup", async () => {
+  it("requires explicit research, disallows skipping it and suspends polling when leaving setup", async () => {
     vi.useFakeTimers();
     const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("/eligibility")
       ? Response.json({ eligible: true, requestId: "request-eligibility" })
       : Response.json({ requestId: "request-active", run: { id: "research-run-pages", role: data.blueprint.name, locale: "en-US", state: "researching", retryable: false } }));
-    vi.stubGlobal("fetch", fetcher); render(<SetupPage />);
+    vi.stubGlobal("fetch", fetcher); const view = render(<SetupPage />);
     await act(async () => {});
     fireEvent.change(screen.getByLabelText("Custom role"), { target: { value: data.blueprint.name } });
     expect(fetcher).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Research this role" }));
     await act(async () => {});
     expect(screen.getByRole("status")).toHaveTextContent("Researching skills and sources");
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create path" })).not.toBeInTheDocument();
+    view.unmount();
     const count = fetcher.mock.calls.length;
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(fetcher).toHaveBeenCalledTimes(count);
-    expect(screen.getByRole("heading", { name: "What is your current experience level?" })).toBeInTheDocument();
+    expect(injected.planningClient.generate).not.toHaveBeenCalled();
   });
   it("restores researched phase and unit content on Path in a fresh controller with empty research storage", async () => {
     const first = render(<PathPage />); await headingReady();
@@ -268,7 +288,7 @@ describe("research workspace page adapters with real controllers and determinist
     expect(within(screen.getByRole("combobox", { name: "Related learning unit" })).getAllByRole("option").find((option) => option.getAttribute("value") === unit.id)).toHaveTextContent(unit.objective);
     proof.unmount(); render(<StackPage />); await headingReady();
     expect(screen.getByRole("heading", { name: data.blueprint.skills[0]!.name })).toBeInTheDocument();
-    expect(screen.getAllByText("Practicing").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Practicing")).length).toBeGreaterThan(0);
     const skill = screen.getByRole("heading", { name: data.blueprint.skills[0]!.name }).closest("article")!;
     const source = data.blueprint.resources.find(({ id }) => id === data.blueprint.skills[0]!.resourceIds[0])!;
     const sourceLink = within(skill).getByRole("link", { name: source.title });

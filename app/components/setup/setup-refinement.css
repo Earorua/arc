@@ -102,6 +102,36 @@
 .setup-page .time-edit-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .setup-page .time-edit-fields:disabled { opacity: .65; }
 .setup-page .setup-completion-links { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 28px; }
+.setup-page .setup-archive-notice {
+  margin-inline: auto;
+  padding-block: 20px 12px;
+  overflow-wrap: anywhere;
+}
+.setup-archive-notice p { margin: 6px 0 0; color: var(--stone); }
+.setup-archive-notice strong { color: var(--charcoal); }
+.setup-archive-notice a {
+  color: var(--action);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.setup-archive-notice .setup-completion-links { gap: 4px 28px; margin-top: 6px; }
+.setup-archive-notice .text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  border: 0;
+}
+.setup-archive-notice a:hover { text-decoration-thickness: 2px; }
+.setup-archive-notice + .setup-draft-bar { margin: 12px auto 0; }
+.setup-registration { overflow-wrap: anywhere; }
+.setup-registration > p { color: var(--stone); line-height: 1.7; margin-block: 12px; }
+.setup-registration .answer-field { margin-top: 32px; }
+.setup-registration .setup-actions { flex-wrap: wrap; justify-content: flex-start; gap: 12px 28px; }
+.setup-registration .setup-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+.setup-registration .setup-actions .setup-next { margin-left: 0; border-radius: 999px; }
+.setup-registration .setup-actions .text-action { border: 0; text-underline-offset: .25em; text-decoration: underline; }
+.setup-page .setup-flow > .text-action + .text-action { margin-inline-start: 24px; }
 .setup-page .setup-other-action { margin-top: 36px; border-top: 1px solid var(--hairline); }
 .setup-page .setup-other-action p { color: var(--stone); }
 .setup-page :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea) { min-height: 44px; font-size: 16px; }
@@ -128,7 +158,10 @@
 @media (max-width: 640px) { .setup-page .availability-advanced > div { grid-template-columns: 1fr; } }
 
 .setup-page .setup-confirm-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
-.setup-page .setup-research-availability { margin-block: 24px; border-top: 1px solid var(--hairline); }
+.setup-page .setup-research-availability { margin-block: 12px 24px; font-size: 15px; color: var(--stone); }
+.setup-page .setup-research-availability:empty { display: none; }
+.setup-page .setup-research-availability .setup-actions { justify-content: flex-start; }
+.setup-page .setup-research-availability button { text-align: start; min-height: 44px; }
 .setup-page :is(.setup-progress, .setup-step-names, .setup-draft-bar, .setup-draft-options, .setup-draft-notice, .research-stages, .research-facts dt, .category-actions button) { font-size: 14px; }
 .setup-page .setup-primary-actions { min-height: 72px; gap: 16px; }
 .setup-page .setup-primary-actions > :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }

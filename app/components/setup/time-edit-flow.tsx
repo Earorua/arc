@@ -30,16 +30,25 @@ export function TimeEditFlow({ arc, signedIn, draftOwner, onResearchActiveChange
     <Link className="text-action" href="/path">Back to current path</Link>
   </section>;
   const basicReady = arc.state && arc.recovery === "none" && (signedIn
-    ? arc.source === "cloud" && planning.source === "cloud" && !planning.cloudGoalMissing
+    ? arc.source === "cloud" && arc.activeGoalId && planning.source === "cloud" && !planning.cloudGoalMissing
     : arc.source === "local" && hasMeaningfulDemoState(arc.state));
   if (resolved.kind === "legacy" && basicReady && arc.state) return <BasicTimeEditor
-    key={JSON.stringify([draftOwner, arc.state.setup.roleId, arc.state.setup.level, arc.state.setup.targetWeeks])}
+    key={JSON.stringify([draftOwner, arc.activeGoalId, arc.state.setup.roleId, arc.state.setup.level, arc.state.setup.targetWeeks])}
     arc={arc} setup={arc.state.setup} />;
+  if (resolved.kind === "legacy" || (resolved.kind === "adaptive" && planning.sourceContext?.reference.source !== "research")) {
+    return <section className="setup-flow">
+      <h1>Adjust weekly time</h1>
+      <p>Research a role to set your weekly study time and get a personal schedule. Your existing learning records stay saved.</p>
+      <div className="setup-actions">
+        <Link className="setup-next" href="/setup?mode=create">Research a role</Link>
+        <Link className="text-action" href="/path">Back to your path</Link>
+      </div>
+    </section>;
+  }
   if (resolved.kind !== "adaptive") return <section className="setup-flow"><h1>Adjust weekly time</h1>
-    <p role="alert">{resolved.kind === "legacy" ? "There is no adaptive plan to adjust yet. Create a goal to set your weekly time." : "Your current plan could not be loaded. Try again before adjusting your time."}</p>
-    {resolved.kind !== "legacy" && <button type="button" className="setup-next" onClick={() => void planning.retry()}>Reload plan</button>}
+    <p role="alert">Your current plan could not be loaded. Try again before adjusting your time.</p>
+    <button type="button" className="setup-next" onClick={() => void planning.retry()}>Reload plan</button>
     <Link className="text-action" href="/path">Back to current path</Link>
-    {resolved.kind === "legacy" && <Link className="text-action" href="/setup?mode=create">Create a learning goal</Link>}
   </section>;
   return <AdaptiveTimeEditFlow key={JSON.stringify([draftOwner, resolved.workspace.goalId])} draftOwner={draftOwner} planning={planning} workspace={resolved.workspace} registry={resolved.registry} roleName={resolved.blueprint.name} />;
 }

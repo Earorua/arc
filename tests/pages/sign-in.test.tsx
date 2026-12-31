@@ -63,6 +63,26 @@ describe("sign-in destination", () => {
     expect(mocks.replace).not.toHaveBeenCalled();
     expect(mocks.social).toHaveBeenCalledWith(expect.objectContaining({ callbackURL: "/stack?skill=web" }));
   });
+  it("explains account creation and returns the learner to the same setup through OAuth", async () => {
+    const next = "/setup?mode=create&returnTo=%2Fstack";
+    mocks.search = `next=${encodeURIComponent(next)}&signup=1`;
+    render(<SignInPage />);
+    expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+    expect(screen.getByText(/return to your learning path setup/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to previous page" })).toHaveAttribute("href", next);
+    await userEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+    expect(mocks.social).toHaveBeenCalledWith(expect.objectContaining({ provider: "google", callbackURL: next }));
+  });
+
+  it.each(["next=%2Fsetup", "next=%2Fsetup&reauth=1&signup=1", "next=%2Fstack&signup=1", "next=%2Fsetup%3FreturnTo%3D%2F%2Fexample.com&signup=1"])(
+    "keeps the regular sign-in screen outside setup registration (%s)", async search => {
+      mocks.search = search;
+      render(<SignInPage />);
+      expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeEnabled();
+      expect(screen.getByRole("heading", { name: "Sign in. Keep moving." })).toBeInTheDocument();
+    },
+  );
+
   it("retains source context in the provider callback and return link", async () => {
     mocks.search = "next=%2Fsetup%3Fmode%3Dedit%26section%3Dtime";
     render(<SignInPage />);

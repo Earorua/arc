@@ -1,16 +1,17 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createResearchD1, seedUser, type SqliteD1 } from "../helpers/sqlite-d1";
-import { D1PlanningRepository } from "../../app/server/planning/d1-planning-repository";
+import { seedResearchPlanning } from "../helpers/seed-research-planning";
 import { D1PlanningHistoryReader } from "../../app/server/planning/history-reader";
 import { D1HistoryManager } from "../../app/server/planning/history-manager";
 import { PlanningService, PlanningConflictError, PlanningNotFoundError } from "../../app/server/planning/service";
 import { flagshipBlueprint } from "../../app/data/flagship-blueprint";
-import { flagshipUnitRegistry } from "../../app/data/flagship-unit-registry";
+import type { GeneratePlanningRequest } from "../../app/contracts/planning-api";
 import { offlinePlanningRequest } from "../offline-uat/planning-fixture";
 
 const owner = "learner";
 const start = 1800000000000;
+let request: GeneratePlanningRequest;
 let now: number, db: SqliteD1, planning: PlanningService, reader: D1PlanningHistoryReader, manager: D1HistoryManager;
 const row = (id: string) => db.database.prepare("SELECT * FROM career_goals WHERE id=?").get(id)!;
 const ref = (id: string) => ({ id, version: Number(row(id).updated_at) });
@@ -20,7 +21,7 @@ function setCurrent(id: string) {
   db.database.prepare("UPDATE career_goals SET active_slot=NULL,status='archived' WHERE user_id=?").run(owner);
   db.database.prepare("UPDATE career_goals SET active_slot=1,status='active' WHERE id=?").run(id);
 }
-beforeEach(() => {
+beforeEach(async () => {
   now = start;
   db = createResearchD1();
   seedUser(db, owner);
@@ -29,12 +30,19 @@ beforeEach(() => {
   archived("foreign", "other");
   setCurrent("active");
   const d1 = db as unknown as D1Database;
-  planning = new PlanningService({ repository: new D1PlanningRepository(d1),
-    intelligence: { getPublished: async () => flagshipBlueprint }, registry: flagshipUnitRegistry });
+  ({ service: planning, request } = await seedResearchPlanning(d1, owner));
   reader = new D1PlanningHistoryReader(d1, planning, () => now);
   manager = new D1HistoryManager(d1, reader, () => now);
 });
 afterEach(() => db.close());
+
+it("opens empty archived basic work directly without exposing active or other accounts' records", async () => {
+  await expect(reader.work(owner, "old", 0)).resolves.toEqual({ items: [], nextOffset: null });
+  for (const goal of ["foreign", "active"]) {
+    await expect(reader.work(owner, goal, 0)).rejects.toBeInstanceOf(PlanningNotFoundError);
+  }
+  expect((await list("work")).goals).toEqual([]);
+});
 
 it("keeps a private label across trash and restore without repurposing the role", async () => {
   const current = row("active");
@@ -78,7 +86,7 @@ it("expires exactly at 30 days and never restores or serves expired goals", asyn
 
 async function withProgress() {
   setCurrent("old");
-  const initial = await planning.generate(owner, offlinePlanningRequest(flagshipBlueprint, undefined, "generate-old"));
+  const initial = await planning.generate(owner, { ...request, mutationId: "generate-old" });
   const unit = initial.workspace.dailyUnits[0]!;
   const result = await planning.appendEvent(owner, {
     mutationId: "completion-one", baseVersionId: initial.workspace.activePlanVersionId,
@@ -86,7 +94,7 @@ async function withProgress() {
   });
   db.database.exec("INSERT INTO proof_items(id,user_id,goal_id,title,kind) VALUES('proof-a','learner','old','My work','project'); INSERT INTO proof_assets(id,user_id,proof_id,object_key,filename,content_type,size_bytes) VALUES('asset','learner','proof-a','private-key','a.pdf','application/pdf',30)");
   setCurrent("active");
-  await planning.generate(owner, offlinePlanningRequest(flagshipBlueprint, undefined, "generate-active"));
+  await planning.generate(owner, { ...request, mutationId: "generate-active" });
   return result.workspace;
 }
 
@@ -115,8 +123,28 @@ it("keeps legacy completed tasks, including imported units without a matching ev
   expect((await reader.work(owner, "old", 0)).items.map(x => x.title).sort()).toEqual(["Prototype","Retrospective"]);
 });
 
-it("switches only a loadable plan, preserves both workspaces and can switch back", async () => {
+it("keeps a historical sample readable but never activates it", async () => {
+  setCurrent("old");
+  const sample = await planning.generate(owner, offlinePlanningRequest());
+  setCurrent("active");
+  const before = row("active");
+  expect((await reader.load(owner, "old")).workspace).toEqual(sample.workspace);
+  await expect(manager.change(owner, { action: "activate", goal: ref("old"), current: ref("active") }))
+    .rejects.toBeInstanceOf(PlanningConflictError);
+  expect(row("active")).toEqual(before);
+  expect(row("old").status).toBe("archived");
+  const history = await list();
+  expect(history.goals.find(g => g.id === "old")).toMatchObject({ hasWorkspace: true, hasResearchSource: false });
+  expect(history.current).toMatchObject({ hasResearchSource: false });
+  expect((await reader.list(owner)).goals[0]).not.toHaveProperty("hasResearchSource");
+});
+
+it("switches only a loadable research plan even with the sample role ID and can switch back", async () => {
   const old = await withProgress();
+  const history = await list();
+  expect(history.current).toMatchObject({ roleId: flagshipBlueprint.id, hasResearchSource: true });
+  expect(history.goals.find(g => g.id === "old")).toMatchObject({ roleId: flagshipBlueprint.id, hasResearchSource: true });
+  expect(history.goals.find(g => g.id === "second")).toMatchObject({ hasWorkspace: false, hasResearchSource: false });
   const original = await planning.getWorkspace(owner);
   const input = { action: "activate" as const, goal: ref("old"), current: ref("active") };
   await expect(manager.change(owner, { ...input, current: null })).rejects.toThrow();

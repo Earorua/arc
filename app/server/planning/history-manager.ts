@@ -30,7 +30,7 @@ export class D1HistoryManager {
       if (goal.id === current?.id) throw new PlanningConflictError();
       // Replay locked sources and validate the saved workspace before touching the active plan.
       const { workspace, sourceContext } = planningWorkspaceResponseSchema.parse(await this.reader.load(user, goal.id));
-      if (!workspace || !sourceContext || workspace.goalId !== goal.id) throw new PlanningConflictError();
+      if (!workspace || sourceContext?.reference.source !== "research" || workspace.goalId !== goal.id) throw new PlanningConflictError();
       const now = this.clock();
       if (current) {
         guard(this.db.prepare(`UPDATE career_goals SET status='archived', active_slot=NULL, updated_at=MAX(updated_at+1,?1)

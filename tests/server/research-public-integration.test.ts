@@ -147,8 +147,8 @@ it("accepts the first public run before independent work and recovers its persis
     const packageValue = await f.research.resolveReadyPackage("owner-a", run.id);
     const graph = planningGraph(f);
     const activated = await graph.cloud.importLocalState("owner-a", { migrationId: "public-activate", consent: true,
-      conflictResolution: "reject", intent: "research-setup", state: {
-        setup: { roleId: packageValue.blueprint.id, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 }, completedUnitIds: [], proofs: [] } });
+      conflictResolution: "reject", intent: "research-setup", expectedGoalId: null, researchRunId: run.id, state: {
+        setup: { roleId: packageValue.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 }, completedUnitIds: [], proofs: [] } });
     expect(activated.activeGoalId).toBeTruthy();
     const planRequest = { ...planningRequest(packageValue, run.id, "public-plan"), planningDate: "2026-09-20" };
     const generated = await graph.planning.generateResponse("owner-a", planRequest);

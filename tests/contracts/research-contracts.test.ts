@@ -62,7 +62,7 @@ describe("research contracts", () => {
       error: {
         code: "RESEARCH_NEEDS_REVIEW",
         message: "Research needs review before it can be used.",
-        recovery: "retry-or-flagship",
+        recovery: "retry",
       },
       run: needsReview,
       requestId,
@@ -84,7 +84,7 @@ describe("research contracts", () => {
       error: {
         code: "RESEARCH_UNAVAILABLE" as const,
         message: "Research is temporarily unavailable.",
-        recovery: "retry-or-flagship" as const,
+        recovery: "retry" as const,
       },
       run: failed,
       requestId,

@@ -1,7 +1,8 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
+import { researchedRole } from "./research-context";
 import PathPage from "../../app/path/page";
 import { PLANNING_SCHEMA_VERSION, planningWorkspaceSchema } from "../../app/contracts/planning";
 import { flagshipBlueprint } from "../../app/data/flagship-blueprint";
@@ -48,7 +49,7 @@ function useDecisionController() {
   const [workspace, setWorkspace] = useState(() => pendingWorkspace());
   return {
     ...emptyPlanningController(),
-    workspace,
+    workspace, sourceContext: researchedRole,
     accept: async (candidatePlanVersionId: string) => {
       const transition = applyPlanningEvent({
         workspace,
@@ -79,13 +80,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
 describe("PathPage", () => {
-  it.each(["legacy", "adaptive"].flatMap(flow => [
-    { flow, destination: "/stack?skill=research-basics#sources", label: "Continue to skills and resources" },
-    { flow, destination: "/proof?compose=1&unit=old-unit&returnTo=%2Ftoday#draft", label: "Continue to your proof" },
-    { flow, destination: "/coach?returnTo=%2Fpath#question", label: "Continue planning" },
-  ]))("keeps the $flow route overview and offers explicit continuation to $destination", async ({ flow, destination, label }) => {
+  it.each([
+    { destination: "/stack?skill=research-basics#sources", label: "Continue to skills and resources" },
+    { destination: "/proof?compose=1&unit=old-unit&returnTo=%2Ftoday#draft", label: "Continue to your proof" },
+    { destination: "/coach?returnTo=%2Fpath#question", label: "Continue planning" },
+  ])("keeps the researched route overview and offers explicit continuation to $destination", async ({ destination, label }) => {
     window.history.replaceState(null, "", `/path?created=1&returnTo=${encodeURIComponent(destination)}`);
-    if (flow === "adaptive") usePlanningWorkspace.mockReturnValue({ ...emptyPlanningController(), workspace: pendingWorkspace() });
+    usePlanningWorkspace.mockReturnValue({ ...emptyPlanningController(), workspace: pendingWorkspace(), sourceContext: researchedRole });
     const page = render(<PathPage />);
     expect(await screen.findByRole("heading", { name: "Learning path" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Adjust your plan" })).toHaveAttribute("href", "/coach?returnTo=%2Fpath");
@@ -99,53 +100,32 @@ describe("PathPage", () => {
 
   it.each(["//outside.example", "/proof?returnTo=%2Fsign-in"])("does not offer unsafe completion destinations %s", async (destination) => {
     window.history.replaceState(null, "", `/path?created=1&returnTo=${encodeURIComponent(destination)}`);
+    usePlanningWorkspace.mockReturnValue({ ...emptyPlanningController(), workspace: pendingWorkspace(), sourceContext: researchedRole });
     render(<PathPage />);
     expect(await screen.findByText(/Your path is ready/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Continue to skills and resources|Continue to your proof|Continue planning|Back to previous page/ })).not.toBeInTheDocument();
   });
 
-  it("shows the complete 18-week route in four editorial phases", async () => {
-    render(<PathPage />);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.queryByText(/18 weeks/)).not.toBeInTheDocument();
-
-    const heading = await screen.findByRole("heading", { name: "Learning path" });
-    expect(heading).toBeInTheDocument();
-    expect(screen.getByText("AI-Native Full-Stack Engineer · 18 weeks · 420 min per week")).toBeInTheDocument();
-    const phaseList = screen.getByRole("list", { name: "Learning phases" });
-    const phaseItems = within(phaseList).getAllByRole("listitem");
-    expect(phaseItems).toHaveLength(4);
-    expect(phaseItems[0]).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText("Product Foundations")).toBeInTheDocument();
-    expect(screen.getByText("Production Proof")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Learning workspace" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Path" })).toHaveAttribute("aria-current", "page");
-  });
-
-  it("hydrates a custom role, weekly budget, and proportional target path", async () => {
-    usePlanningWorkspace.mockClear();
-    saveDemoState(mergeSetup(createDemoState(), {
-      roleId: "数据产品经理",
-      level: "advanced",
-      weeklyMinutes: 90,
-      targetWeeks: 10,
+  it.each(["default", "custom", "flagship", "without context"])("guides %s plans to research without changing saved data", async kind => {
+    if (kind === "custom") saveDemoState(mergeSetup(createDemoState(), {
+      roleId: "Data product manager", level: "advanced", weeklyMinutes: 90, targetWeeks: 10,
     }));
-
-    render(<PathPage />);
-
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.queryByText(/18 weeks/)).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByText("数据产品经理 · 10 weeks · 90 min per week")).toBeInTheDocument();
+    if (kind === "flagship" || kind === "without context") usePlanningWorkspace.mockReturnValue({
+      ...emptyPlanningController(), workspace: pendingWorkspace(),
+      sourceContext: kind === "flagship" ? {
+        ...researchedRole, reference: { source: "flagship", roleId: flagshipBlueprint.id },
+      } : null,
     });
-    expect(screen.getByText(/This path currently uses the AI-native full-stack sample/)).toBeInTheDocument();
-    expect(screen.getByText(/Role research will replace it/)).toBeInTheDocument();
-
-    expect(usePlanningWorkspace).toHaveBeenCalled();
-    const phaseList = screen.getByRole("list", { name: "Learning phases" });
-    const phaseWeeks = within(phaseList).getAllByText(/weeks$/).map((item) => item.textContent);
-    expect(phaseWeeks).toEqual(["2 weeks", "3 weeks", "3 weeks", "2 weeks"]);
+    const previous = { ...localStorage };
+    render(<PathPage />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(await screen.findByRole("heading", { name: "Research a role to create your path" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Research a role" })).toHaveAttribute("href", "/setup?mode=create");
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Plan history" })).toHaveAttribute("href", "/history");
+    expect(screen.getByRole("link", { name: "Path" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("list", { name: "Learning phases" })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/full-stack|product foundations|production proof/i);
+    expect({ ...localStorage }).toEqual(previous);
   });
 
   it("keeps the adaptive Path visible with its pending diff and planning target metadata", async () => {
@@ -153,7 +133,7 @@ describe("PathPage", () => {
     const discard = vi.fn().mockResolvedValue(true);
     usePlanningWorkspace.mockReturnValue({
       ...emptyPlanningController(),
-      workspace: pendingWorkspace(),
+      workspace: pendingWorkspace(), sourceContext: researchedRole,
       discard,
     });
 

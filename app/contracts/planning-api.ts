@@ -37,10 +37,18 @@ const generatePlanningRequestFields = {
   selectedScope: z.enum(["full-scope", "target-date"]).nullable(),
 } as const;
 
+// Existing basic goals can carry opaque cloud IDs. Adaptive IDs stay strict.
+export const planningNewGoalSchema = z.object({
+  previousGoalId: z.string().min(1).max(256),
+  previousKind: z.literal("basic").optional(),
+}).strict().refine(({ previousKind, previousGoalId }) => previousKind === "basic"
+  ? previousGoalId.trim() === previousGoalId
+  : idSchema.safeParse(previousGoalId).success, { path: ["previousGoalId"] });
+
 export const generatePlanningRequestSchema = z.union([
   z.object({ ...generatePlanningRequestFields, roleId: z.literal("ai-native-full-stack-engineer") }).strict(),
   z.object({ ...generatePlanningRequestFields, source: planningGenerateSourceSchema,
-    newGoal: z.object({ previousGoalId: idSchema }).strict().optional(),
+    newGoal: planningNewGoalSchema.optional(),
   }).strict().refine((request) => !request.newGoal || request.source.source === "research", {
     message: "A new goal requires a ready Research source", path: ["newGoal"],
   }),

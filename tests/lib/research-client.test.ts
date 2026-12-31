@@ -107,30 +107,30 @@ describe("Research client public boundary", () => {
 
   it("rejects a persisted error envelope on GET, whose terminal recovery contract is 200", async () => {
     const client = createResearchClient({ fetch: async () => wire({ run: failed, requestId: "request-1", error: {
-      code: "RESEARCH_UNAVAILABLE", recovery: "retry-or-flagship", message: "Safe server message",
+      code: "RESEARCH_UNAVAILABLE", recovery: "retry", message: "Safe server message",
     } }, 503) });
     await expect(client.getResearch(active.id, signal())).rejects.toMatchObject({ code: "INTERNAL" });
   });
 
   it.each([
-    [422, "RESEARCH_NEEDS_REVIEW", "retry-or-flagship", needsReview],
-    [503, "RESEARCH_UNAVAILABLE", "retry-or-flagship", failed],
+    [422, "RESEARCH_NEEDS_REVIEW", "retry", needsReview],
+    [503, "RESEARCH_UNAVAILABLE", "retry", failed],
     [429, "RATE_LIMITED", "retry", { ...failed, failureCategory: "rate-limited" }],
-    [429, "ALLOWANCE_REACHED", "use-flagship", { ...failed, failureCategory: "allowance-reached", retryable: false }],
+    [429, "ALLOWANCE_REACHED", "retry", { ...failed, failureCategory: "allowance-reached", retryable: false }],
   ] as const)("retains persisted terminal status %s with stable errors and Request ID", async (status, code, recovery, run) => {
     const fetcher = vi.fn(async () => wire({ run, requestId: "request-terminal", error: { code, recovery, message: "private upstream detail" } }, status));
     const result = await createResearchClient({ fetch: fetcher }).startResearch(input, signal());
     expect(result.run).toEqual(run);
     expect(result.error).toBeInstanceOf(ArcApiError);
-    expect(result.error).toMatchObject({ status, code, recovery, requestId: "request-terminal" });
+    expect(result.error).toMatchObject({ status, code, recovery, action: "retry", requestId: "request-terminal" });
     expect(result.error?.message).not.toContain("private upstream detail");
   });
 
   it.each([
     [401, "UNAUTHENTICATED", "sign-in"], [400, "INVALID_INPUT", undefined],
     [404, "NOT_FOUND", undefined], [409, "CONFLICT", "refresh"],
-    [429, "RATE_LIMITED", "retry"], [429, "ALLOWANCE_REACHED", "use-flagship"],
-    [503, "RESEARCH_UNAVAILABLE", "retry-or-flagship"], [500, "INTERNAL", undefined],
+    [429, "RATE_LIMITED", "retry"], [429, "ALLOWANCE_REACHED", "retry"],
+    [503, "RESEARCH_UNAVAILABLE", "retry"], [500, "INTERNAL", undefined],
   ] as const)("throws stable no-run admission error %s %s", async (status, code, recovery) => {
     const client = createResearchClient({ fetch: async () => wire({ error: { code, recovery, message: "private upstream detail" }, requestId: "request-admission" }, status) });
     await expect(client.startResearch(input, signal())).rejects.toMatchObject({ status, code, recovery, requestId: "request-admission" });
@@ -146,11 +146,11 @@ describe("Research client public boundary", () => {
     [200, { ...success(), run: { ...active, retryable: true } }],
     [200, { ...success(), requestId: " bad-id " }],
     [200, { ...success(), requestId: "bad\u0001id" }],
-    [422, { run: active, error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry-or-flagship" }, requestId: "request-1" }],
-    [503, { run: needsReview, error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry-or-flagship" }, requestId: "request-1" }],
-    [429, { error: { code: "RATE_LIMITED", message: "raw", recovery: "use-flagship" }, requestId: "request-1" }],
+    [422, { run: active, error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry" }, requestId: "request-1" }],
+    [503, { run: needsReview, error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry" }, requestId: "request-1" }],
+    [429, { error: { code: "RATE_LIMITED", message: "raw", recovery: "refresh" }, requestId: "request-1" }],
     [500, { error: { code: "UPSTREAM_SECRET", message: "raw" }, requestId: "request-1" }],
-    [422, { error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry-or-flagship" }, requestId: "request-1" }],
+    [422, { error: { code: "RESEARCH_NEEDS_REVIEW", message: "raw", recovery: "retry" }, requestId: "request-1" }],
   ])("rejects malformed or contradictory envelope #%#", async (status, payload) => {
     const client = createResearchClient({ fetch: async () => wire(payload, status as number) });
     await expect(client.startResearch(input, signal())).rejects.toMatchObject({ code: "INTERNAL", message: "Arc returned an invalid research response." });

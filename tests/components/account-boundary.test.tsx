@@ -16,6 +16,11 @@ afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); localSt
 it("explains account access while preserving the source and device history", () => {
   localStorage.setItem("arc-device-history", "kept");
   render(<AccountBoundary destination="/proof" title="Sign in to save your work"><p>private records</p></AccountBoundary>);
+  const signup = screen.getByRole("link", { name: "Create account" });
+  expect(signup).toHaveClass("primary-action");
+  const signupParams = new URL(signup.getAttribute("href")!, "https://arc.example").searchParams;
+  expect(signupParams.get("signup")).toBe("1");
+  expect(signupParams.get("next")).toBe("/setup?mode=create&returnTo=" + encodeURIComponent("/proof?compose=1&returnTo=%2Ftoday#draft"));
   const login = screen.getByRole("link", { name: "Sign in and continue" });
   expect(new URL(login.getAttribute("href")!, "https://arc.example").searchParams.get("next"))
     .toBe("/proof?compose=1&returnTo=%2Ftoday#draft");
@@ -30,6 +35,7 @@ it("does not mount protected content while the session is pending", () => {
   render(<AccountBoundary destination="/today"><p>private records</p></AccountBoundary>);
   expect(screen.getByRole("status")).toHaveTextContent("Checking your account");
   expect(screen.queryByText("private records")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Create account" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Sign in and continue" })).not.toBeInTheDocument();
 });
 

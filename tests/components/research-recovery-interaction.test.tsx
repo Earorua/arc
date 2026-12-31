@@ -46,10 +46,10 @@ function RecoverySetup({ researchClient, eligible }: { researchClient: ResearchC
     createMutationId: () => "mutation-new" });
   const recoveryAvailable = research.restoring || research.run !== null || research.error !== null
     || research.recoveryUncertain || research.replacementPending;
-  return <SetupFlow onComplete={vi.fn()} signedIn researchEligible={eligible}
+  return <SetupFlow researchEligible={eligible}
     researchRecoveryAvailable={recoveryAvailable} onRoleChange={research.reset}
-    renderResearch={({ role, onFlagship }) => <RoleResearchPanel controller={research} role={role} eligible={eligible}
-      onStart={() => void research.start({ role, locale: "en-US" })} onUse={vi.fn()} onFlagship={onFlagship} />} />;
+    renderResearch={({ role }) => <RoleResearchPanel controller={research} role={role} eligible={eligible}
+      onStart={() => void research.start({ role, locale: "en-US" })} onUse={vi.fn()} />} />;
 }
 
 beforeEach(() => {
@@ -59,6 +59,18 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("Setup research recovery interaction", () => {
+  it("submits the public example title as real role research without a sample shortcut", async () => {
+    localStorage.clear();
+    const researchClient = client();
+    render(<RecoverySetup researchClient={researchClient} eligible />);
+    const role = "AI-Native Full-Stack Engineer";
+    fireEvent.change(screen.getByLabelText("Custom role"), { target: { value: role } });
+    expect(screen.queryByRole("button", { name: /^(Continue|Use curated path|Create path)$/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Research this role" }));
+    await waitFor(() => expect(researchClient.startResearch).toHaveBeenCalledExactlyOnceWith(
+      { role, locale: "en-US", mutationId: "mutation-new" }, expect.any(AbortSignal)));
+  });
+
   it("recovers a dropped initial POST after remount using its original mutation and then announces acceptance", async () => {
     localStorage.clear(); // This case must submit first, rather than recover the beforeEach seed.
     const original = { ...oldInput, mutationId: "mutation-new" };
@@ -161,6 +173,7 @@ describe("Setup research recovery interaction", () => {
 
     expect(screen.getByText("The previous research status is still unconfirmed.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check research status" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^(Continue|Use curated path|Create path)$/ })).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Check research status" }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
   });

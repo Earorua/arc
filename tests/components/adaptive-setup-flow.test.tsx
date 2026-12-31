@@ -9,6 +9,7 @@ import { buildLearningPaths } from "../../app/lib/planning/path-builder";
 import { buildPlanVersion, type PlanBuildInput } from "../../app/lib/planning/scheduler";
 
 afterEach(cleanup);
+const research = { source: "research" as const, researchRunId: "research-run-one" };
 
 describe("AdaptiveSetupFlow", () => {
   it("submits only the research run reference and learner answers for an explicit research source", async () => {
@@ -50,7 +51,7 @@ describe("AdaptiveSetupFlow", () => {
     });
     const navigate = vi.fn();
     const onBackToRole = vi.fn();
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={generate} navigate={navigate} now={() => new Date("2026-08-14T02:00:00.000Z")} onBackToRole={onBackToRole} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={generate} navigate={navigate} now={() => new Date("2026-08-14T02:00:00.000Z")} onBackToRole={onBackToRole} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
 
     expect(screen.getByText("02 / 04 · Experience")).toBeInTheDocument();
     await user.click(screen.getByText("Foundations bulk settings"));
@@ -65,7 +66,7 @@ describe("AdaptiveSetupFlow", () => {
     await user.click(screen.getByRole("button", { name: "Create path" }));
     await user.click(screen.getByRole("button", { name: "Create path" }));
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ mutationId: "mutation-setup", roleId: "ai-native-full-stack-engineer", planningDate: "2026-08-14", selectedScope: null }));
+    expect(generate).toHaveBeenCalledWith(expect.objectContaining({ mutationId: "mutation-setup", source: research, planningDate: "2026-08-14", selectedScope: null }));
     expect(generate.mock.calls[0]?.[0]).toMatchObject({
       audit: { answers: expect.arrayContaining([expect.objectContaining({ skillId: "web-platform", level: "guided" })]) },
       availability: { weeklyMinutes: 420, timeZone: "Asia/Shanghai" }, target: { targetWeeks: 18 },
@@ -78,7 +79,7 @@ describe("AdaptiveSetupFlow", () => {
 
   it("keeps completed answers editable after a real save failure", async () => {
     const user = userEvent.setup();
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={vi.fn().mockResolvedValue(false)} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={vi.fn().mockResolvedValue(false)} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Create path" }));
@@ -90,7 +91,7 @@ describe("AdaptiveSetupFlow", () => {
 
   it("keeps invalid target input visible and blocks Build until corrected", async () => {
     const user = userEvent.setup();
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     const targetWeeks = screen.getByLabelText("Target weeks");
@@ -103,7 +104,7 @@ describe("AdaptiveSetupFlow", () => {
   it("keeps Target editable and blocks Build when the deterministic builder rejects inputs", async () => {
     const user = userEvent.setup();
     const buildPaths = vi.fn(() => { throw new Error("private builder detail"); });
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} buildPaths={buildPaths} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} onBackToRole={vi.fn()} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} buildPaths={buildPaths} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} onBackToRole={vi.fn()} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(buildPaths).toHaveBeenCalled();
@@ -122,7 +123,7 @@ describe("AdaptiveSetupFlow", () => {
         ? { ...result, targetDate: { ...result.fullScope, id: "path-target", scopeMode: "target-date" as const, deferredSkills: [{ skillId: "observability", reason: "target-date-advantage" as const }] } }
         : { ...result, targetDate: null, infeasibleReason: "The edited week cannot support the target-date scope." };
     });
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} buildPaths={buildPaths} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} buildPaths={buildPaths} createMutationId={() => "mutation-setup"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(buildPaths).toHaveBeenCalledTimes(1);
@@ -149,7 +150,7 @@ describe("AdaptiveSetupFlow", () => {
     const scheduleForSubmit = vi.fn((input: PlanBuildInput) => { scheduleInput = input; return scheduleWork.promise; });
     const generate = vi.fn(() => saveWork.promise);
     const navigate = vi.fn();
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} buildPaths={preview} buildPathsForSubmit={buildPathsForSubmit} createMutationId={() => "mutation-staged"} generate={generate} navigate={navigate} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} scheduleForSubmit={scheduleForSubmit} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} buildPaths={preview} buildPathsForSubmit={buildPathsForSubmit} createMutationId={() => "mutation-staged"} generate={generate} navigate={navigate} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} scheduleForSubmit={scheduleForSubmit} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(preview).toHaveBeenCalledTimes(1);
@@ -174,7 +175,7 @@ describe("AdaptiveSetupFlow", () => {
   it("contains a build preflight failure and never saves", async () => {
     const user = userEvent.setup();
     const generate = vi.fn();
-    render(<AdaptiveSetupFlow blueprint={flagshipBlueprint} buildPathsForSubmit={vi.fn().mockRejectedValue(new Error("private path failure"))} createMutationId={() => "mutation-failed"} generate={generate} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
+    render(<AdaptiveSetupFlow source={research} blueprint={flagshipBlueprint} buildPathsForSubmit={vi.fn().mockRejectedValue(new Error("private path failure"))} createMutationId={() => "mutation-failed"} generate={generate} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await user.click(screen.getByRole("button", { name: "Create path" }));

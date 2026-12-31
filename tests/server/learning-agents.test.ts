@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LearningAgentService } from "../../app/server/agents/service";
 import type { AgentProvider } from "../../app/server/agents/openrouter-provider";
 import type { AgentRepository, StoredAgentRun } from "../../app/server/agents/repository";
-import { agentFixture } from "../helpers/agent-fixture";
+import { agentFixture, legacyAgentFixture } from "../helpers/agent-fixture";
 import { researchAgentFixture } from "../helpers/research-agent-fixture";
 import type { LearningPathVersion, PlanningSourceContext, PlanningWorkspace } from "../../app/contracts/planning";
 import type { PlanningWorkspaceResponse } from "../../app/contracts/planning-api";
@@ -51,6 +51,17 @@ describe("learning agent service", () => {
     expect((await f.service.workspace("alice")).availability).toBe("ready");
     f.planning.getWorkspaceResponse.mockResolvedValue({ workspace: null });
     expect(await f.service.workspace("alice")).toMatchObject({ availability: "needs_setup", goalId: null });
+  });
+  it("keeps old sample plans out of private agent history, suggestions and tutoring", async () => {
+    const f = fixture(legacyAgentFixture());
+    const result = await f.service.workspace("alice");
+    expect(result).toMatchObject({ availability: "needs_setup", goalId: null, currentTask: null, history: [] });
+    expect(result.learningContext).toBeUndefined();
+    await expect(f.service.startPlanner("alice", f.input)).rejects.toMatchObject({ status: 409 });
+    await expect(f.service.tutor("alice", f.input, vi.fn(), new AbortController().signal)).rejects.toMatchObject({ status: 409 });
+    expect(f.provider.startPlanner).not.toHaveBeenCalled();
+    expect(f.provider.tutor).not.toHaveBeenCalled();
+    expect(f.rows.size).toBe(0);
   });
   it("fails closed for corrupt Research context instead of reporting missing setup", async () => {
     const f = fixture(researchAgentFixture());

@@ -37,7 +37,7 @@ function safely<T>(build: () => T): T | null { try { return build(); } catch { r
 
 type AdaptiveSetupFlowProps = {
   blueprint: RoleBlueprint; registry: UnitRegistry; generate: (request: GeneratePlanningRequest) => Promise<boolean>;
-  source?: SetupSource;
+  source: SetupSource;
   draftOwner?: string;
   lockedGeneration?: boolean;
   savesToAccount?: boolean;
@@ -49,7 +49,7 @@ type AdaptiveSetupFlowProps = {
   scheduleForSubmit?: (input: PlanBuildInput) => ReturnType<typeof buildPlanVersion> | Promise<ReturnType<typeof buildPlanVersion>>;
 };
 export function AdaptiveSetupFlow(props: AdaptiveSetupFlowProps) {
-  const source = props.source?.source === "research" ? props.source.researchRunId : "flagship";
+  const source = props.source.researchRunId;
   return <OwnedAdaptiveSetupFlow key={`${props.draftOwner ?? "ephemeral"}:${source}:${props.blueprint.id}:${props.blueprint.version}`} {...props} />;
 }
 function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigate, createMutationId, now, timeZone, onBackToRole, active = true, savesToAccount = false, createsNewGoal = false, draftOwner, lockedGeneration = false, syncUrl = false, buildPaths = buildLearningPaths, buildPathsForSubmit = buildLearningPaths, scheduleForSubmit = buildPlanVersion }: AdaptiveSetupFlowProps) {
@@ -66,7 +66,7 @@ function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigat
   const [selectedScope, setSelectedScope] = useState<"full-scope" | "target-date" | null>(null);
   const buildAttempt = useRef<{ key: string; mutationId: string } | null>(null);
   const [planningInstant, setPlanningInstant] = useState(() => now().toISOString());
-  const draftSource = `adaptive:${source?.source === "research" ? `research:${source.researchRunId}` : "flagship"}:${blueprint.id}:${blueprint.version}:${registry.id}:${registry.version}`;
+  const draftSource = `adaptive:research:${source.researchRunId}:${blueprint.id}:${blueprint.version}:${registry.id}:${registry.version}`;
   const [draftReady, setDraftReady] = useState(!draftOwner);
   const [restored, setRestored] = useState(false);
   const [draftError, setDraftError] = useState(false);
@@ -100,7 +100,7 @@ function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigat
   const [newPlanConfirmed, setNewPlanConfirmed] = useState(false);
   const [buildStatus, setBuildStatus] = useState("Ready to create your plan.");
   const lifecycle = useRef(0);
-  const sourceKey = source?.source === "research" ? source.researchRunId : blueprint.id;
+  const sourceKey = source.researchRunId;
   useLayoutEffect(() => { lifecycle.current += 1; return () => { lifecycle.current += 1; }; }, [active, sourceKey]);
   const planningDate = useMemo(() => {
     try { return planningDateForInstant(planningInstant, availabilityDraft.timeZone); }
@@ -163,7 +163,7 @@ function OwnedAdaptiveSetupFlow({ blueprint, registry, source, generate, navigat
       schedule.dailyUnits.forEach((unit) => dailyUnitSchema.parse(unit));
 
       setBuildStatus("Saving your plan…");
-      const input = { ...(source ? { source } : { roleId: blueprint.id }), planningDate, ...validated, selectedScope: scope };
+      const input = { source, planningDate, ...validated, selectedScope: scope };
       const key = JSON.stringify(input);
       if (buildAttempt.current?.key !== key) buildAttempt.current = { key, mutationId: createMutationId() };
       writeSetupDraft(draftOwner, draftSource, adaptiveDraftSchema, { stageIndex, furthestStep, auditDraft, availabilityDraft, targetWeeks, selectedScope, planningInstant, buildAttempt: buildAttempt.current });

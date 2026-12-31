@@ -5,7 +5,7 @@ import { AccountBoundary } from "../components/account/account-boundary";
 import { WorkspaceHeader } from "../components/workspace/workspace-header";
 import { StackBrowser } from "../components/stack/stack-browser";
 import { WorkspaceShell } from "../components/workspace/workspace-shell";
-import { flagshipBlueprint } from "../data/flagship-blueprint";
+import { ResearchPathPrompt } from "../components/workspace/research-path-prompt";
 import { useArcState } from "../lib/use-arc-state";
 import { usePlanningWorkspace } from "../lib/use-planning-workspace";
 import { useProofLedger } from "../lib/use-proof-ledger";
@@ -57,22 +57,33 @@ function SessionStackPage({ ownerKey }: { ownerKey: string }) {
   const planning = usePlanningWorkspace({ cloudOnly: true });
   const { state } = arc;
   const resolved = resolveWorkspacePresentation(planning);
-  const workspace = resolved.kind === "adaptive" ? resolved.workspace : null;
-  const blueprint = resolved.kind === "adaptive" ? resolved.blueprint : flagshipBlueprint;
-  const proof = useProofLedger({ planningWorkspace: workspace, legacyProofs: resolved.kind === "legacy" ? state?.proofs ?? [] : [], skillIds: blueprint.skills.map(({ id }) => id) });
+  if ([arc.recovery, planning.recovery].includes("session-expired")) return <StackSignInBoundary />;
+  if (planning.cloudGoalMissing || resolved.kind === "legacy" && arc.source === "local") return <EmptyAccountStack />;
+  if (state === null) return <WorkspaceShell current="Stack" recovery={arc.recovery} source={arc.source} state={null} />;
+  if (resolved.kind === "legacy" || resolved.kind === "adaptive" && planning.sourceContext?.reference.source !== "research") {
+    return <ResearchPathPrompt current="Stack" arc={arc} planning={planning} />;
+  }
+  if (resolved.kind !== "adaptive") return <WorkspaceShell current="Stack" sourceUnresolved recovery={arc.recovery} source={arc.source} state={state}>
+    {resolved.kind === "unavailable" ? <PlanningVersionBoundary /> : <PlanningLoadBoundary loading={resolved.kind === "loading"} onRetry={planning.retry} />}
+  </WorkspaceShell>;
+  return <ResearchedStack key={resolved.workspace.goalId} ownerKey={ownerKey} arc={arc} planning={planning} resolved={resolved} />;
+}
+
+function ResearchedStack({ ownerKey, arc, planning, resolved }: {
+  ownerKey: string;
+  arc: ReturnType<typeof useArcState>;
+  planning: ReturnType<typeof usePlanningWorkspace>;
+  resolved: Extract<ReturnType<typeof resolveWorkspacePresentation>, { kind: "adaptive" }>;
+}) {
+  const { state } = arc;
+  const { blueprint, workspace } = resolved;
+  const proof = useProofLedger({ planningWorkspace: workspace, legacyProofs: [], skillIds: blueprint.skills.map(({ id }) => id) });
+  if (proof.recovery === "session-expired") return <StackSignInBoundary />;
   const evidence = proof.workspace?.versions.map((version) => ({
     proofId: version.proofId,
     versionId: version.id,
     title: version.title,
   })) ?? [];
-
-  if ([arc.recovery, planning.recovery, proof.recovery].includes("session-expired")) return <StackSignInBoundary />;
-  // This account surface never substitutes device history or a public sample for a saved plan.
-  if (planning.cloudGoalMissing || resolved.kind === "legacy") return <EmptyAccountStack />;
-  if (state === null) return <WorkspaceShell current="Stack" recovery={arc.recovery} source={arc.source} state={null} />;
-  if (resolved.kind !== "adaptive") return <WorkspaceShell current="Stack" sourceUnresolved recovery={arc.recovery} source={arc.source} state={state}>
-    {resolved.kind === "unavailable" ? <PlanningVersionBoundary /> : <PlanningLoadBoundary loading={resolved.kind === "loading"} onRetry={planning.retry} />}
-  </WorkspaceShell>;
 
   return (
     <WorkspaceShell
@@ -104,7 +115,7 @@ function SessionStackPage({ ownerKey }: { ownerKey: string }) {
       {proof.recovery === "conflict" && (
         <p className="workspace-notice" role="status">Your proof changed elsewhere. Open Proof and reload before making changes.</p>
       )}
-      <StackBrowser key={workspace?.goalId} ownerKey={`${ownerKey}:${workspace?.goalId}`} blueprint={blueprint} evidence={evidence} evidenceReady={proof.source !== "restoring"} projections={proof.projections} planningWorkspace={workspace} />
+      <StackBrowser key={workspace.goalId} ownerKey={`${ownerKey}:${workspace.goalId}`} blueprint={blueprint} evidence={evidence} evidenceReady={proof.source !== "restoring"} projections={proof.projections} planningWorkspace={workspace} />
     </WorkspaceShell>
   );
 }

@@ -5,12 +5,28 @@ import { PlanningNotFoundError, PlanningService, PlanningUnavailableError } from
 
 type GoalRow = { id: string; role_id: string; target_weeks: number; weekly_minutes: number; created_at: number;
   has_workspace: number; active_path_version_id: string | null; path_payload: string | null; completed_unit_ids: string;
-  updated_at: number; label: string | null };
+  updated_at: number; label: string | null; has_research_source: number };
 type WorkRow = { kind: "proof" | "completed"; id: string; title: string; date: number; asset: number;
   summary: string | null; url: string | null };
 
 const savedLabel = `(SELECT json_extract(r.response_json,'$.name') FROM idempotency_records r
   WHERE r.user_id=g.user_id AND r.scope='history-label-v1:' || g.id ORDER BY r.created_at DESC LIMIT 1)`;
+// List only a provenance flag. Activation separately validates the locked package and workspace.
+const hasResearchSource = `EXISTS (
+  SELECT 1 FROM idempotency_records r
+  WHERE r.user_id=g.user_id AND r.scope='adaptive-planning:' || g.id
+    AND CASE WHEN json_valid(r.response_json) THEN
+      json_extract(r.response_json,'$.kind')='generation'
+      AND json_extract(r.response_json,'$.ownerId')=g.user_id
+      AND json_extract(r.response_json,'$.goalId')=g.id
+      AND json_extract(r.response_json,'$.result.workspace.id')=w.id
+      AND json_extract(r.response_json,'$.sourceReference.source')='research'
+      AND EXISTS (SELECT 1 FROM research_runs run
+        WHERE run.user_id=g.user_id AND run.state='ready'
+          AND run.id=json_extract(r.response_json,'$.sourceReference.researchRunId')
+          AND run.package_id=json_extract(r.response_json,'$.sourceReference.packageId'))
+    END
+)`;
 const earnedWork = `(EXISTS (SELECT 1 FROM proof_items WHERE user_id=g.user_id AND goal_id=g.id)
   OR EXISTS (SELECT 1 FROM planning_events WHERE user_id=g.user_id AND goal_id=g.id AND kind='completed')
   OR EXISTS (SELECT 1 FROM learning_events WHERE user_id=g.user_id AND goal_id=g.id AND kind='completed')
@@ -27,7 +43,7 @@ export class D1PlanningHistoryReader {
     const trash = view === "trash";
     const work = view === "work";
     // Clients predating management have a strict response schema. Keep their list read-only.
-    const metadata = view ? `g.updated_at, ${savedLabel} AS label,` : "";
+    const metadata = view ? `g.updated_at, ${savedLabel} AS label, ${hasResearchSource} AS has_research_source,` : "";
     const predicate = trash ? "g.status='trashed' AND g.updated_at>?3"
       : work ? archivedWork : "g.status='archived'";
     try {
@@ -44,16 +60,17 @@ export class D1PlanningHistoryReader {
         .bind(ownerId, offset, ...(trash ? [this.clock() - trashLifetime] : [])).all<GoalRow>();
       if (!result.success) throw new PlanningUnavailableError();
       const current = view === "plans" ? await this.db.prepare(`SELECT g.id, g.role_id AS roleId,
-          g.updated_at AS version, ${savedLabel} AS label FROM career_goals g
+          g.updated_at AS version, ${savedLabel} AS label, ${hasResearchSource} AS has_research_source
+          FROM career_goals g LEFT JOIN planning_workspaces w ON w.user_id=g.user_id AND w.goal_id=g.id
           WHERE g.user_id=?1 AND g.status='active' AND g.active_slot=1 LIMIT 1`)
-        .bind(ownerId).first<{id:string; roleId:string; version:number; label:string|null}>() : null;
+        .bind(ownerId).first<{id:string; roleId:string; version:number; label:string|null; has_research_source:number}>() : null;
       return planningHistorySchema.parse({
         ...(view === "plans" ? {current: current && { id: current.id, roleId: current.roleId, version: current.version,
-          ...(current.label ? {name:current.label} : {}) }} : {}),
+          hasResearchSource: current.has_research_source === 1, ...(current.label ? {name:current.label} : {}) }} : {}),
         goals: result.results.slice(0, 20).map(row => ({
           id: row.id, roleId: row.role_id, targetWeeks: row.target_weeks,
           weeklyMinutes: row.weekly_minutes, createdAt: row.created_at, hasWorkspace: row.has_workspace === 1,
-          ...(view && { version: row.updated_at, ...(row.label ? {name:row.label} : {}) }),
+          ...(view && { version: row.updated_at, hasResearchSource: row.has_research_source === 1, ...(row.label ? {name:row.label} : {}) }),
           ...(trash && { expiresAt: row.updated_at + trashLifetime }),
           progress: savedProgress(row),
         })),
@@ -69,7 +86,9 @@ export class D1PlanningHistoryReader {
     historyIdSchema.parse(goalId);
     historyOffsetSchema.parse(offset);
     try {
-      const goal = await this.db.prepare(`SELECT 1 FROM career_goals g WHERE g.user_id=?1 AND g.id=?2 AND ${archivedWork}`)
+      // A basic path can be opened from Plans before it has any saved work.
+      const goal = await this.db.prepare(`SELECT 1 FROM career_goals g WHERE g.user_id=?1 AND g.id=?2
+        AND g.active_slot IS NULL AND (g.status='archived' OR (g.status IN ('trashed','deleted') AND ${earnedWork}))`)
         .bind(ownerId,goalId).first();
       if (!goal) throw new PlanningNotFoundError();
       const result = await this.db.prepare(`SELECT * FROM (

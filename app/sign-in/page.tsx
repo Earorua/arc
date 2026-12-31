@@ -20,13 +20,15 @@ export default function SignInPage() {
   const requestedNext = search.get("next");
   const destination = requestedNext && safeReturnTo(requestedNext) === requestedNext ? requestedNext : null;
   const destinationPath = destination?.split(/[?#]/u, 1)[0];
-  const destinationHint = destinationPath === "/setup" ? "Sign in to continue setting up your learning path."
+  const reauthenticate = search.get("reauth") === "1";
+  const setupSignup = destinationPath === "/setup" && search.get("signup") === "1" && !reauthenticate;
+  const destinationHint = setupSignup ? "Choose a sign-in method to create your account and return to your learning path setup. If you already have an account, use the same method to sign in."
+    : destinationPath === "/setup" ? "Sign in to continue setting up your learning path."
     : destinationPath === "/stack" ? "Sign in to return to your skills and resources."
     : destinationPath === "/proof" ? "Sign in to continue organizing your work."
     : destinationPath === "/coach" ? "Sign in to continue refining your learning plan."
     : "Save your learning path, daily progress, and evidence of your work.";
   const oauthFailed = search.has("error");
-  const reauthenticate = search.get("reauth") === "1";
   const userId = hydrated && !session.isPending ? session.data?.user.id : undefined;
   const [providers, setProviders] = useState<AuthProvider[]>([]);
   const [pending, setPending] = useState(true);
@@ -92,11 +94,11 @@ export default function SignInPage() {
       <section className="sign-in-composition">
         <div className="sign-in-intro">
           <p className="eyebrow">Your Arc. account</p>
-          <h1>Sign in. Keep moving.</h1>
+          <h1>{setupSignup ? "Create your account" : "Sign in. Keep moving."}</h1>
           <p>{destinationHint}</p>
         </div>
         <div className="sign-in-actions paper-surface" aria-label="Sign-in methods">
-          <p className="section-index">Choose how to sign in</p>
+          <p className="section-index">{setupSignup ? "Choose how to continue" : "Choose how to sign in"}</p>
           {oauthFailed && <p className="account-error" role="alert">Sign-in didn&apos;t finish. Try again; we&apos;ve kept your destination.</p>}
           {expired && <p className="account-error" role="alert">Your session has expired. Sign in again to continue.</p>}
           {userId && !oauthFailed && !expired ? failed ? <div className="sign-in-recovery">

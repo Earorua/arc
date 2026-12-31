@@ -9,7 +9,7 @@ import {
 import { getD1 } from "../../../db/d1";
 import { requireArcUser, UnauthenticatedError, type ArcUser } from "../auth/session";
 import { D1CloudRepository } from "../cloud/d1-cloud-repository";
-import { ResearchSetupConflictError } from "../cloud/repository";
+import { BasicGoalConflictError, ResearchSetupConflictError } from "../cloud/repository";
 import { CloudService } from "../cloud/service";
 import { D1OperationalEventSink } from "../observability/d1-events";
 import {
@@ -129,6 +129,9 @@ async function runAuthenticatedRoute(
     } else if (error instanceof InvalidInputError) {
       resultCode = "INVALID_INPUT";
       response = apiError("INVALID_INPUT", "The request body is invalid.", 400, requestId);
+    } else if (error instanceof BasicGoalConflictError) {
+      resultCode = "CONFLICT";
+      response = apiError("CONFLICT", "Your current goal has changed. Reload your learning path.", 409, requestId);
     } else if (error instanceof CloudConflictError || error instanceof ResearchSetupConflictError) {
       resultCode = "CONFLICT";
       response = apiError("CONFLICT", "An active cloud goal already exists.", 409, requestId);
@@ -187,6 +190,13 @@ export function createMigrationHandler(deps: CloudRouteDependencies) {
     windowSeconds: 300,
   }, async (userId) => {
     const migration = await parseJson(request, migrationRequestSchema);
+    // A device import carries real work. An empty first setup must instead bind
+    // to an owned research run and may only claim an account with no active goal.
+    if (migration.intent === "research-setup") {
+      if (migration.expectedGoalId !== null || !migration.researchRunId) throw new InvalidInputError();
+    } else if (!migration.state.completedUnitIds.length && !migration.state.proofs.length) {
+      throw new InvalidInputError();
+    }
     const result: MigrationResult = await deps.createService().importLocalState(userId, migration);
     if (result.status === "conflict") throw new CloudConflictError();
     return {

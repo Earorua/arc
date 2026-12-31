@@ -107,15 +107,23 @@ export function removeOfflineMutation(
   }
 }
 
+// Pending edits to a different goal must not block or change the active path.
+export function pendingForGoal(goalId: string, storage?: Pick<Storage, "getItem">) {
+  return readOfflineQueue(storage).filter(item => !item.payload.expectedGoalId || item.payload.expectedGoalId === goalId);
+}
+
 export async function replayOfflineQueue(
   send: (mutation: OfflineMutation) => Promise<unknown>,
   storage?: Pick<Storage, "getItem" | "setItem">,
+  goalId?: string,
 ): Promise<OfflineMutation[]> {
-  let remaining = readOfflineQueue(storage);
+  const pending = () => goalId ? pendingForGoal(goalId, storage) : readOfflineQueue(storage);
+  let remaining = pending();
   for (const mutation of [...remaining]) {
     try {
       await send(mutation);
-      remaining = removeOfflineMutation(mutation.id, storage);
+      removeOfflineMutation(mutation.id, storage);
+      remaining = pending();
     } catch {
       break;
     }

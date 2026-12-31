@@ -12,15 +12,17 @@ export const agentClient = {
   poll: async () => { throw new Error("本地预览没有生成任务"); },
   apply: async () => { throw new Error("本地预览不保存计划"); },
 };
+const basicGoal = new URLSearchParams(window.location.search).get("goal") === "basic";
 export const usePlanningWorkspace = () => ({
-  workspace: fixture.workspace, sourceContext: fixture.sourceContext, source: "cloud",
+  workspace: basicGoal ? null : fixture.workspace, sourceContext: basicGoal ? null : fixture.sourceContext, source: "cloud",
   recovery: "none", accept: async () => false, discard: async () => false, retry: async () => undefined,
   record: async () => true, generate: async () => false, migration: "none", cloudGoalMissing: false,
   importLocal: async () => false, dismissMigration: () => undefined,
   preflightCurrentSetup: async () => true,
 });
 const state = createDemoState();
-export const useArcState = () => ({ state, source: "cloud", recovery: "none", migration: "none", localMigrationState: null,
+if (basicGoal) state.setup.roleId = "Environmental Scientist";
+export const useArcState = () => ({ state, activeGoalId: basicGoal ? "basic-preview" : fixture.workspace.goalId, source: "cloud", recovery: "none", migration: "none", localMigrationState: null,
   retry: async () => undefined, importLocal: async () => undefined, dismissMigration: () => undefined,
   saveSetup: async () => false, completeUnit: async () => false,
 });

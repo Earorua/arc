@@ -11,7 +11,7 @@ import {
   type SetupAnswersInput,
 } from "../../contracts/cloud-state";
 import { completeDemoUnit, mergeSetup } from "../../lib/demo-store";
-import { ResearchSetupConflictError, type CloudRepository } from "./repository";
+import { BasicGoalConflictError, ResearchSetupConflictError, type CloudRepository } from "./repository";
 
 type GoalRow = {
   id: string;
@@ -32,8 +32,8 @@ type ProofRow = {
   verified: number | boolean;
 };
 
-type JsonRow = { response_json: string };
-type MigrationRow = { result_json: string };
+type ReceiptRow = { response_json: string; active_id: string | null };
+type MigrationRow = { result_json: string; request_hash: string };
 
 type RepositoryOptions = {
   createId: () => string;
@@ -133,23 +133,30 @@ export class D1CloudRepository implements CloudRepository {
     };
   }
 
-  async getMigrationResult(userId: string, migrationId: string): Promise<RepositoryMigrationResult | null> {
+  async getMigrationResult(userId: string, migrationId: string, request?: MigrationRequest): Promise<RepositoryMigrationResult | null> {
     const row = await this.db.prepare(`
-      SELECT result_json
+      SELECT result_json, request_hash
       FROM migration_runs
       WHERE user_id = ?1 AND migration_id = ?2 AND status = 'completed'
       LIMIT 1
     `).bind(userId, migrationId).first<MigrationRow>();
 
     if (!row) return null;
-    return { ownerId: userId, ...migrationResultSchema.parse(JSON.parse(row.result_json)) };
+    const result = migrationResultSchema.parse(JSON.parse(row.result_json));
+    if (request?.expectedGoalId === null) {
+      if (row.request_hash !== await this.options.hash(JSON.stringify(request))) throw new ResearchSetupConflictError();
+      return { ownerId: userId, ...result, status: "already-imported" };
+    }
+    return { ownerId: userId, ...result };
   }
 
   async importState(userId: string, request: MigrationRequest): Promise<RepositoryMigrationResult> {
-    const replay = await this.getMigrationResult(userId, request.migrationId);
+    const replay = await this.getMigrationResult(userId, request.migrationId, request);
     if (replay) return replay;
 
-    const activeGoal = await this.findActiveGoal(userId);
+    // A first activation must never adopt a same-role goal opened by another tab.
+    // Passing null to the batch guard asserts absence before any writes.
+    const activeGoal = request.expectedGoalId === null ? null : await this.findActiveGoal(userId);
     const roleConflicts = activeGoal && activeGoal.role_id !== request.state.setup.roleId;
     if (roleConflicts && request.conflictResolution === "reject") {
       return {
@@ -183,19 +190,28 @@ export class D1CloudRepository implements CloudRepository {
     statements.push(this.db.prepare(`
       INSERT INTO learner_profiles (id, user_id, state_version, created_at, updated_at)
       VALUES (?1, ?2, ${guarded ? `CASE WHEN
-        (?4 IS NULL AND NOT EXISTS (
+        (?4 IS NULL AND EXISTS (
+          SELECT 1 FROM research_runs r JOIN research_packages p ON p.id = r.package_id
+          WHERE r.id = ?6 AND r.user_id = ?2 AND r.state = 'ready' AND p.expires_at > ?3
+            AND p.config_fingerprint = r.config_fingerprint AND p.normalized_role_key = r.normalized_role_key
+            AND p.locale = r.locale AND json_extract(p.package_json, '$.blueprint.name') = ?5
+        ) AND NOT EXISTS (
           SELECT 1 FROM career_goals WHERE user_id = ?2 AND active_slot = 1
         )) OR (?4 IS NOT NULL AND EXISTS (
           SELECT 1 FROM career_goals
           WHERE user_id = ?2 AND id = ?4 AND active_slot = 1 AND role_id = ?5
             AND NOT EXISTS (
               SELECT 1 FROM planning_workspaces WHERE user_id = ?2 AND goal_id = ?4
+            ) AND NOT EXISTS (
+              SELECT 1 FROM learning_events WHERE user_id = ?2 AND goal_id = ?4
+            ) AND NOT EXISTS (
+              SELECT 1 FROM proof_items WHERE user_id = ?2 AND goal_id = ?4
             )
         )) THEN 1 ELSE json('') END` : "1"}, ?3, ?3)
       ON CONFLICT(user_id) DO UPDATE SET updated_at = excluded.updated_at
     `).bind(
       this.options.createId(), userId, now,
-      ...(guarded ? [activeGoal?.id ?? null, request.state.setup.roleId] : []),
+      ...(guarded ? [activeGoal?.id ?? null, request.state.setup.roleId, request.researchRunId ?? null] : []),
     ));
 
     if (activeGoal && roleConflicts && request.conflictResolution === "activate-import") {
@@ -295,27 +311,75 @@ export class D1CloudRepository implements CloudRepository {
     try {
       await this.db.batch(statements);
     } catch (error) {
-      const winner = await this.getMigrationResult(userId, request.migrationId);
+      const winner = await this.getMigrationResult(userId, request.migrationId, request);
       if (winner) return winner;
       rethrowResearchGuardFailure(error, guarded);
     }
     return { ownerId: userId, ...result };
   }
 
+  private readReceipt(userId: string, scope: string, mutationId: string) {
+    return this.db.prepare(`
+      SELECT r.response_json, g.id AS active_id
+      FROM idempotency_records r
+      LEFT JOIN career_goals g ON g.user_id=r.user_id AND g.status='active' AND g.active_slot=1
+      WHERE r.user_id=?1 AND r.scope=?2 AND r.mutation_id=?3
+    `).bind(userId, scope, mutationId).first<ReceiptRow>();
+  }
+
   private async getIdempotentSnapshot(
     userId: string,
     scope: string,
     mutationId: string,
+    expectedGoalId?: string,
   ): Promise<RepositorySnapshot | null> {
-    const row = await this.db.prepare(`
-      SELECT response_json
-      FROM idempotency_records
-      WHERE user_id = ?1 AND scope = ?2 AND mutation_id = ?3
-      LIMIT 1
-    `).bind(userId, scope, mutationId).first<JsonRow>();
+    const row = await this.readReceipt(userId, scope, mutationId);
 
     if (!row) return null;
-    return { ownerId: userId, ...cloudSnapshotSchema.parse(JSON.parse(row.response_json)) };
+    const snapshot = cloudSnapshotSchema.parse(JSON.parse(row.response_json));
+    if (expectedGoalId && (snapshot.activeGoalId !== expectedGoalId || row.active_id !== expectedGoalId)) {
+      throw new BasicGoalConflictError();
+    }
+    return { ownerId: userId, ...snapshot };
+  }
+
+  private async commitSnapshot(
+    userId: string,
+    scope: "setup" | "research-setup" | "completion",
+    snapshot: CloudSnapshot,
+    statements: D1PreparedStatement[],
+    now: number,
+    expectedGoalId?: string,
+  ): Promise<RepositorySnapshot> {
+    // Verify the displayed goal again inside the batch. A concurrent switch
+    // rolls back all setup, task and proof writes along with their receipt.
+    const guarded = scope === "research-setup" || expectedGoalId !== undefined;
+    statements.push(this.db.prepare(`
+      INSERT INTO idempotency_records (id, user_id, scope, mutation_id, response_json, created_at)
+      VALUES (?1, ?2, ?3, ?4, ${guarded ? `CASE WHEN EXISTS (
+        SELECT 1 FROM career_goals WHERE user_id=?2 AND id=?7 AND status='active' AND active_slot=1
+      ) AND NOT EXISTS (
+        SELECT 1 FROM planning_workspaces WHERE user_id=?2 AND goal_id=?7
+      ) ${scope === "research-setup" ? `AND NOT EXISTS (
+        SELECT 1 FROM learning_events WHERE user_id=?2 AND goal_id=?7
+      ) AND NOT EXISTS (
+        SELECT 1 FROM proof_items WHERE user_id=?2 AND goal_id=?7
+      )` : ""} THEN ?5 ELSE json('') END` : "?5"}, ?6)
+    `).bind(
+      this.options.createId(), userId, scope, snapshot.revision, JSON.stringify(snapshot), now,
+      ...(guarded ? [snapshot.activeGoalId] : []),
+    ));
+    try {
+      await this.db.batch(statements);
+    } catch (error) {
+      if (expectedGoalId) {
+        const winner = await this.getIdempotentSnapshot(userId, scope, snapshot.revision, expectedGoalId);
+        if (winner) return winner;
+        if (error instanceof Error && /malformed JSON/iu.test(error.message)) throw new BasicGoalConflictError();
+      }
+      rethrowResearchGuardFailure(error, guarded);
+    }
+    return { ownerId: userId, ...snapshot };
   }
 
   async saveSetup(
@@ -323,12 +387,13 @@ export class D1CloudRepository implements CloudRepository {
     mutationId: string,
     setup: SetupAnswersInput,
     intent?: "research-setup",
+    expectedGoalId?: string,
   ): Promise<RepositorySnapshot> {
-    const guarded = intent === "research-setup";
-    const scope = guarded ? "research-setup" : "setup";
-    const replay = await this.getIdempotentSnapshot(userId, scope, mutationId);
+    const scope = intent ?? "setup";
+    const replay = await this.getIdempotentSnapshot(userId, scope, mutationId, expectedGoalId);
     if (replay) return replay;
     const current = await this.getSnapshot(userId);
+    if (expectedGoalId && current?.activeGoalId !== expectedGoalId) throw new BasicGoalConflictError();
     if (!current) throw new Error("Arc cloud workspace is unavailable.");
 
     const snapshot: CloudSnapshot = {
@@ -351,46 +416,36 @@ export class D1CloudRepository implements CloudRepository {
         current.activeGoalId,
         userId,
       ),
-      this.db.prepare(`
-        INSERT INTO idempotency_records (id, user_id, scope, mutation_id, response_json, created_at)
-        VALUES (?1, ?2, '${scope}', ?3, ${guarded ? `CASE WHEN EXISTS (
-          SELECT 1 FROM career_goals WHERE user_id = ?2 AND id = ?6 AND active_slot = 1
-        ) AND NOT EXISTS (
-          SELECT 1 FROM planning_workspaces WHERE user_id = ?2 AND goal_id = ?6
-        ) THEN ?4 ELSE json('') END` : "?4"}, ?5)
-      `).bind(
-        this.options.createId(), userId, mutationId, JSON.stringify(snapshot), now,
-        ...(guarded ? [current.activeGoalId] : []),
-      ),
     ];
-    try {
-      await this.db.batch(statements);
-    } catch (error) {
-      rethrowResearchGuardFailure(error, guarded);
-    }
-    return { ownerId: userId, ...snapshot };
+    return this.commitSnapshot(userId, scope, snapshot, statements, now, expectedGoalId);
   }
 
   async recordCompletion(userId: string, request: CompletionMutation): Promise<RepositorySnapshot> {
-    const replay = await this.getIdempotentSnapshot(userId, "completion", request.mutationId);
+    const replay = await this.getIdempotentSnapshot(userId, "completion", request.mutationId, request.expectedGoalId);
     if (replay) return replay;
     const current = await this.getSnapshot(userId);
+    if (request.expectedGoalId && current?.activeGoalId !== request.expectedGoalId) throw new BasicGoalConflictError();
     if (!current) throw new Error("Arc cloud workspace is unavailable.");
 
+    const state = completeDemoUnit(current.state, {
+      id: request.unitId,
+      title: request.title,
+      deliverable: request.deliverable,
+      skillIds: request.skillIds,
+      minutes: 1,
+      steps: [],
+    });
+    // Demo proof IDs only identify a unit. Persist a stable, globally unique
+    // ID for each goal so a repeated unit cannot collide with archived work.
+    const proof = state !== current.state ? state.proofs.at(-1) : undefined;
+    const scopedUnitId = JSON.stringify([current.activeGoalId, request.unitId]);
+    if (proof) proof.id = `proof-${await this.options.hash(scopedUnitId)}`;
     const snapshot = cloudSnapshotSchema.parse({
-      state: completeDemoUnit(current.state, {
-        id: request.unitId,
-        title: request.title,
-        deliverable: request.deliverable,
-        skillIds: request.skillIds,
-        minutes: 1,
-        steps: [],
-      }),
+      state,
       activeGoalId: current.activeGoalId,
       revision: request.mutationId,
     });
     const now = this.options.now().getTime();
-    const proof = snapshot.state.proofs.find((item) => item.id === `proof-${request.unitId}`);
     const statements: D1PreparedStatement[] = [
       this.db.prepare(`
         INSERT INTO learning_events (
@@ -408,11 +463,15 @@ export class D1CloudRepository implements CloudRepository {
     ];
 
     if (proof) {
+      // The legacy index is unique per user and task. Keep the original task
+      // key unless an earlier goal already owns it. Never repoint an old proof.
       statements.push(this.db.prepare(`
         INSERT INTO proof_items (
           id, user_id, goal_id, source_task_id, title, kind,
           skill_ids_json, verified, created_at, updated_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+        ) VALUES (?1, ?2, ?3, CASE WHEN EXISTS (
+          SELECT 1 FROM proof_items WHERE user_id=?2 AND source_task_id=?4 AND goal_id<>?3
+        ) THEN ?10 ELSE ?4 END, ?5, ?6, ?7, ?8, ?9, ?9)
         ON CONFLICT(user_id, source_task_id) DO NOTHING
       `).bind(
         proof.id,
@@ -424,15 +483,10 @@ export class D1CloudRepository implements CloudRepository {
         JSON.stringify(proof.skillIds),
         proof.verified ? 1 : 0,
         now,
+        scopedUnitId,
       ));
     }
 
-    statements.push(this.db.prepare(`
-      INSERT INTO idempotency_records (id, user_id, scope, mutation_id, response_json, created_at)
-      VALUES (?1, ?2, 'completion', ?3, ?4, ?5)
-    `).bind(this.options.createId(), userId, request.mutationId, JSON.stringify(snapshot), now));
-
-    await this.db.batch(statements);
-    return { ownerId: userId, ...snapshot };
+    return this.commitSnapshot(userId, "completion", snapshot, statements, now, request.expectedGoalId);
   }
 }

@@ -199,10 +199,21 @@ export function readDemoStateForMigration(
   }
 }
 
-export function saveDemoState(state: DemoState, storage?: Pick<Storage, "setItem">): boolean {
+export function saveDemoState(
+  state: DemoState,
+  storage?: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>,
+  expected?: DemoState,
+): boolean {
   try {
     const resolvedStorage = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
     if (!resolvedStorage) return false;
+    if (expected) {
+      // A stale tab must not overwrite newer local records.
+      if (!resolvedStorage.getItem) return false;
+      const raw = resolvedStorage.getItem(DEMO_STORAGE_KEY);
+      const current = raw === null ? createDemoState() : parseStrictDemoState(JSON.parse(raw));
+      if (!current || JSON.stringify(current) !== JSON.stringify(parseStrictDemoState(expected))) return false;
+    }
     resolvedStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
     return true;
   } catch {

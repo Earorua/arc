@@ -365,8 +365,6 @@ export const researchRecoverySchema = z.enum([
   "sign-in",
   "refresh",
   "retry",
-  "use-flagship",
-  "retry-or-flagship",
 ]);
 
 const researchRequestIdSchema = z.string().min(1).max(128)
@@ -383,9 +381,9 @@ const expectedRecovery = {
   NOT_FOUND: undefined,
   CONFLICT: "refresh",
   RATE_LIMITED: "retry",
-  ALLOWANCE_REACHED: "use-flagship",
-  RESEARCH_NEEDS_REVIEW: "retry-or-flagship",
-  RESEARCH_UNAVAILABLE: "retry-or-flagship",
+  ALLOWANCE_REACHED: "retry",
+  RESEARCH_NEEDS_REVIEW: "retry",
+  RESEARCH_UNAVAILABLE: "retry",
   INTERNAL: undefined,
 } as const;
 

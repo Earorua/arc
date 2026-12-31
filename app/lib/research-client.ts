@@ -27,9 +27,9 @@ const publicErrors: Record<ResearchErrorCode, { status: number; message: string;
   NOT_FOUND: { status: 404, message: "Research run was not found." },
   CONFLICT: { status: 409, message: "Research state changed. Refresh and try again.", recovery: "refresh" },
   RATE_LIMITED: { status: 429, message: "Too many research requests. Try again shortly.", recovery: "retry" },
-  ALLOWANCE_REACHED: { status: 429, message: "The current Research allowance has been reached.", recovery: "use-flagship" },
-  RESEARCH_NEEDS_REVIEW: { status: 422, message: "Research needs review before it can be used.", recovery: "retry-or-flagship" },
-  RESEARCH_UNAVAILABLE: { status: 503, message: "Research is temporarily unavailable.", recovery: "retry-or-flagship" },
+  ALLOWANCE_REACHED: { status: 429, message: "The current Research allowance has been reached.", recovery: "retry" },
+  RESEARCH_NEEDS_REVIEW: { status: 422, message: "Research needs review before it can be used.", recovery: "retry" },
+  RESEARCH_UNAVAILABLE: { status: 503, message: "Research is temporarily unavailable.", recovery: "retry" },
   INTERNAL: { status: 500, message: "Arc could not complete this research request." },
 };
 
@@ -40,9 +40,7 @@ export class ResearchClientError extends ArcApiError {
     const stable = publicErrors[code];
     super(stable.status, code,
       invalidResponse ? "Arc returned an invalid research response." : stable.message,
-      safeRequestId(requestId),
-      stable.recovery === "refresh" || stable.recovery === "retry" || stable.recovery === "sign-in"
-        ? stable.recovery : undefined);
+      safeRequestId(requestId), stable.recovery);
     this.recovery = stable.recovery;
   }
 }

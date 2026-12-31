@@ -4,8 +4,13 @@ import { planningWorkspaceSchema } from "../../app/contracts/planning";
 import { buildLearningPaths } from "../../app/lib/planning/path-builder";
 import { buildPlanVersion } from "../../app/lib/planning/scheduler";
 import { offlinePlanningRequest } from "../offline-uat/planning-fixture";
+import { researchAgentFixture } from "./research-agent-fixture";
 
 export function agentFixture() {
+  return researchAgentFixture("UTC");
+}
+
+export function legacyAgentFixture() {
   const request = { ...offlinePlanningRequest(), planningDate: "2026-10-14" };
   const path = buildLearningPaths({ ...request, blueprint: flagshipBlueprint, registry: flagshipUnitRegistry }).fullScope;
   const built = buildPlanVersion({ path, registry: flagshipUnitRegistry, availability: request.availability,

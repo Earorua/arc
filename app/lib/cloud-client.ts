@@ -58,9 +58,11 @@ export interface ArcCloudClient {
     migrationId?: string,
     signal?: AbortSignal,
     intent?: "research-setup",
+    expectedGoalId?: null,
+    researchRunId?: string,
   ): Promise<MigrationResult>;
-  saveSetup(setup: SetupAnswersInput, mutationId?: string, signal?: AbortSignal, intent?: "research-setup"): Promise<CloudSnapshot>;
-  completeUnit(unit: LearningUnit, mutationId?: string): Promise<CloudSnapshot>;
+  saveSetup(setup: SetupAnswersInput, mutationId?: string, signal?: AbortSignal, intent?: "research-setup", expectedGoalId?: string): Promise<CloudSnapshot>;
+  completeUnit(unit: LearningUnit, mutationId?: string, expectedGoalId?: string): Promise<CloudSnapshot>;
   replay(mutation: OfflineMutation): Promise<CloudSnapshot>;
 }
 
@@ -109,8 +111,8 @@ export function createArcCloudClient(options: Partial<CloudClientOptions> = {}):
     return parsed.data;
   }
 
-  async function sendSetup(setup: SetupAnswersInput, mutationId: string, signal?: AbortSignal, intent?: "research-setup") {
-    const mutation = workspaceMutationSchema.parse({ mutationId, setup, ...(intent ? { intent } : {}) });
+  async function sendSetup(setup: SetupAnswersInput, mutationId: string, signal?: AbortSignal, intent?: "research-setup", expectedGoalId?: string) {
+    const mutation = workspaceMutationSchema.parse({ mutationId, setup, intent, expectedGoalId });
     const response = await request("/api/workspace", snapshotResponseSchema, {
       method: "PUT",
       body: JSON.stringify(mutation),
@@ -119,8 +121,9 @@ export function createArcCloudClient(options: Partial<CloudClientOptions> = {}):
     return response.snapshot;
   }
 
-  async function sendCompletion(unit: LearningUnit, mutationId: string) {
+  async function sendCompletion(unit: LearningUnit, mutationId: string, expectedGoalId?: string) {
     const mutation = completionMutationSchema.parse({
+      expectedGoalId,
       mutationId,
       unitId: unit.id,
       title: unit.title,
@@ -139,13 +142,15 @@ export function createArcCloudClient(options: Partial<CloudClientOptions> = {}):
       const response = await request("/api/workspace", cloudWorkspaceResponseSchema, { method: "GET", signal });
       return response.snapshot;
     },
-    async importLocal(state, resolution = "reject", migrationId = createMutationId(), signal, intent) {
+    async importLocal(state, resolution = "reject", migrationId = createMutationId(), signal, intent, expectedGoalId, researchRunId) {
       const mutation = migrationRequestSchema.parse({
         migrationId,
         consent: true,
         state,
         conflictResolution: resolution,
-        ...(intent ? { intent } : {}),
+        intent,
+        expectedGoalId,
+        researchRunId,
       });
       const response = await request("/api/migrations/local-state", migrationResponseSchema, {
         method: "POST",
@@ -154,15 +159,16 @@ export function createArcCloudClient(options: Partial<CloudClientOptions> = {}):
       });
       return response.result;
     },
-    saveSetup(setup, mutationId = createMutationId(), signal, intent) {
-      return sendSetup(setup, mutationId, signal, intent);
+    saveSetup(setup, mutationId = createMutationId(), signal, intent, expectedGoalId) {
+      return sendSetup(setup, mutationId, signal, intent, expectedGoalId);
     },
-    completeUnit(unit, mutationId = createMutationId()) {
-      return sendCompletion(unit, mutationId);
+    completeUnit(unit, mutationId = createMutationId(), expectedGoalId) {
+      return sendCompletion(unit, mutationId, expectedGoalId);
     },
     async replay(mutation) {
       if (mutation.kind === "save-setup") {
-        return sendSetup(mutation.payload.setup, mutation.payload.mutationId);
+        const { setup, mutationId, intent, expectedGoalId } = mutation.payload;
+        return sendSetup(setup, mutationId, undefined, intent, expectedGoalId);
       }
       const response = await request("/api/learning/events", snapshotResponseSchema, {
         method: "POST",

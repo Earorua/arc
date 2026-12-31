@@ -230,8 +230,15 @@ export function createPlanningGenerateHandler(deps: PlanningRouteDependencies) {
   return (request: Request) => runPlanningRoute(request, deps,
     writeConfig("/api/planning/generate", "planning:generate"), async (service, userId) => {
       const input = await parseBody(request, generatePlanningRequestSchema);
-      const response = await service.generateResponse(userId, input);
-      return { body: parseOutput(planningMutationResponseSchema, response), counters: {
+      // Only the shared offline planner still accepts the built-in example.
+      if (!("source" in input) || input.source.source !== "research") throw new InvalidPlanningBodyError();
+      const response = parseOutput(planningMutationResponseSchema, await service.generateResponse(userId, input));
+      // An old mutation ID can replay an earlier plan. Only return the requested research run.
+      const reference = response.sourceContext?.reference;
+      if (reference?.source !== "research" || reference.researchRunId !== input.source.researchRunId) {
+        throw new PlanningConflictError();
+      }
+      return { body: response, counters: {
         writes: 1, plans: response.result.workspace.planVersions.length,
         daily_units: response.result.workspace.dailyUnits.length,
       } };

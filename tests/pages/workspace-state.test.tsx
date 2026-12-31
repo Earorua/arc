@@ -1,5 +1,6 @@
 import { fireEvent, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { researchedRole } from "./research-context";
 import ProofPage from "../../app/proof/page";
 import StackPage from "../../app/stack/page";
 import { createDemoState, mergeSetup, saveDemoState } from "../../app/lib/demo-store";
@@ -52,11 +53,11 @@ function adaptiveWorkspace() {
 }
 
 describe("personalized workspace state", () => {
-  it.each([["Today", TodayPage], ["Path", PathPage]])("renders the strict adaptive Flagship surface on %s", async (page, Page) => {
+  it.each([["Today", TodayPage], ["Path", PathPage]])("renders a researched role with the same name as the historical sample on %s", async (page, Page) => {
     const workspace = adaptiveWorkspace();
     const currentUtcDate = new Date().toISOString().slice(0, 10);
     saveDemoState(createDemoState());
-    usePlanningWorkspace.mockReturnValue({ workspace, source: "local", migration: "none", recovery: "none", generate: vi.fn(), record: vi.fn(), accept: vi.fn(), discard: vi.fn(), importLocal: vi.fn(), dismissMigration: vi.fn(), retry: vi.fn() } as never);
+    usePlanningWorkspace.mockReturnValue({ workspace, sourceContext: researchedRole, source: "cloud", migration: "none", recovery: "none", generate: vi.fn(), record: vi.fn(), accept: vi.fn(), discard: vi.fn(), importLocal: vi.fn(), dismissMigration: vi.fn(), retry: vi.fn() } as never);
 
     render(<Page />);
 
@@ -70,11 +71,13 @@ describe("personalized workspace state", () => {
     expect(usePlanningWorkspace).toHaveBeenCalled();
   });
 
-  it.each([["Today", TodayPage], ["Path", PathPage]])("retains the local legacy presentation after planning resolution for a custom role on %s", async (_, Page) => {
+  it.each([["Today", TodayPage], ["Path", PathPage]])("protects device records and offers role research for a custom legacy goal on %s", async (_, Page) => {
     usePlanningWorkspace.mockClear();
     saveDemoState(mergeSetup(createDemoState(), customSetup));
     render(<Page />);
-    await waitFor(() => expect(screen.getByTitle("数据产品经理 · 10 weeks")).toBeInTheDocument());
+    expect(await screen.findByRole("link", { name: "Research a role" })).toBeInTheDocument();
+    expect(screen.queryByTitle("数据产品经理 · 10 weeks")).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/full-stack/i);
     expect(usePlanningWorkspace).toHaveBeenCalled();
   });
 
@@ -87,19 +90,16 @@ describe("personalized workspace state", () => {
     expect(usePlanningWorkspace).toHaveBeenCalled();
   });
 
-  it("restores the custom role consistently on Proof", async () => {
+  it("does not substitute example skills for an unresearched role on Proof", async () => {
     saveDemoState(mergeSetup(createDemoState(), customSetup));
     render(<ProofPage />);
 
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(screen.queryByText(/18 weeks/)).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText("数据产品经理 · 10 weeks")).toBeInTheDocument();
-      expect(screen.getByText(/This path currently uses the AI-native full-stack sample/)).toBeInTheDocument();
-      expect(screen.getByText(/Role research will replace it/)).toBeInTheDocument();
-    });
-
+    expect(await screen.findByRole("link", { name: "Research a role" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add proof/ })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/full-stack/i);
   });
 
   it("offers only Daily Units from the active plan when linking proof", async () => {
@@ -119,7 +119,7 @@ describe("personalized workspace state", () => {
       activePlanVersionId: replanned.plan.id,
     });
     saveDemoState(createDemoState());
-    usePlanningWorkspace.mockReturnValue({ workspace, source: "local", migration: "none", recovery: "none", generate: vi.fn(), record: vi.fn(), accept: vi.fn(), discard: vi.fn(), importLocal: vi.fn(), dismissMigration: vi.fn(), retry: vi.fn() } as never);
+    usePlanningWorkspace.mockReturnValue({ workspace, sourceContext: researchedRole, source: "cloud", migration: "none", recovery: "none", generate: vi.fn(), record: vi.fn(), accept: vi.fn(), discard: vi.fn(), importLocal: vi.fn(), dismissMigration: vi.fn(), retry: vi.fn() } as never);
 
     render(<ProofPage />);
 

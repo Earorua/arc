@@ -63,6 +63,10 @@ export class CloudService {
   async importLocalState(rawUserId: string, input: unknown): Promise<MigrationResult> {
     const userId = requireUserId(rawUserId);
     const request = migrationRequestSchema.parse(input);
+    if (request.expectedGoalId === null) {
+      // Only the repository can check both an exact retry and goal absence atomically.
+      return publicMigrationResult(userId, await this.repository.importState(userId, request));
+    }
     const replay = await this.repository.getMigrationResult(userId, request.migrationId);
 
     if (replay) {
@@ -94,9 +98,7 @@ export class CloudService {
     const request = workspaceMutationSchema.parse(input);
     return publicSnapshot(
       userId,
-      await (request.intent
-        ? this.repository.saveSetup(userId, request.mutationId, request.setup, request.intent)
-        : this.repository.saveSetup(userId, request.mutationId, request.setup)),
+      await this.repository.saveSetup(userId, request.mutationId, request.setup, request.intent, request.expectedGoalId),
     );
   }
 

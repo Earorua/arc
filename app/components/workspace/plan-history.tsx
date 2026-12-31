@@ -155,11 +155,27 @@ function HistoryView({ client, goal, offset, ownerId, view, workOffset }: {
 export function SavedPlan({ value }: { value: PlanningWorkspaceResponse }) {
   const { workspace, sourceContext } = value;
   if (!workspace) return <p>This goal has no saved learning plan.</p>;
-  if (!sourceContext) return <p role="alert">The saved content for this plan is temporarily unavailable.</p>;
+  const eventLabels = { completed: "Completed", delayed: "Delayed", skipped: "Skipped", too_hard: "Too difficult", already_known: "Self-assessed as known" };
+  if (sourceContext?.reference.source !== "research") {
+    // Keep the learner's actions visible without reopening the old sample course.
+    const tasks = workspace.events.flatMap(event => {
+      if (!("unitId" in event)) return [];
+      const unit = workspace.dailyUnits.find(item => item.id === event.unitId && item.planVersionId === event.targetPlanVersionId);
+      return <li key={event.eventId}>
+        <p className="eyebrow">{event.planningDate}</p>
+        <strong>{unit?.objective ?? event.unitId}</strong>
+        <p>{eventLabels[event.kind]}</p>
+      </li>;
+    });
+    return <section className="history-saved-plan">
+      <h2>Learning activity</h2>
+      {tasks.length ? <ol>{tasks}</ol> : <p>No task activity was recorded for this path.</p>}
+      <p className="history-notice"><Link href={`/history?view=work&goal=${encodeURIComponent(workspace.goalId)}`}>View saved work</Link></p>
+    </section>;
+  }
   const { blueprint, registry } = sourceContext;
   const resources = new Map(blueprint.resources.map(resource => [resource.id, resource]));
   const templates = new Map(registry.tracks.flatMap(track => track.templates).map(template => [template.id, template]));
-  const eventLabels = { completed: "Completed", delayed: "Delayed", skipped: "Skipped", too_hard: "Too difficult", already_known: "Self-assessed as known" };
   return <div className="history-saved-plan">
     <h2>{blueprint.name}</h2><p className="workspace-notice">Past version · Read-only</p>
     <AdaptivePath readOnly workspace={workspace} blueprint={blueprint} registry={registry} headingLevel={2} title="Saved learning path" />

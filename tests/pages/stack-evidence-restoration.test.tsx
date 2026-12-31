@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { researchedRole } from "./research-context";
 import StackPage from "../../app/stack/page";
 import { createDemoState } from "../../app/lib/demo-store";
 import { PLANNING_SCHEMA_VERSION, planningWorkspaceSchema } from "../../app/contracts/planning";
@@ -32,7 +33,7 @@ beforeEach(() => {
   sessionStorage.clear();
   window.history.replaceState(null, "", "/stack?scope=all&category=quality&q=testing&skill=testing");
   injected.loadProofs.mockReset().mockResolvedValue(proofResultFixture().workspace);
-  injected.planning.mockReturnValue({ workspace: planningWorkspace(), source: "cloud", recovery: "none" });
+  injected.planning.mockReturnValue({ workspace: planningWorkspace(), sourceContext: researchedRole, source: "cloud", recovery: "none" });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 

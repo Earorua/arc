@@ -6,7 +6,6 @@ import { useAccountLocation } from "../account/use-account-location";
 import { useEffect, useRef } from "react";
 import type { ResearchIssueCode, ResearchPublicFailureCategory, ResearchRunPublicView } from "../../contracts/research";
 import type { RoleResearchController } from "../../lib/use-role-research";
-import { isFlagshipRoleInput } from "./setup-flow";
 
 const issueCopy: Record<ResearchIssueCode, string> = {
   "invalid-schema": "The research structure needs more detail and consistency.",
@@ -42,13 +41,13 @@ const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { sta
   "lesson-timing": "Arc couldn’t fit a long lesson into 30–60 minute sessions at the proposed step boundaries. " + planUnchanged,
   "lesson-slot": "A lesson didn’t match a requested skill and activity, or repeated one already completed. " + planUnchanged,
   "lesson-content": "The generated lessons were incomplete or didn’t match the outline. " + planUnchanged,
-  "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC, or use the curated path.",
-  "site-budget": "Arc couldn’t reserve enough of the site’s research budget. Research didn’t start. You can retry or use the curated path.",
+  "daily-quota": "Arc couldn’t reserve a daily research slot for your account. Try again after the daily reset at 00:00 UTC.",
+  "site-budget": "Arc couldn’t reserve enough of the site’s research budget. Research didn’t start. You can retry.",
   "site-budget-day": "The site’s daily Research budget couldn’t cover this request. Research didn’t start. Try again when funds are released or after the daily reset at 00:00 UTC.",
   "site-budget-month": "The monthly Research budget for this account couldn’t cover this request. Research didn’t start. Try again when funds are released or after the reset on the first day of the month at 00:00 UTC.",
   "site-budget-both": "The daily and monthly Research budgets for this request are both too low. Research didn’t start. Both the shared daily budget and your account’s monthly balance must recover before you retry. The daily budget resets at 00:00 UTC and the monthly budget resets on the first day of the month at 00:00 UTC.",
-  "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again, or use the curated path.",
-  "start-blocked": "Research stopped during startup checks. Arc didn’t record which check failed. Try again later or use the curated path.",
+  "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again.",
+  "start-blocked": "Research stopped during startup checks. Arc didn’t record which check failed. Try again later.",
 };
 const failureCopy: Record<ResearchPublicFailureCategory, string> = {
   timeout: "Research took longer than expected.",
@@ -77,9 +76,9 @@ const localizedErrors: Record<string, string> = {
 };
 const labels = { idle: "Role research · Beta", submitting: "Submitting research", queued: "Research queued", researching: "Researching skills and sources", validating: "Validating sources and learning units", ready: "Research ready", "needs-review": "Research needs review", failed: "Research not completed" };
 
-export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, onFlagship }: {
+export function RoleResearchPanel({ controller, role, eligible, onStart, onUse }: {
   controller: RoleResearchController; role: string; eligible: boolean;
-  onStart(): void; onUse(runId: string): void; onFlagship?: () => void;
+  onStart(): void; onUse(runId: string): void;
 }) {
   const location = useAccountLocation();
   const { state, run, busy, error, requestId, restoring, recoveryUncertain, replacementPending } = controller;
@@ -87,15 +86,17 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
   const announcementKey = `${state.kind}:${restoring}:${recoveryUncertain}:${replacementPending}`;
   const previous = useRef(announcementKey);
   useEffect(() => {
-    if (previous.current !== announcementKey) heading.current?.focus();
+    // Resetting a recovered run while typing must not take focus from the role field.
+    if (previous.current !== announcementKey && !(document.activeElement instanceof HTMLInputElement)) {
+      heading.current?.focus();
+    }
     previous.current = announcementKey;
   }, [announcementKey]);
   const active = restoring || busy || ["submitting", "queued", "researching", "validating"].includes(state.kind);
   const backgroundAccepted = run?.backgroundAccepted === true
     && (run.state === "queued" || run.state === "researching" || run.state === "validating");
   const canStart = eligible && !run && !active && !replacementPending && role.trim().length >= 2 && role.trim().length <= 160
-    && !isFlagshipRoleInput(role)
-    && (!error || error.recovery === "retry" || error.recovery === "retry-or-flagship" || error.code === "INVALID_INPUT" || error.code === "NOT_FOUND");
+    && (!error || error.recovery === "retry" || error.code === "INVALID_INPUT" || error.code === "NOT_FOUND");
   const headingText = replacementPending ? "Start new research?"
     : state.kind === "submitting" ? labels.submitting
       : recoveryUncertain && restoring ? "Checking previous research…"
@@ -136,7 +137,7 @@ export function RoleResearchPanel({ controller, role, eligible, onStart, onUse, 
       {recoveryUncertain && !replacementPending && <button className="text-action research-action" disabled={busy} onClick={() => void controller.refresh()} type="button">Check research status</button>}
       {!recoveryUncertain && error?.recovery === "refresh" && <button className="text-action research-action" disabled={busy} onClick={() => void controller.refresh()} type="button">Refresh research status</button>}
       {error?.recovery === "sign-in" && <Link className="text-action research-action" href={signInHref(location, true)}>Sign in</Link>}
-      {onFlagship && <button className="text-action research-action" onClick={onFlagship} type="button">Use curated path</button>}
+
     </div>
   </section>;
 }

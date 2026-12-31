@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { planNameSchema, type HistoryChange, type HistoryGoal, type HistoryRef, type HistoryView,
   type PlanningHistory, type SavedWork } from "../../contracts/planning-history";
@@ -11,7 +12,10 @@ type Selection = { action: Action; items: Editable[] };
 type Current = PlanningHistory["current"];
 const verbs = { rename: "Save name", trash: "Move to trash", restore: "Restore", delete: "Delete forever", activate: "Make current" };
 const empty = { plans: "No past learning plans yet.", trash: "Trash is empty.", work: "No completed units or proofs from past plans yet." };
-const nameOf = (item: Pick<HistoryGoal, "roleId" | "name">) => item.name ?? getRoleDisplayName(item.roleId);
+type GoalLabel = Pick<HistoryGoal, "roleId" | "name" | "hasResearchSource">;
+const roleName = (item: GoalLabel) => item.hasResearchSource !== true && item.roleId === "ai-native-full-stack-engineer"
+  ? "Saved plan" : getRoleDisplayName(item.roleId);
+const nameOf = (item: GoalLabel) => item.name ?? roleName(item);
 const reference = ({id, version}: HistoryRef) => ({ id, version });
 const dateOf = (time: number) => new Date(time).toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" });
 
@@ -122,18 +126,19 @@ export function HistoryList({ value, view, open, submit }: {
             {editable(item) && <label className="history-check"><input type="checkbox" aria-label={"Select " + name} checked={checked}
               onChange={() => setSelected(ids => checked ? ids.filter(id => id !== item.id) : [...ids, item.id])} /></label>}
             <div><strong><bdi>{name}</bdi></strong>
-              <p>{item.name && <>{getRoleDisplayName(item.roleId)} · </>}{dateOf(item.createdAt)}
+              <p>{item.name && <>{roleName(item)} · </>}{dateOf(item.createdAt)}
                 {view !== "work" && <> · {item.targetWeeks} weeks · {item.weeklyMinutes} min per week</>}</p>
               {view === "trash" && item.expiresAt && <p className="history-expiry">Restore before {new Date(item.expiresAt).toLocaleString("en", {dateStyle:"medium",timeStyle:"short"})}</p>}
               {view === "plans" && (item.progress ? <p className="history-progress">{item.progress.completedUnits} / {item.progress.totalUnits} learning units complete</p>
-                : item.hasWorkspace ? <p className="history-progress">Progress is temporarily unavailable</p> : <p>No learning plan generated</p>)}
+                : item.hasWorkspace ? <p className="history-progress">Progress is temporarily unavailable</p> : <p>Basic path</p>)}
             </div>
           </div>
           {view === "work" && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View work for " + name}>View work ↗</button>}
           {view === "plans" && <div className="history-actions">
+            {!item.hasWorkspace && <Link href={`/history?view=work&goal=${encodeURIComponent(item.id)}`} aria-label={"Saved work for " + name}>Saved work ↗</Link>}
             {item.hasWorkspace && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View " + name}>View plan ↗</button>}
             {editable(item) && <button type="button" onClick={() => setDialog({action:"rename",items:[item]})} aria-label={"Rename " + name}>Rename</button>}
-            {editable(item) && item.hasWorkspace && current !== undefined && <button type="button" className="history-activate"
+            {editable(item) && item.hasWorkspace && item.hasResearchSource === true && current !== undefined && <button type="button" className="history-activate"
               onClick={() => setDialog({action:"activate",items:[item]})} aria-label={"Make current " + name}>Make current</button>}
           </div>}
         </li>;

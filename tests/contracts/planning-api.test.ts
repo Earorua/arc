@@ -68,6 +68,15 @@ describe("adaptive planning API contracts", () => {
     expect(() => generatePlanningRequestSchema.parse({ ...generateRequest, ownerId: "must-come-from-session" })).toThrow();
   });
 
+  it("requires a research source to replace both basic and adaptive goals", () => {
+    const { roleId, ...base } = generateRequest;
+    for (const newGoal of [{ previousGoalId: "goal-1" }, { previousGoalId: "Legacy_Goal:01", previousKind: "basic" }]) {
+      expect(generatePlanningRequestSchema.safeParse({ ...base, newGoal, source: { source: "flagship", roleId } }).success).toBe(false);
+      const research = { ...base, newGoal, source: { source: "research", researchRunId: "run-1" } };
+      expect(generatePlanningRequestSchema.parse(research)).toEqual(research);
+    }
+  });
+
   it("strictly parses PlanningEventRequest with a discriminated input", () => {
     const request = {
       mutationId: "mutation-event-1",

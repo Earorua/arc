@@ -95,7 +95,7 @@ test("public durable HTTP recovery retains one independently executed job across
     const planning = createPlanningClient({ fetch }); const cloud = createArcCloudClient({ fetch });
     const blueprint = recovered.run.planningData.blueprint;
     const activated = await cloud.importLocal({ setup: { roleId: blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 },
-      completedUnitIds: [], proofs: [] }, "reject", "durable-http-activation", new AbortController().signal, "research-setup");
+      completedUnitIds: [], proofs: [] }, "reject", "durable-http-activation", new AbortController().signal, "research-setup", null, runId);
     assert.equal(activated.status, "imported");
     const generated = await planning.generate(offlinePlanningRequest(blueprint, { source: "research", researchRunId: runId }, "durable-http-generate"));
     assert.ok(generated.result.workspace.dailyUnits.length > 0);

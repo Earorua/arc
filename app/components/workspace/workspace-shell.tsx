@@ -4,7 +4,6 @@ import { WorkspaceHeader, type WorkspaceDestination } from "./workspace-header";
 import { WorkspaceLoading } from "./workspace-loading";
 import { MigrationBanner } from "../sync/migration-banner";
 import { CloudStatus } from "../sync/cloud-status";
-import { flagshipRole } from "../../data/flagship-role";
 import type { DemoState } from "../../lib/demo-store";
 import { getRoleDisplayName } from "../../lib/personalized-plan";
 import type {
@@ -58,7 +57,6 @@ export function WorkspaceShell({
   state: DemoState | null;
 }) {
   const isRestoring = state === null;
-  const isCustomRole = sourceUnresolved || planningState ? false : state !== null && state.setup.roleId !== flagshipRole.id;
   const context = sourceUnresolved ? undefined : planningState
     ? `${roleName ?? "Learning plan"} · ${planningState.target.targetWeeks} weeks`
     : state === null
@@ -95,11 +93,6 @@ export function WorkspaceShell({
               <CloudStatus kind="session-expired" />
             ) : source === "offline-cloud" && (
               <CloudStatus kind="offline" onAction={onRetry} />
-            )}
-            {isCustomRole && (
-              <p className="workspace-banner">
-                This path currently uses the AI-native full-stack sample. Role research will replace it with content for your chosen role.
-              </p>
             )}
             {children}
           </>

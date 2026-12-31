@@ -24,6 +24,8 @@ describe("evidence account boundary", () => {
     window.history.replaceState(null, "", path);
     render(<Page />);
     expect(await screen.findByRole("link", { name: "Sign in and continue" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(path)}`);
+    expect(screen.getByRole("link", { name: "Create account" })).toHaveAttribute("href",
+      "/sign-in?next=" + encodeURIComponent("/setup?mode=create&returnTo=" + encodeURIComponent(path)) + "&signup=1");
     expect(screen.getByRole("link", { name: "Explore the showcase" })).toHaveAttribute("href", "/showcase");
     expect(injected.arc).not.toHaveBeenCalled();
     expect(injected.planning).not.toHaveBeenCalled();

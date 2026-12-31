@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LearningUnit } from "../domain/learning";
-import { cloudSnapshotSchema, migrationResultSchema, setupAnswersSchema } from "../contracts/cloud-state";
 import { authClient } from "./auth-client";
 import { arcCloudClient, isArcApiError, type ArcCloudClient } from "./cloud-client";
 import {
   completeDemoUnit,
   fingerprintDemoState,
-  hasMeaningfulDemoState,
   loadDemoState,
   mergeSetup,
   saveDemoState,
@@ -21,7 +19,7 @@ import {
 } from "./migration-dismissal";
 import {
   enqueueOfflineMutation,
-  readOfflineQueue,
+  pendingForGoal,
   replayOfflineQueue,
   type OfflineMutation,
 } from "./offline-queue";
@@ -33,13 +31,14 @@ export type ArcRecoveryState = "none" | "session-expired";
 
 export type ArcStateController = {
   state: DemoState | null;
+  activeGoalId: string | null;
   source: ArcStateSource;
   migration: ArcMigrationState;
   localMigrationState: DemoState | null;
   recovery: ArcRecoveryState;
   dismissMigration(): void;
   importLocal(resolution?: ArcMigrationResolution): Promise<void>;
-  saveSetup(setup: SetupAnswers, signal?: AbortSignal, options?: { currentSetupActivationId: string }): Promise<boolean>;
+  saveSetup(setup: SetupAnswers, signal?: AbortSignal): Promise<boolean>;
   completeUnit(unit: LearningUnit): Promise<boolean>;
   retry(): Promise<void>;
 };
@@ -69,12 +68,16 @@ function retryable(error: unknown): boolean {
   return !isArcApiError(error) || error.status === 429 || error.status >= 500;
 }
 
+function hasDeviceWork(state: DemoState): boolean {
+  return state.completedUnitIds.length > 0 || state.proofs.length > 0;
+}
+
 function hasPendingLocalMigration(
   local: DemoState,
   userId: string,
   storage?: Storage,
 ): boolean {
-  return hasMeaningfulDemoState(local)
+  return hasDeviceWork(local)
     && !isMigrationSnapshotAcknowledged(
       userId,
       fingerprintDemoState(local),
@@ -93,6 +96,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
   const nowRef = useRef(options.now ?? (() => new Date()));
 
   const [state, setState] = useState<DemoState | null>(null);
+  const [activeGoalId, setActiveGoalId] = useState<string | null>(null);
   const [source, setSource] = useState<ArcStateSource>("restoring");
   const [migration, setMigration] = useState<ArcMigrationState>("none");
   const [localMigrationState, setLocalMigrationState] = useState<DemoState | null>(null);
@@ -116,7 +120,8 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     setState(next);
   }, []);
 
-  const publishSource = useCallback((next: ArcStateSource) => {
+  const publishSource = useCallback((next: ArcStateSource, goalId: string | null = null) => {
+    if (next !== "offline-cloud" || goalId) setActiveGoalId(goalId);
     sourceRef.current = next;
     setSource(next);
   }, []);
@@ -168,8 +173,8 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
         const available = hasPendingLocalMigration(local, userId, storageRef.current);
         publishState(snapshot?.state ?? local);
         publishSource(snapshot
-          ? (readOfflineQueue(storageRef.current).length > 0 ? "offline-cloud" : "cloud")
-          : "local");
+          ? (pendingForGoal(snapshot.activeGoalId, storageRef.current).length > 0 ? "offline-cloud" : "cloud")
+          : "local", snapshot?.activeGoalId);
         setMigration(available ? "available" : "none");
         setLocalMigrationState(available ? local : null);
         setRecovery("none");
@@ -193,7 +198,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
   const importLocal = useCallback(async (resolution: ArcMigrationResolution = "reject") => {
     const local = loadDemoState(storageRef.current);
     const currentUserId = userIdRef.current;
-    if (!currentUserId || !hasMeaningfulDemoState(local)) {
+    if (!currentUserId || !hasDeviceWork(local)) {
       setMigration("none");
       return;
     }
@@ -202,8 +207,11 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     migrationIdRef.current = migrationId;
     setMigration("importing");
     try {
+      const signal = setupLifetimeRef.current?.controller.signal;
       await clientRef.current.importLocal(local, resolution, migrationId);
-      const snapshot = await clientRef.current.loadWorkspace();
+      if (signal?.aborted) return;
+      const snapshot = await clientRef.current.loadWorkspace(signal);
+      if (signal?.aborted) return;
       if (!snapshot) throw new Error("Imported Arc workspace is unavailable.");
       acknowledgeMigrationSnapshot(
         currentUserId,
@@ -211,7 +219,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
         storageRef.current,
       );
       publishState(snapshot.state);
-      publishSource("cloud");
+      publishSource("cloud", snapshot.activeGoalId);
       setMigration("imported");
       setLocalMigrationState(null);
       setRecovery("none");
@@ -225,7 +233,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
   const dismissMigration = useCallback(() => {
     const local = loadDemoState(storageRef.current);
     const currentUserId = userIdRef.current;
-    if (currentUserId && hasMeaningfulDemoState(local)) {
+    if (currentUserId && hasDeviceWork(local)) {
       acknowledgeMigrationSnapshot(
         currentUserId,
         fingerprintDemoState(local),
@@ -242,54 +250,20 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     return result.accepted;
   }, [publishSource]);
 
-  const saveSetup = useCallback(async (setup: SetupAnswers, signal?: AbortSignal, options?: { currentSetupActivationId: string }): Promise<boolean> => {
+  const saveSetup = useCallback(async (setup: SetupAnswers, signal?: AbortSignal): Promise<boolean> => {
     const lifetime = setupLifetimeRef.current;
     if (!lifetime || lifetime.identity !== setupIdentity || !lifetime.ready) return false;
     const lifetimeSignal = lifetime.controller.signal;
     if (lifetimeSignal.aborted || signal?.aborted) return false;
-    if (options) {
-      if (!setupIdentity.userId || setupIdentity.pending) return false;
-      const cancellation = new AbortController();
-      const cancel = () => cancellation.abort();
-      lifetimeSignal.addEventListener("abort", cancel, { once: true }); signal?.addEventListener("abort", cancel, { once: true });
-      try {
-        const currentSetup = setupAnswersSchema.parse(setup);
-        const previous = await clientRef.current.loadWorkspace(cancellation.signal);
-        if (cancellation.signal.aborted) return false;
-        let snapshot;
-        if (previous === null) {
-          // The existing research-setup wire guard also protects the panel's
-          // reviewed Flagship fallback: current answers only, never device history.
-          const activation = migrationResultSchema.parse(await clientRef.current.importLocal({ setup: currentSetup, completedUnitIds: [], proofs: [] }, "reject", options.currentSetupActivationId, cancellation.signal, "research-setup"));
-          if (cancellation.signal.aborted || activation.migrationId !== options.currentSetupActivationId
-            || !["imported", "already-imported"].includes(activation.status) || !activation.activeGoalId
-            || activation.importedCompletionCount !== 0 || activation.importedProofCount !== 0 || activation.availableResolutions.length !== 0) return false;
-          snapshot = cloudSnapshotSchema.parse(await clientRef.current.loadWorkspace(cancellation.signal));
-          if (snapshot.activeGoalId !== activation.activeGoalId || snapshot.state.completedUnitIds.length !== 0 || snapshot.state.proofs.length !== 0) return false;
-        } else {
-          const existing = cloudSnapshotSchema.parse(previous);
-          snapshot = cloudSnapshotSchema.parse(await clientRef.current.saveSetup(currentSetup, options.currentSetupActivationId, cancellation.signal, "research-setup"));
-          if (snapshot.activeGoalId !== existing.activeGoalId) return false;
-        }
-        if (cancellation.signal.aborted || Object.entries(currentSetup).some(([key, value]) => snapshot.state.setup[key as keyof SetupAnswers] !== value)) return false;
-        publishState(snapshot.state); publishSource("cloud"); setRecovery("none");
-        return true;
-      } catch (error) {
-        if (!cancellation.signal.aborted && isArcApiError(error) && error.status === 401) setRecovery("session-expired");
-        return false;
-      } finally {
-        lifetimeSignal.removeEventListener("abort", cancel); signal?.removeEventListener("abort", cancel);
-      }
-    }
     const current = stateRef.current;
     if (!current) return false;
     const signedIn = Boolean(userIdRef.current);
     if (!signedIn || sourceRef.current === "local") {
       const next = mergeSetup(current, setup);
-      const saved = saveDemoState(next, storageRef.current);
+      const saved = saveDemoState(next, storageRef.current, current);
       if (saved) {
         publishState(next);
-        if (signedIn && hasMeaningfulDemoState(next)) {
+        if (signedIn && hasDeviceWork(next)) {
           setMigration("available");
           setLocalMigrationState(next);
         }
@@ -297,12 +271,13 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       return saved;
     }
 
+    if (!activeGoalId) return false;
     const mutationId = createMutationIdRef.current();
     const mutation: OfflineMutation = {
       id: mutationId,
       kind: "save-setup",
       createdAt: nowRef.current().toISOString(),
-      payload: { mutationId, setup },
+      payload: { mutationId, setup, expectedGoalId: activeGoalId },
     };
     if (sourceRef.current === "offline-cloud") {
       const accepted = enqueue(mutation);
@@ -315,10 +290,10 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     lifetimeSignal.addEventListener("abort", cancel, { once: true });
     signal?.addEventListener("abort", cancel, { once: true });
     try {
-      const snapshot = await clientRef.current.saveSetup(setup, mutationId, cancellation.signal);
+      const snapshot = await clientRef.current.saveSetup(setup, mutationId, cancellation.signal, undefined, activeGoalId);
       if (cancellation.signal.aborted) return false;
       publishState(snapshot.state);
-      publishSource("cloud");
+      publishSource("cloud", snapshot.activeGoalId);
       setRecovery("none");
       return true;
     } catch (error) {
@@ -335,7 +310,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       lifetimeSignal.removeEventListener("abort", cancel);
       signal?.removeEventListener("abort", cancel);
     }
-  }, [enqueue, publishSource, publishState, setupIdentity]);
+  }, [activeGoalId, enqueue, publishSource, publishState, setupIdentity]);
 
   const completeUnit = useCallback(async (unit: LearningUnit): Promise<boolean> => {
     const current = stateRef.current;
@@ -344,7 +319,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     const signedIn = Boolean(userIdRef.current);
     if (!signedIn || sourceRef.current === "local") {
       const next = completeDemoUnit(current, unit);
-      const saved = saveDemoState(next, storageRef.current);
+      const saved = saveDemoState(next, storageRef.current, current);
       if (saved) {
         publishState(next);
         if (signedIn) {
@@ -355,6 +330,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       return saved;
     }
 
+    if (!activeGoalId) return false;
     const mutationId = createMutationIdRef.current();
     const mutation: OfflineMutation = {
       id: mutationId,
@@ -362,6 +338,7 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       createdAt: nowRef.current().toISOString(),
       payload: {
         mutationId,
+        expectedGoalId: activeGoalId,
         unitId: unit.id,
         title: unit.title,
         deliverable: unit.deliverable,
@@ -375,9 +352,9 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
     }
 
     try {
-      const snapshot = await clientRef.current.completeUnit(unit, mutationId);
+      const snapshot = await clientRef.current.completeUnit(unit, mutationId, activeGoalId);
       publishState(snapshot.state);
-      publishSource("cloud");
+      publishSource("cloud", snapshot.activeGoalId);
       setRecovery("none");
       return true;
     } catch (error) {
@@ -390,14 +367,15 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       if (accepted) publishState(completeDemoUnit(current, unit));
       return accepted;
     }
-  }, [enqueue, publishSource, publishState]);
+  }, [activeGoalId, enqueue, publishSource, publishState]);
 
   const retry = useCallback(async () => {
     if (!userIdRef.current) return;
-    const remaining = await replayOfflineQueue(
+    const remaining = activeGoalId ? await replayOfflineQueue(
       (mutation) => clientRef.current.replay(mutation),
       storageRef.current,
-    );
+      activeGoalId,
+    ) : [];
     if (remaining.length > 0) {
       publishSource("offline-cloud");
       return;
@@ -406,17 +384,23 @@ export function useArcState(options: Partial<ArcStateOptions> = {}): ArcStateCon
       const snapshot = await clientRef.current.loadWorkspace();
       if (snapshot) {
         publishState(snapshot.state);
-        publishSource("cloud");
+        const pending = pendingForGoal(snapshot.activeGoalId, storageRef.current).length > 0;
+        publishSource(pending ? "offline-cloud" : "cloud", snapshot.activeGoalId);
+        setRecovery("none");
+      } else {
+        publishState(loadDemoState(storageRef.current));
+        publishSource("local");
         setRecovery("none");
       }
     } catch (error) {
       publishSource("offline-cloud");
       if (isArcApiError(error) && error.status === 401) setRecovery("session-expired");
     }
-  }, [publishSource, publishState]);
+  }, [activeGoalId, publishSource, publishState]);
 
   return {
     state,
+    activeGoalId,
     source,
     migration,
     localMigrationState,

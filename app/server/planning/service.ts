@@ -3,6 +3,7 @@ import {
   generatePlanningRequestSchema,
   planningEventRequestSchema,
   replanDecisionRequestSchema,
+  type GeneratePlanningRequest,
   type PlanningMutationResponse,
   type PlanningWorkspaceResponse,
 } from "../../contracts/planning-api";
@@ -33,10 +34,17 @@ import { PlanningSourceContractError, PlanningSourceResolver, PlanningSourceUnav
 const FLAGSHIP_SLUG = "ai-native-full-stack-engineer";
 const authenticatedOwnerSchema = z.string().trim().min(1).max(256);
 
-async function researchGoalId(ownerId: string, mutationId: string): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify([ownerId, mutationId]));
+async function replacementGoalId(ownerId: string, request: GeneratePlanningRequest): Promise<string> {
+  // Keep existing Research receipt keys stable. Basic replacements must also
+  // match the original goal and source when a saved draft retries a mutation.
+  const basic = "source" in request && request.newGoal?.previousKind === "basic"
+    ? { previousGoalId: request.newGoal.previousGoalId, source: request.source }
+    : null;
+  const key = basic ? [ownerId, request.mutationId, basic] : [ownerId, request.mutationId];
+  const bytes = new TextEncoder().encode(JSON.stringify(key));
   const hash = await crypto.subtle.digest("SHA-256", bytes);
-  return `research-goal-${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+  const prefix = basic ? "planning-goal" : "research-goal";
+  return `${prefix}-${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export type PlanningServiceErrorCode = "INVALID_INPUT" | "NOT_FOUND" | "CONFLICT" | "PLANNING_UNAVAILABLE";
@@ -130,14 +138,22 @@ export class PlanningService {
     const activeScope = await this.resolveScope(ownerId);
     const newGoal = "newGoal" in request ? request.newGoal : undefined;
     const scope = newGoal
-      ? { ownerId, goalId: await researchGoalId(ownerId, request.mutationId) }
+      ? { ownerId, goalId: await replacementGoalId(ownerId, request) }
       : activeScope;
     const replay = await this.loadReplay(scope, request.mutationId);
     if (replay) return replay;
-    if (newGoal && (newGoal.previousGoalId !== activeScope.goalId
-      || !await repositoryRead(() => this.dependencies.repository.load(activeScope)))) throw new PlanningConflictError();
+    if (newGoal) {
+      if (newGoal.previousGoalId !== activeScope.goalId) throw new PlanningConflictError();
+      const previous = await repositoryRead(() => this.dependencies.repository.load(activeScope));
+      if (newGoal.previousKind === "basic" ? previous : !previous) throw new PlanningConflictError();
+    }
     const existing = await repositoryRead(() => this.dependencies.repository.load(scope));
-    if (existing) throw new PlanningConflictError();
+    if (existing) {
+      // An identical creation can commit between the receipt and workspace reads.
+      const winner = newGoal && await this.loadReplay(scope, request.mutationId);
+      if (winner) return winner;
+      throw new PlanningConflictError();
+    }
 
     try {
       const requestedSource = "source" in request
@@ -188,7 +204,7 @@ export class PlanningService {
       });
       const saved = await this.dependencies.repository.saveGeneration({
         ...scope, mutationId: request.mutationId, result, sourceReference,
-        ...(newGoal ? { newGoal: { previousGoalId: newGoal.previousGoalId, roleId: blueprint.name } } : {}),
+        ...(newGoal ? { newGoal: { ...newGoal, roleId: blueprint.name } } : {}),
       });
       return this.parseOwnedResult(saved, scope, sourceReference);
     } catch (error) {

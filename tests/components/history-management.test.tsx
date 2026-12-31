@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PlanHistory } from "../../app/components/workspace/plan-history";
 import { ArcApiError } from "../../app/lib/cloud-client";
 
-const goal={id:"archive",version:77,roleId:"UX Designer",weeklyMinutes:240,targetWeeks:12,createdAt:1000,hasWorkspace:true,progress:{completedUnits:2,totalUnits:9}};
-const second={...goal,id:"other",roleId:"Analyst",hasWorkspace:false,progress:null};
+const goal={id:"archive",version:77,roleId:"UX Designer",weeklyMinutes:240,targetWeeks:12,createdAt:1000,hasWorkspace:true,hasResearchSource:true,progress:{completedUnits:2,totalUnits:9}};
+const second={...goal,id:"other",roleId:"Analyst",hasWorkspace:false,hasResearchSource:false,progress:null};
 const current={id:"active",version:90,roleId:"Engineer"};
 function setup(trash=false){
   window.history.replaceState(null,"",trash?"/history?view=trash":"/history");
@@ -41,6 +41,21 @@ it("requires confirmation, allows cancel, selects only the current page and drop
   expect(await screen.findByRole("alert")).toHaveTextContent(/changed/i);
   expect(client.change.mock.calls[0][0].goals).toEqual([{id:"archive",version:77},{id:"other",version:77}]);
   await waitFor(()=>expect(screen.getByRole("checkbox",{name:"Select all on this page"})).not.toBeChecked());
+});
+it("only allows plans with confirmed research provenance to become current", async () => {
+  const sample = { ...goal, roleId: "ai-native-full-stack-engineer", hasResearchSource: false };
+  const sameRole = { ...sample, id: "researched", hasResearchSource: true };
+  const unknown = { ...goal, id: "unconfirmed", hasResearchSource: undefined };
+  const client = { list: vi.fn().mockResolvedValue({ goals: [sample, sameRole, unknown], current, nextOffset: null }),
+    load: vi.fn(), change: vi.fn() };
+  render(<PlanHistory ownerId="learner" client={client} />);
+  const activate = await screen.findByRole("button", { name: "Make current AI-Native Full-Stack Engineer" });
+  expect(screen.getAllByRole("button", { name: /^Make current/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "View Saved plan" })).toBeInTheDocument();
+  fireEvent.click(activate);
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Make current" }));
+  await waitFor(() => expect(client.change).toHaveBeenCalledOnce());
+  expect(client.change.mock.calls[0][0].goal.id).toBe("researched");
 });
 it("previews the current plan before activation and never offers an empty workspace",async()=>{
   const {client}=setup();

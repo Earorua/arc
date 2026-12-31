@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { setupAnswersSchema } from "../../contracts/cloud-state";
+import { planningNewGoalSchema } from "../../contracts/planning-api";
 import { skillSelfLevelSchema } from "../../contracts/planning";
 
 const prefix = "arc:setup-draft:v1:";
@@ -12,8 +13,8 @@ export const setupSourceSchema = z.discriminatedUnion("source", [
 export const legacyDraftSchema = z.object({
   step: z.number().int().min(0).max(3), customRole: z.string().max(200),
   furthestStep: z.number().int().min(0).max(3).optional(),
-  answers: z.object({ roleId: z.string().max(200), level: z.enum(["new", "beginner", "intermediate", "advanced"]), weeklyMinutes: z.number().finite().min(0).max(100000), targetWeeks: z.number().finite().min(0).max(100000) }).strict(),
-  source: setupSourceSchema, adaptiveSelected: z.boolean(), adaptiveStarted: z.boolean(),
+  answers: z.object({ roleId: z.string().max(200), level: z.enum(["new", "beginner", "intermediate", "advanced"]), weeklyMinutes: z.number().finite().min(0).max(100000), targetWeeks: z.number().finite().min(0).max(100000) }).strict().optional(),
+  source: z.union([setupSourceSchema, z.object({ source: z.literal("role") }).strict()]), adaptiveSelected: z.boolean(), adaptiveStarted: z.boolean(),
 }).strict();
 export const adaptiveDraftSchema = z.object({
   stageIndex: z.number().int().min(0).max(3),
@@ -29,7 +30,9 @@ export const adaptiveDraftSchema = z.object({
 }).strict();
 export const firstCreationAttemptSchema = z.object({ mutationId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u), activationId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u), source: setupSourceSchema, setup: setupAnswersSchema, goalId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).optional(), phase: z.enum(["activation", "generate"]) }).strict().refine((value) => value.phase !== "generate" || Boolean(value.goalId));
 export const timeEditDraftSchema = adaptiveDraftSchema.shape.availabilityDraft;
-export const goalAttemptSchema = z.object({ mutationId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u), previousGoalId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u) }).strict();
+export const goalAttemptSchema = planningNewGoalSchema.safeExtend({
+  mutationId: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
+});
 export const activationAttemptSchema = z.object({ key: z.string().max(10000), id: z.string().max(256).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u) }).strict();
 export type LegacySetupDraft = z.infer<typeof legacyDraftSchema>;
 const envelopeSchema = z.object({ version: z.literal(1), owner: z.string().min(1).max(300), source: z.string().max(1000), updatedAt: z.number().finite(), data: z.unknown() }).strict();
@@ -79,24 +82,16 @@ export function claimGuestSetupDraft(owner: string): LegacySetupDraft | null {
   const draft = readSetupDraft("guest", "flow", legacyDraftSchema);
   if (!draft || draft.source.source === "research") return null;
   try {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index));
-    const copied: string[] = [];
-    for (const key of keys) {
-      if (!key?.startsWith(ownerPrefix("guest"))) continue;
-      const source = decodeURIComponent(key.slice(ownerPrefix("guest").length));
-      if (!source.startsWith("adaptive:flagship:")) continue;
-      const adaptive = readSetupDraft("guest", source, adaptiveDraftSchema);
-      if (adaptive && writeSetupDraft(owner, source, adaptiveDraftSchema, adaptive)) copied.push(key);
-    }
-    if (!writeSetupDraft(owner, "flow", legacyDraftSchema, draft)) return null;
-    copied.forEach((key) => localStorage.removeItem(key));
+    // Only the role can be transferred. A previous sample assessment is not research.
+    const roleDraft = { step: 0, customRole: draft.customRole, source: { source: "role" as const }, adaptiveSelected: false, adaptiveStarted: false };
+    if (!writeSetupDraft(owner, "flow", legacyDraftSchema, roleDraft)) return null;
     localStorage.removeItem(keyFor("guest", "flow"));
-    return draft;
+    return roleDraft;
   } catch { return null; }
 }
 
 export function readPendingCreation(owner: string | undefined) {
   const attempt = readSetupDraft(owner, "first-creation", firstCreationAttemptSchema);
   const flow = readSetupDraft(owner, "flow", legacyDraftSchema);
-  return attempt && flow?.adaptiveStarted && JSON.stringify(flow.source) === JSON.stringify(attempt.source) ? attempt : null;
+  return attempt?.source.source === "research" && flow?.adaptiveStarted && JSON.stringify(flow.source) === JSON.stringify(attempt.source) ? attempt : null;
 }

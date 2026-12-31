@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LearningCoach } from "../../app/components/agents/learning-coach";
 import type { PublicAgentRun } from "../../app/contracts/agents";
-import { agentFixture } from "../helpers/agent-fixture";
+import { agentFixture, legacyAgentFixture } from "../helpers/agent-fixture";
+import { planningEventSchema } from "../../app/contracts/planning";
+import { applyPlanningEvent } from "../../app/lib/planning/event-reducer";
 
 const mocks = vi.hoisted(() => ({ agents: vi.fn(), planning: vi.fn(), start: vi.fn(), apply: vi.fn(), poll: vi.fn() }));
 vi.mock("../../app/components/agents/agent-context", () => ({ useLearningAgents: mocks.agents, useOptionalLearningAgents: mocks.agents }));
@@ -28,6 +30,27 @@ function savedRun(id: string, summary: string, createdAt: number, baseVersionId:
     advice: { summary, rationale: "结合当前目标安排。", milestones: [], unitOrder: [] } };
 }
 describe("learning coach", () => {
+  it.each(["research", "sample", "missing", "different-goal"] as const)("only reviews proposals for the current research goal (%s)", source => {
+    const current = setup();
+    const f = source === "research" || source === "different-goal" ? current : legacyAgentFixture();
+    const event = planningEventSchema.parse({ kind: "agent_replanned", baseRevision: 0, unitOrder: f.path.units.map(u => u.id),
+      planningDate: "2026-10-14", eventId: "agent-event", mutationId: "agent-mutation", sequence: 1,
+      targetPlanVersionId: f.workspace.activePlanVersionId, occurredAt: "2026-10-14T01:00:00.000Z" });
+    const { workspace } = applyPlanningEvent({ workspace: f.workspace, event,
+      blueprint: f.sourceContext.blueprint, registry: f.sourceContext.registry });
+    mocks.planning.mockReturnValue({ ...mocks.planning(), workspace, sourceContext: source === "missing" ? null : f.sourceContext });
+    if (source === "different-goal") {
+      const state = mocks.agents();
+      state.workspace = { ...state.workspace, goalId: "another-goal" };
+    } else if (source !== "research") {
+      const state = mocks.agents();
+      state.workspace = { ...state.workspace, goalId: null, baseVersionId: null, availability: "needs_setup" };
+    }
+    render(<LearningCoach />);
+    expect(Boolean(screen.queryByRole("heading", { name: "What will change" }))).toBe(source === "research");
+    expect(Boolean(screen.queryByText(/min\/week/))).toBe(source === "research");
+    expect(screen.queryByText(/changes awaiting review/) !== null).toBe(source === "research");
+  });
   it("restores a selected saved run after reload and browser navigation", () => {
     const f = setup(); const state = mocks.agents();
     state.workspace.history = [savedRun("older", "早先的方案", 1, f.workspace.activePlanVersionId), savedRun("latest", "最新的方案", 2, f.workspace.activePlanVersionId)];

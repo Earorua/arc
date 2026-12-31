@@ -5,7 +5,7 @@ import { ProofProfile } from "../components/proof/proof-profile";
 import { ProofWorkspace } from "../components/proof/proof-workspace";
 import { ProofContextReturn } from "../components/proof/proof-context-return";
 import { WorkspaceShell } from "../components/workspace/workspace-shell";
-import { flagshipBlueprint } from "../data/flagship-blueprint";
+import { ResearchPathPrompt } from "../components/workspace/research-path-prompt";
 import { useArcState } from "../lib/use-arc-state";
 import { usePlanningWorkspace } from "../lib/use-planning-workspace";
 import { useProofLedger } from "../lib/use-proof-ledger";
@@ -55,19 +55,26 @@ function EmptyAccountProof() {
 function ProofGoalPage({ ownerKey, arc, planning }: { ownerKey: string; arc: ReturnType<typeof useArcState>; planning: ReturnType<typeof usePlanningWorkspace> }) {
   const { state } = arc;
   const resolved = resolveWorkspacePresentation(planning, state !== null && arc.source === "local" && arc.recovery === "none");
-  const workspace = resolved.kind === "adaptive" ? resolved.workspace : null;
-  const blueprint = resolved.kind === "adaptive" ? resolved.blueprint : flagshipBlueprint;
-  const proof = useProofLedger({
-    planningWorkspace: workspace,
-    legacyProofs: resolved.kind === "legacy" ? state?.proofs ?? [] : [],
-    skillIds: blueprint.skills.map(({ id }) => id),
-  });
-
   if (state === null) return <WorkspaceShell current="Proof" recovery={arc.recovery} source={arc.source} state={null} />;
-  if (resolved.kind !== "adaptive" && resolved.kind !== "legacy") return <WorkspaceShell current="Proof" sourceUnresolved recovery={arc.recovery} source={arc.source} state={state}>
+  if (resolved.kind === "legacy" || resolved.kind === "adaptive" && planning.sourceContext?.reference.source !== "research") {
+    return <ResearchPathPrompt current="Proof" arc={arc} planning={planning}><ProofContextReturn /></ResearchPathPrompt>;
+  }
+  if (resolved.kind !== "adaptive") return <WorkspaceShell current="Proof" sourceUnresolved recovery={arc.recovery} source={arc.source} state={state}>
     <ProofContextReturn />
     {resolved.kind === "unavailable" ? <PlanningVersionBoundary /> : <PlanningLoadBoundary loading={resolved.kind === "loading"} onRetry={planning.retry} />}
   </WorkspaceShell>;
+  return <ResearchedProof key={resolved.workspace.goalId} ownerKey={ownerKey} arc={arc} planning={planning} resolved={resolved} />;
+}
+
+function ResearchedProof({ ownerKey, arc, planning, resolved }: {
+  ownerKey: string;
+  arc: ReturnType<typeof useArcState>;
+  planning: ReturnType<typeof usePlanningWorkspace>;
+  resolved: Extract<ReturnType<typeof resolveWorkspacePresentation>, { kind: "adaptive" }>;
+}) {
+  const { state } = arc;
+  const { blueprint, workspace } = resolved;
+  const proof = useProofLedger({ planningWorkspace: workspace, legacyProofs: [], skillIds: blueprint.skills.map(({ id }) => id) });
 
   return (
     <WorkspaceShell
@@ -91,7 +98,7 @@ function ProofGoalPage({ ownerKey, arc, planning }: { ownerKey: string; arc: Ret
       <section className="workspace-intro"><p className="eyebrow">Your work and skill evidence</p><h1>Proof</h1><p>Review your submitted work, add revisions, and choose who can see each item.</p></section>
       <ProofWorkspace
         ownerKey={ownerKey}
-        planGoalId={workspace?.goalId}
+        planGoalId={workspace.goalId}
         profile={<ProofProfile projections={proof.projections} skills={blueprint.skills} />}
         canUpload={proof.source === "cloud"}
         createProof={proof.createProof}

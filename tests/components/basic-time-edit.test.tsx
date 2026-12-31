@@ -10,12 +10,20 @@ vi.mock("../../app/lib/use-planning-workspace", () => ({ usePlanningWorkspace: (
 let arc: ArcStateController;
 beforeEach(() => {
   mocks.planning = { workspace: null, sourceContext: null, source: "cloud", recovery: "none", cloudGoalMissing: false, retry: vi.fn().mockResolvedValue(undefined) } as unknown as PlanningWorkspaceController;
-  arc = { state: { ...createDemoState(), setup: { ...createDemoState().setup, roleId: "basic-role" }, completedUnitIds: ["retained-unit"] }, source: "cloud", recovery: "none", saveSetup: vi.fn().mockResolvedValue(true), retry: vi.fn().mockResolvedValue(undefined) } as unknown as ArcStateController;
+  arc = { activeGoalId: "existing-basic", state: { ...createDemoState(), setup: { ...createDemoState().setup, roleId: "basic-role" }, completedUnitIds: ["retained-unit"] }, source: "cloud", recovery: "none", saveSetup: vi.fn().mockResolvedValue(true), retry: vi.fn().mockResolvedValue(undefined) } as unknown as ArcStateController;
 });
 afterEach(cleanup);
 const view = () => render(<TimeEditFlow arc={arc} signedIn draftOwner="user:owner-a" onResearchActiveChange={vi.fn()} />);
 
 describe("basic cloud time editing", () => {
+  it("offers role research instead of creating an unbound goal through time editing", () => {
+    arc.activeGoalId = null;
+    view();
+    expect(screen.getByRole("link", { name: "Research a role" })).toHaveAttribute("href", "/setup?mode=create");
+    expect(screen.queryByLabelText("Available minutes per week")).not.toBeInTheDocument();
+    expect(arc.saveSetup).not.toHaveBeenCalled();
+  });
+
   it("uses the existing owner-bound save and changes only weekly minutes", async () => {
     const retained = structuredClone(arc.state);
     view();

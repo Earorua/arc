@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createOfflineComposition } from "./composition";
 import { offlinePlanningRequest } from "./planning-fixture";
 import { createDemoState } from "../../app/lib/demo-store";
+import { D1PlanningHistoryReader } from "../../app/server/planning/history-reader";
 import { CloudService } from "../../app/server/cloud/service";
 import { D1CloudRepository } from "../../app/server/cloud/d1-cloud-repository";
 
@@ -14,7 +15,7 @@ export async function verifyOfflineStorage(db: D1Database) {
   const run = await app.createResearch().start(owner, { role: "Data Product Manager", locale: "en-US", mutationId: "offline-storage-research" }, { cohortEnabled: true, rateAllowed: true });
   assert.equal(run.state, "ready"); assert.ok(run.planningData);
   const setup = { roleId: run.planningData.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 };
-  await app.cloud.importLocalState(owner, { migrationId: "offline-storage-activation", intent: "research-setup", consent: true, conflictResolution: "reject", state: { setup, completedUnitIds: [], proofs: [] } });
+  await app.cloud.importLocalState(owner, { migrationId: "offline-storage-activation", researchRunId: run.id, expectedGoalId: null, intent: "research-setup", consent: true, conflictResolution: "reject", state: { setup, completedUnitIds: [], proofs: [] } });
   const generated = await app.planning.generate(owner, offlinePlanningRequest(run.planningData.blueprint, { source: "research", researchRunId: run.id }, "offline-storage-generate"));
   assert.ok(generated.workspace.activePlanVersionId);
   const unit = generated.workspace.dailyUnits[0]; assert.ok(unit);
@@ -40,6 +41,47 @@ export async function verifyOfflineStorage(db: D1Database) {
   assert.equal(app.counters.fakeResearchCalls, 1); assert.equal(fresh.counters.fakeResearchCalls, 0);
   await app.dispose(); await fresh.dispose();
   return { ready: 1, currentSetupActivation: 1, generation: 1, completion: 1, freshReplay: 1, idempotentReplay: 1, crossOwner404: 1, demonstratedProof: 1, withdrawal: 1 };
+}
+
+/** Keep the archived work readable after a retry against either disposable database. */
+export async function verifyBasicGoalArchive(db: D1Database) {
+  const app = await createOfflineComposition(db, "http://127.0.0.1:4179");
+  const owner = "owner-b";
+  try {
+    await app.cloud.importLocalState(owner, {
+      migrationId: "offline-basic-history", consent: true, conflictResolution: "reject",
+      state: { setup: { roleId: "Ecologist", level: "beginner", weeklyMinutes: 420, targetWeeks: 18 },
+        completedUnitIds: ["old-unit"], proofs: [{ id: "old-proof", title: "Field notes", kind: "project", skillIds: [], verified: false }] },
+    });
+    const previous = await app.cloud.getWorkspace(owner);
+    assert.ok(previous);
+    const run = await app.createResearch().start(owner, { role: "Data Product Manager", locale: "en-US",
+      mutationId: "offline-basic-research" }, { cohortEnabled: true, rateAllowed: true });
+    assert.equal(run.state, "ready");
+    assert.ok(run.planningData);
+    const request = {
+      ...offlinePlanningRequest(run.planningData.blueprint, { source: "research", researchRunId: run.id }, "offline-basic-swap"),
+      newGoal: { previousGoalId: previous.activeGoalId, previousKind: "basic" as const },
+    };
+    const saved = await app.planning.generateResponse(owner, request);
+    assert.equal(saved.sourceContext?.reference.source, "research");
+    assert.deepEqual(await app.planning.generateResponse(owner, request), saved);
+    const current = await app.cloud.getWorkspace(owner);
+    assert.ok(current);
+    assert.notEqual(current.activeGoalId, previous.activeGoalId);
+    assert.equal(current.activeGoalId, saved.result.workspace.goalId);
+    assert.deepEqual(current.state.completedUnitIds, []);
+    assert.deepEqual(current.state.proofs, []);
+    const history = new D1PlanningHistoryReader(db, app.planning);
+    const plans = await history.list(owner, 0, "plans");
+    assert.equal(plans.current?.id, current.activeGoalId);
+    assert.deepEqual(plans.goals.map(goal => goal.id), [previous.activeGoalId]);
+    const work = await history.work(owner, previous.activeGoalId, 0);
+    assert.ok(work.items.some(item => item.kind === "completed" && item.title === "old-unit"));
+    assert.ok(work.items.some(item => item.kind === "proof" && item.title === "Field notes"));
+    assert.ok(!(await history.list("owner-a", 0, "work")).goals.some(goal => goal.id === previous.activeGoalId));
+    return { archived: 1, savedCompletion: 1, savedProof: 1, replay: 1, foreignVisibility: 0 };
+  } finally { await app.dispose(); }
 }
 
 /** The pause is at D1 batch entry, after repository reads, not a second client preflight. */

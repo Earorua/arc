@@ -604,7 +604,7 @@ describe("Research HTTP routes", () => {
     const response = await createResearchStartHandler(f.deps)(mutationRequest());
     expect(response.status).toBe(503);
     expect(await json(response)).toEqual({
-      error: { code: "RESEARCH_UNAVAILABLE", message: "Research is temporarily unavailable.", recovery: "retry-or-flagship" },
+      error: { code: "RESEARCH_UNAVAILABLE", message: "Research is temporarily unavailable.", recovery: "retry" },
       requestId,
     });
     expect(f.rateLimiter.reserve).not.toHaveBeenCalled();
@@ -612,10 +612,10 @@ describe("Research HTTP routes", () => {
   });
 
   it.each([
-    [needsReviewRun, 422, "RESEARCH_NEEDS_REVIEW", "retry-or-flagship"],
-    [failedRun("timeout"), 503, "RESEARCH_UNAVAILABLE", "retry-or-flagship"],
+    [needsReviewRun, 422, "RESEARCH_NEEDS_REVIEW", "retry"],
+    [failedRun("timeout"), 503, "RESEARCH_UNAVAILABLE", "retry"],
     [failedRun("rate-limited"), 429, "RATE_LIMITED", "retry"],
-    [failedRun("allowance-reached"), 429, "ALLOWANCE_REACHED", "use-flagship"],
+    [failedRun("allowance-reached"), 429, "ALLOWANCE_REACHED", "retry"],
   ] as const)("maps persisted terminal %s to its public envelope", async (run, status, code, recovery) => {
     const f = harness();
     vi.mocked(f.writeService.start).mockResolvedValue(run);
@@ -632,7 +632,7 @@ describe("Research HTTP routes", () => {
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
     expect(await json(response)).toEqual({
-      error: { code: "ALLOWANCE_REACHED", message: "The current Research allowance has been reached.", recovery: "use-flagship" },
+      error: { code: "ALLOWANCE_REACHED", message: "The current Research allowance has been reached.", recovery: "retry" },
       requestId,
     });
     expect(f.writeService.start).not.toHaveBeenCalled();
@@ -649,7 +649,7 @@ describe("Research HTTP routes", () => {
     ));
     expect(response.status).toBe(429);
     expect(await json(response)).toEqual({
-      error: { code: "ALLOWANCE_REACHED", message: "The current Research allowance has been reached.", recovery: "use-flagship" },
+      error: { code: "ALLOWANCE_REACHED", message: "The current Research allowance has been reached.", recovery: "retry" },
       requestId,
     });
     expect(f.writeService.get).toHaveBeenCalledWith("owner-a", "research-run-3");
@@ -696,7 +696,7 @@ describe("Research HTTP routes", () => {
       error: {
         code: "RESEARCH_UNAVAILABLE",
         message: "Research is temporarily unavailable.",
-        recovery: "retry-or-flagship",
+        recovery: "retry",
       },
       requestId,
     });
@@ -894,7 +894,7 @@ describe("Research production composition", () => {
       const response = await createResearchStartHandler(factoryDependencies(factory))(mutationRequest());
       expect(response.status).toBe(429);
       expect(await json(response)).toMatchObject({
-        error: { code: "ALLOWANCE_REACHED", recovery: "use-flagship" },
+        error: { code: "ALLOWANCE_REACHED", recovery: "retry" },
         run: { state: "failed", failureCategory: "allowance-reached" },
       });
       expect(provider.research).not.toHaveBeenCalled();
@@ -1091,7 +1091,7 @@ describe("Research production composition", () => {
       const corrupt = await recover("owner-a", identity);
       expect(corrupt.status).toBe(503);
       expect(await json(corrupt)).toEqual({ error: { code: "RESEARCH_UNAVAILABLE",
-        message: "Research is temporarily unavailable.", recovery: "retry-or-flagship" }, requestId });
+        message: "Research is temporarily unavailable.", recovery: "retry" }, requestId });
       expect(durableLedgerSnapshot(db)).toEqual(corruptBefore);
       expect(createProvider).not.toHaveBeenCalled();
     } finally { db.close(); }

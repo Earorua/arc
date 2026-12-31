@@ -19,7 +19,7 @@ export type PlanningMutationLookup = PlanningOwnerGoal & Readonly<{
 export type SavePlanningGenerationCommand = PlanningMutationLookup & Readonly<{
   result: PlanningMutationResult;
   sourceReference: PlanningSourceReference;
-  newGoal?: Readonly<{ previousGoalId: string; roleId: string }>;
+  newGoal?: Readonly<{ previousGoalId: string; previousKind?: "basic"; roleId: string }>;
 }>;
 
 export type SavePlanningEventCommand = SavePlanningGenerationCommand & Readonly<{

@@ -18,10 +18,10 @@ environment files, OAuth runtime, Cloudflare/Sites plugins or production binding
 It reads the existing local fonts, PostCSS and CSS. No dependencies are installed.
 Vite's isolated optimizer cache is in a dedicated temporary directory.
 
-The initial database contains synthetic users and the local Research cohort only:
-**no career goal or planning workspace is seeded**. Authenticated Research and
-Flagship Build must perform the actual current-setup activation themselves.
-Guest and ordinary custom-role paths retain their actual device behavior.
+The initial database contains synthetic users and the local Research cohort only.
+**No career goal or planning workspace is seeded.** A signed-in owner must research
+a role before creating a path. Guests see the registration prompt. If research is
+unavailable, verify that retry keeps the role and that creation stays unavailable.
 
 The collapsed **Offline UAT · test controls** panel is outside product `main`:
 
@@ -42,9 +42,9 @@ The collapsed **Offline UAT · test controls** panel is outside product `main`:
   `arc:role-research:v2`. Existing cloud plans
   must still replay through fresh page controllers without an in-memory package.
 - Seed unrelated device history writes one real sample completion/proof through
-  the existing device store. A Guest Flagship Build can also establish a real local
-  planning import candidate before switching to a fresh owner. Diagnostics show
-  history counts and presence; activation must leave the device data stored.
+  the existing device store. Check the history counts in diagnostics before and
+  after creating a researched path. The device history must remain on the device
+  and the new plan must start without those records.
 - The reduced-motion button applies the actual authored media-rule contents.
   It is explicitly a CSS-branch simulation; it does not change an OS preference.
 - Refresh diagnostics displays safe run identities/states, counters, owner goal
@@ -72,11 +72,13 @@ npx eslint tests/offline-uat
 ```
 
 `storage-smoke.test.ts` uses **real SQLite implementing the D1 interface**, through
-the existing test adapter and migrations 0000–0006. The separate Miniflare command
-uses an **actual isolated, nonpersistent Miniflare/workerd D1 binding**, without
+the existing test adapter and migrations 0000–0012. The separate Miniflare command
+applies 0000–0013 to an **isolated, nonpersistent Miniflare/workerd D1 binding**, without
 Wrangler configuration. Both run the same actual fresh-owner Research → activation
 → generation → Complete → fresh/idempotent replay → wrong-owner denial → Proof
-submission/withdrawal chain. Both also inject five concurrent plan/goal changes
+submission/withdrawal chain. Both verify that replacing an older basic goal keeps its
+completed unit and proof in the owner’s history and that retrying creates no second
+archive. Both also inject five concurrent plan/goal changes
 at the D1 batch boundary and require Conflict, full rollback, zero false success
 receipts and zero foreign-key violations. This explicitly checks JSON1 guard
 compatibility in workerd, not only in the SQLite adapter.

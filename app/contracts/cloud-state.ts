@@ -29,7 +29,15 @@ export const migrationRequestSchema = z.object({
   state: demoStateSchema,
   conflictResolution: z.enum(["reject", "archive-import", "activate-import"]).default("reject"),
   intent: z.literal("research-setup").optional(),
+  researchRunId: z.string().trim().min(1).max(256).optional(),
+  expectedGoalId: z.null().optional(),
 }).strict().superRefine((request, ctx) => {
+  if (request.researchRunId !== undefined && (request.intent !== "research-setup" || request.expectedGoalId !== null)) {
+    ctx.addIssue({ code: "custom", path: ["researchRunId"], message: "A run can only activate a new research setup." });
+  }
+  if (request.expectedGoalId === null && request.intent !== "research-setup") {
+    ctx.addIssue({ code: "custom", path: ["expectedGoalId"], message: "Only research setup may require an empty account." });
+  }
   if (request.intent === "research-setup" && (request.conflictResolution !== "reject"
     || request.state.completedUnitIds.length !== 0 || request.state.proofs.length !== 0)) {
     ctx.addIssue({ code: "custom", path: ["intent"], message: "Research setup requires current answers only and no goal replacement." });
@@ -45,13 +53,16 @@ export const migrationResultSchema = z.object({
   availableResolutions: z.array(z.enum(["archive-import", "activate-import"])).max(2),
 }).strict();
 
+const goalIdSchema = z.string().trim().min(1).max(256);
 export const workspaceMutationSchema = z.object({
+  expectedGoalId: goalIdSchema.optional(),
   mutationId: z.string().trim().min(8).max(128),
   setup: setupAnswersSchema,
   intent: z.literal("research-setup").optional(),
 }).strict();
 
 export const completionMutationSchema = z.object({
+  expectedGoalId: goalIdSchema.optional(),
   mutationId: z.string().trim().min(8).max(128),
   unitId: z.string().trim().min(1).max(160),
   title: z.string().trim().min(1).max(240),

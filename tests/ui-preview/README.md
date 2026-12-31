@@ -11,6 +11,8 @@ Start from the repository root:
 node tests/ui-preview/start.mjs
 ```
 
+Open `http://127.0.0.1:4180/setup?mode=create&goal=basic&research=available` to review role entry and navigation from an existing basic goal. Omit `research=available` to check retry behavior or add `guest=1` to inspect registration. The fixture never starts real research.
+
 Open `http://127.0.0.1:4180/today`. Use `?guest=1` on a workspace page to inspect
 its account boundary. `?simulate=running` on Coach simulates an unresolved request
 for navigation/cancellation checks; it does not call a model.

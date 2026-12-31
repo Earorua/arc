@@ -238,11 +238,12 @@ export async function runValidation(options: { executeOne?: boolean; checkKeyOnl
       const before = await cloud.getWorkspace(OWNER);
       const activation = await cloud.importLocalState(OWNER, {
         migrationId: randomUUID(), consent: true, conflictResolution: "reject", intent: "research-setup",
-        state: { setup: { roleId: packageValue.blueprint.id, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 }, completedUnitIds: [], proofs: [] },
+        researchRunId: run.id, expectedGoalId: null,
+        state: { setup: { roleId: packageValue.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 }, completedUnitIds: [], proofs: [] },
       });
       const after = await cloud.getWorkspace(OWNER);
       summary.freshAccountActivated = before === null && activation.status === "imported" && !!after?.activeGoalId
-        && after.state.setup.roleId === packageValue.blueprint.id && after.state.completedUnitIds.length === 0 && after.state.proofs.length === 0;
+        && after.state.setup.roleId === packageValue.blueprint.name && after.state.completedUnitIds.length === 0 && after.state.proofs.length === 0;
       const planning = new PlanningService({ repository: new D1PlanningRepository(d1, { sourceResolver: resolver }), sourceResolver: resolver });
       const generated = await planning.generate(OWNER, {
         mutationId: randomUUID(), source: { source: "research", researchRunId: run.id }, planningDate: new Date().toISOString().slice(0, 10),

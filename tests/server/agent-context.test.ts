@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRequest } from "../../app/contracts/agents";
 import { planningEventSchema, type DailyUnit, type PlanningWorkspace } from "../../app/contracts/planning";
-import { AgentServiceError, learningContext, promptContext } from "../../app/server/agents/context";
-import { agentFixture } from "../helpers/agent-fixture";
+import { AgentServiceError, AgentSetupRequiredError, learningContext, promptContext } from "../../app/server/agents/context";
+import { agentFixture, legacyAgentFixture } from "../helpers/agent-fixture";
 import { researchAgentFixture } from "../helpers/research-agent-fixture";
 
 const now = new Date("2026-10-15T16:30:00.000Z");
@@ -119,9 +119,10 @@ describe("learning agent context", () => {
     },
   );
 
-  it("supports the exact legacy flagship workspace without a source envelope", () => {
-    const f = agentFixture();
-    expect(learningContext({ workspace: f.workspace }, now).learningContext.source).toBe("flagship");
+  it.each([true, false])("requires setup for old samples (with source envelope: %s)", withSource => {
+    const { workspace, sourceContext } = legacyAgentFixture();
+    expect(() => learningContext(withSource ? { workspace, sourceContext } : { workspace }, now))
+      .toThrow(AgentSetupRequiredError);
   });
 
   it("rejects an active plan whose path does not match the active route", () => {

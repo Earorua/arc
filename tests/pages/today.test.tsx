@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TodayPage from "../../app/today/page";
@@ -32,68 +32,18 @@ afterEach(() => {
 });
 
 describe("TodayPage", () => {
-  it("keeps the honest unit estimate and explains a weekly budget shortfall", async () => {
-    usePlanningWorkspace.mockClear();
-    saveDemoState(mergeSetup(createDemoState(), {
-      roleId: "数据产品经理",
-      level: "beginner",
-      weeklyMinutes: 30,
-      targetWeeks: 10,
-    }));
-
+  it.each(["Data product manager", flagshipRole.id])("requires research for %s instead of exposing a sample lesson", async roleId => {
+    saveDemoState(mergeSetup(createDemoState(), { roleId, level: "beginner", weeklyMinutes: 30, targetWeeks: 10 }));
+    window.history.replaceState(null, "", "/today");
+    const previous = { ...localStorage };
     render(<TodayPage />);
-
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
-    expect(screen.queryByText("45")).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByText("数据产品经理 · 10 weeks")).toBeInTheDocument();
-      expect(screen.getByText("45")).toBeInTheDocument();
-      expect(screen.getByText(/This unit takes about 45 min, exceeding your weekly budget of 30 min by 15 min/)).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Adjust study time/ })).toHaveAttribute("href", "/setup?mode=edit&section=time");
-      expect(screen.getByText(/This path currently uses the AI-native full-stack sample/)).toBeInTheDocument();
-      expect(screen.getByText(/Role research will replace it/)).toBeInTheDocument();
-    });
-    expect(screen.getByText("min")).toBeInTheDocument();
-    expect(usePlanningWorkspace).toHaveBeenCalled();
-  });
-
-  it("does not show sample or budget disclosures for the fitting flagship role", async () => {
-    render(<TodayPage />);
-
-    await screen.findByText("45");
-    expect(screen.queryByText(/This path currently uses the AI-native full-stack sample/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/exceeding your weekly budget/)).not.toBeInTheDocument();
-  });
-
-  it("stays on Today and restores retry when completion cannot be saved", async () => {
-    const user = userEvent.setup();
-    render(<TodayPage />);
-    await screen.findByText("45");
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("storage unavailable");
-    });
-
-    for (const step of flagshipRole.today.steps) {
-      await user.click(screen.getByRole("checkbox", { name: step.label }));
-    }
-    const button = screen.getByRole("button", { name: "Complete task" });
-    await user.click(button);
-
-    expect(screen.getByRole("alert")).toHaveTextContent("Your progress could not be saved");
+    expect(await screen.findByRole("link", { name: "Research a role" })).toHaveAttribute("href", "/setup?mode=create&returnTo=%2Ftoday");
+    expect(screen.queryByText(flagshipRole.today.title)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete task" })).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/full-stack|exceeding your weekly budget/i);
+    expect({ ...localStorage }).toEqual(previous);
     expect(push).not.toHaveBeenCalled();
-    expect(button).toBeEnabled();
-
-    setItem.mockRestore();
-    await user.click(button);
-
-    expect(push).not.toHaveBeenCalled();
-    expect(screen.getByRole("link", { name: /Add proof/ }).getAttribute("href")).toContain("compose=1");
-    expect(button).toBeDisabled();
-    const stored = JSON.parse(window.localStorage.getItem("arc-demo-state-v1") ?? "{}") as {
-      proofs?: Array<{ verified?: boolean }>;
-    };
-    expect(stored.proofs?.[0]?.verified).toBe(false);
   });
 
   it("does not fall back to a legacy lesson when the adaptive catalogue version is unavailable", async () => {

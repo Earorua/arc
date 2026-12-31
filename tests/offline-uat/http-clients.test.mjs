@@ -43,7 +43,7 @@ test("actual HTTP clients recognize a fresh goal absence and activate/build a re
     const result = await createResearchClient({ fetch }).startResearch({ role: "Data Product Manager", locale: "en-US", mutationId: "offline-http-research" }, new AbortController().signal);
     assert.equal(result.run.state, "ready"); assert.ok(result.run.planningData);
     const setup = { roleId: result.run.planningData.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 };
-    const activated = await cloud.importLocal({ setup, completedUnitIds: [], proofs: [] }, "reject", "offline-http-activation", new AbortController().signal, "research-setup");
+    const activated = await cloud.importLocal({ setup, completedUnitIds: [], proofs: [] }, "reject", "offline-http-activation", new AbortController().signal, "research-setup", null, result.run.id);
     assert.equal(activated.status, "imported");
     assert.equal((await planning.loadWorkspace()).workspace, null);
     const generated = await planning.generate(offlinePlanningRequest(result.run.planningData.blueprint, { source: "research", researchRunId: result.run.id }, "offline-http-generate"));

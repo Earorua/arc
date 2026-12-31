@@ -60,7 +60,7 @@ export async function createRetainedV8Fixture(db: D1Database) {
       completedUnitIds: [], proofs: [],
     };
     await app.cloud.importLocalState(owner, {
-      migrationId: "retained-research-activation", intent: "research-setup",
+      migrationId: "retained-research-activation", researchRunId: run.id, expectedGoalId: null, intent: "research-setup",
       consent: true, conflictResolution: "reject", state,
     });
     const generated = await app.planning.generate(owner, offlinePlanningRequest(

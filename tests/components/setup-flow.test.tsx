@@ -1,41 +1,65 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SetupFlow } from "../../app/components/setup/setup-flow";
 import { AdaptiveSetupFlow } from "../../app/components/setup/adaptive-setup-flow";
-import { flagshipBlueprint } from "../../app/data/flagship-blueprint";
-import { flagshipUnitRegistry } from "../../app/data/flagship-unit-registry";
+import { researchAgentFixture } from "../helpers/research-agent-fixture";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const { blueprint, registry } = researchAgentFixture("UTC").sourceContext;
+const data = { id: "research-package-agent", blueprint, registry };
+const source = { source: "research" as const, researchRunId: "research-run-agent" };
+const adaptive = {
+  blueprint, registry, source, createMutationId: () => "mutation-setup",
+  now: () => new Date("2026-10-14T00:00:00Z"), timeZone: "UTC",
+  generate: vi.fn().mockResolvedValue(true), navigate: vi.fn(),
+};
+
+function expectNoShortcut() {
+  expect(screen.queryByRole("button", { name: /^(Continue|Create path|Use curated path|AI-Native Full-Stack Engineer)$/i })).not.toBeInTheDocument();
+  expect(screen.queryByText(/basic path|allocated by available time|continue directly/i)).not.toBeInTheDocument();
+}
+
+async function advance(user: ReturnType<typeof userEvent.setup>, times = 1) {
+  for (let i = 0; i < times; i++) await user.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+function renderReadyResearch(generate = vi.fn().mockResolvedValue(true), navigate = vi.fn()) {
+  render(<SetupFlow researchEligible
+    renderResearch={({ onUseResearch }) => <button onClick={() => onUseResearch(source.researchRunId, data)}>Use research results</button>}
+    renderAdaptive={controls => <AdaptiveSetupFlow {...adaptive} {...controls} generate={generate} navigate={navigate} />} />);
+  fireEvent.change(screen.getByLabelText("Custom role"), { target: { value: blueprint.name } });
+  expectNoShortcut();
+}
 
 describe("SetupFlow", () => {
   it.each([
     "ai-native-full-stack-engineer", "  AI-NATIVE-FULL-STACK-ENGINEER  ",
     "AI-Native Full-Stack Engineer", "  ai-native   full-stack\tengineer ",
-    "ＡＩ-Native Full-Stack Engineer", flagshipBlueprint.name, "  ai　原生全栈工程师  ",
-  ])("does not offer new research for the known Flagship alias %s", async (role) => {
-    const renderResearch = vi.fn(() => <p>Research controls</p>);
-    const renderAdaptive = vi.fn(() => <p>Flagship audit</p>);
-    const page = render(<SetupFlow onComplete={vi.fn()} signedIn researchEligible renderResearch={renderResearch} renderAdaptive={renderAdaptive} />);
+    "ＡＩ-Native Full-Stack Engineer", "  ai　原生全栈工程师  ", "AI-Native Full-Stack Engineer II",
+  ])("treats the public example alias %s as an ordinary role requiring research", role => {
+    const renderAdaptive = vi.fn(() => <p>Assessment</p>);
+    render(<SetupFlow researchEligible renderAdaptive={renderAdaptive}
+      renderResearch={({ role }) => <button>Research {role}</button>} />);
+    expect(screen.queryByText(/AI-Native Full-Stack Engineer/i)).not.toBeInTheDocument();
+    expectNoShortcut();
     fireEvent.change(screen.getByLabelText("Custom role"), { target: { value: role } });
-    expect(renderResearch).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Research this role for/)).not.toBeInTheDocument();
-    // Excluding new Research must not hide an existing owner run.
-    page.rerender(<SetupFlow onComplete={vi.fn()} signedIn researchRecoveryAvailable renderResearch={renderResearch} renderAdaptive={renderAdaptive} />);
-    expect(screen.getByText("Research controls")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("heading", { name: "What is your current experience level?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Research / })).toHaveTextContent(role.trim().replace(/\s+/gu, " "));
+    expectNoShortcut();
     expect(renderAdaptive).not.toHaveBeenCalled();
   });
+
   it("preserves Back edits for the same research source and remounts the audit for another run", async () => {
     const user = userEvent.setup();
-    const data = { id: "research-package-one", blueprint: flagshipBlueprint, registry: flagshipUnitRegistry };
-    render(<SetupFlow onComplete={vi.fn()} signedIn researchEligible researchRecoveryAvailable
-      renderResearch={({ onUseResearch }) => <><button onClick={() => onUseResearch("research-one", data)}>Use first research</button><button onClick={() => onUseResearch("research-two", data)}>Use second research</button></>}
-      renderAdaptive={({ active, onBackToRole, source }) => <AdaptiveSetupFlow source={source} active={active} blueprint={flagshipBlueprint} registry={flagshipUnitRegistry} generate={vi.fn()} navigate={vi.fn()} createMutationId={() => "mutation-setup"} now={() => new Date("2026-09-05T00:00:00Z")} timeZone="UTC" onBackToRole={onBackToRole} />} />);
+    render(<SetupFlow researchEligible researchRecoveryAvailable
+      renderResearch={({ onUseResearch }) => <>
+        <button onClick={() => onUseResearch("research-one", data)}>Use first research</button>
+        <button onClick={() => onUseResearch("research-two", data)}>Use second research</button>
+      </>}
+      renderAdaptive={controls => <AdaptiveSetupFlow {...adaptive} {...controls} />} />);
     await user.click(screen.getByRole("button", { name: "Use first research" }));
-    await user.click(screen.getByText("Foundations bulk settings"));
-    await user.click(screen.getByRole("button", { name: "Set Foundations to Need guidance" }));
+    await user.click(screen.getByText("Product bulk settings"));
+    await user.click(screen.getByRole("button", { name: "Set Product to Need guidance" }));
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(screen.getByRole("button", { name: "Use first research" }));
     expect(screen.getAllByRole("radio", { name: "Need guidance", checked: true })).toHaveLength(2);
@@ -43,218 +67,135 @@ describe("SetupFlow", () => {
     await user.click(screen.getByRole("button", { name: "Use second research" }));
     expect(screen.queryAllByRole("radio", { name: "Need guidance", checked: true })).toHaveLength(0);
   });
-  it("offers the research slot only to eligible signed-in custom roles", async () => {
-    const user = userEvent.setup();
-    const renderResearch = vi.fn(({ role }) => <button>Research {role}</button>);
-    render(<SetupFlow onComplete={vi.fn()} signedIn researchEligible renderResearch={renderResearch} />);
-    expect(renderResearch).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("Custom role"), "Data Product Manager");
-    expect(screen.getByRole("button", { name: "Research Data Product Manager" })).toBeInTheDocument();
-    expect(screen.queryByText(/A full skills assessment and adaptive schedule require/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Continue directly for a basic path allocated by available time/)).toBeInTheDocument();
+
+  it("keeps recovery controls available while new research is unavailable", async () => {
+    render(<SetupFlow researchRecoveryAvailable renderResearch={() => <button>Check previous research</button>} />);
+    await userEvent.type(screen.getByLabelText("Custom role"), "Data Product Manager");
+    expect(screen.getByRole("button", { name: "Check previous research" })).toBeVisible();
+    expectNoShortcut();
   });
-  it("keeps the research slot visible during recovery without inviting new research", async () => {
-    const user = userEvent.setup();
-    const renderResearch = vi.fn(() => <button>Research controls</button>);
-    render(<SetupFlow onComplete={vi.fn()} signedIn researchRecoveryAvailable renderResearch={renderResearch} />);
 
-    await user.type(screen.getByLabelText("Custom role"), "Data Product Manager");
-
-    expect(screen.getByRole("button", { name: "Research controls" })).toBeInTheDocument();
-    expect(screen.queryByText(/Research this role for/)).not.toBeInTheDocument();
-    expect(screen.getByText("New research is temporarily unavailable. Continue for a basic path allocated by available time.")).toBeInTheDocument();
-  });
-  async function reachWeeklyStep(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-  }
-
-  async function reachTargetWeeksStep(user: ReturnType<typeof userEvent.setup>) {
-    await reachWeeklyStep(user);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-  }
-
-  it("moves focus to each new question without suppressing browser scrolling", async () => {
+  it("focuses the assessment heading and restores the role input on Back", async () => {
     const user = userEvent.setup();
     const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
-    render(<SetupFlow onComplete={vi.fn()} />);
-
-    const firstQuestion = screen.getByRole("heading", { level: 1 });
-    expect(firstQuestion.closest("section")).not.toHaveAttribute("aria-live");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-
-    const secondQuestion = screen.getByRole("heading", { level: 1 });
-    expect(secondQuestion).not.toBe(firstQuestion);
-    expect(secondQuestion).toHaveFocus();
-    const questionFocusCall = focusSpy.mock.contexts.findIndex((context) => context === secondQuestion);
-    expect(questionFocusCall).toBeGreaterThanOrEqual(0);
-    expect(focusSpy.mock.calls[questionFocusCall]).toEqual([]);
-    focusSpy.mockRestore();
-  });
-
-  it("submits the flagship setup answers", async () => {
-    const user = userEvent.setup();
-    const onComplete = vi.fn();
-    render(<SetupFlow onComplete={onComplete} />);
-
-    await user.click(screen.getByRole("button", { name: "AI-Native Full-Stack Engineer" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Beginner" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.clear(screen.getByLabelText("Minutes per week"));
-    await user.type(screen.getByLabelText("Minutes per week"), "420");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.clear(screen.getByLabelText("Target weeks"));
-    await user.type(screen.getByLabelText("Target weeks"), "18");
-    await user.click(screen.getByRole("button", { name: "Create path" }));
-
-    expect(onComplete).toHaveBeenCalledWith({
-      roleId: "ai-native-full-stack-engineer",
-      level: "beginner",
-      weeklyMinutes: 420,
-      targetWeeks: 18,
-    });
-  });
-
-  it("submits an arbitrary custom role", async () => {
-    const user = userEvent.setup();
-    const onComplete = vi.fn();
-    render(<SetupFlow onComplete={onComplete} />);
-
-    await user.type(screen.getByLabelText("Custom role"), "数据产品经理");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Beginner" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Create path" }));
-
-    expect(onComplete).toHaveBeenCalledWith({
-      roleId: "数据产品经理",
-      level: "beginner",
-      weeklyMinutes: 420,
-      targetWeeks: 18,
-    });
-  });
-
-  it("discloses the legacy custom-role path and never instantiates adaptive planning", async () => {
-    const user = userEvent.setup();
-    const renderAdaptive = vi.fn(() => <p>Adaptive workspace</p>);
-    render(<SetupFlow onComplete={vi.fn()} renderAdaptive={renderAdaptive} />);
-    await user.type(screen.getByLabelText("Custom role"), "数据产品经理");
-    expect(screen.getByText("A full skills assessment and adaptive schedule require a curated role blueprint or available research. This role will use a basic path allocated by available time.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(renderAdaptive).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { name: "What is your current experience level?" })).toBeInTheDocument();
-  });
-
-  it("instantiates adaptive planning only after the reviewed flagship is confirmed", async () => {
-    const user = userEvent.setup();
-    const renderAdaptive = vi.fn(() => <p>Adaptive workspace</p>);
-    render(<SetupFlow onComplete={vi.fn()} renderAdaptive={renderAdaptive} />);
-    expect(renderAdaptive).not.toHaveBeenCalled();
-    expect(screen.getByText("01 / 04")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(renderAdaptive).toHaveBeenCalled();
-    expect(screen.getByText("Adaptive workspace")).toBeInTheDocument();
-  });
-
-  it("owns the common Role stage and preserves adaptive answers across Role changes", async () => {
-    const user = userEvent.setup();
-    render(<SetupFlow onComplete={vi.fn()} renderAdaptive={({ active, onBackToRole }) => <AdaptiveSetupFlow active={active} blueprint={flagshipBlueprint} createMutationId={() => "mutation"} generate={vi.fn()} navigate={vi.fn()} now={() => new Date("2026-08-14T02:00:00.000Z")} onBackToRole={onBackToRole} registry={flagshipUnitRegistry} timeZone="Asia/Shanghai" />} />);
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByText("02 / 04 · Experience")).toBeInTheDocument();
-    await user.click(screen.getByText("Foundations bulk settings"));
-    await user.click(screen.getByRole("button", { name: "Set Foundations to Need guidance" }));
+    renderReadyResearch();
+    const question = screen.getByRole("heading", { level: 1 });
+    expect(question.closest("section")).not.toHaveAttribute("aria-live");
+    await user.click(screen.getByRole("button", { name: "Use research results" }));
+    const assessment = screen.getByRole("heading", { name: "Assess your current skills." });
+    expect(assessment).toHaveFocus();
+    const focus = focusSpy.mock.contexts.findIndex(context => context === assessment);
+    expect(focus).toBeGreaterThanOrEqual(0);
+    expect(focusSpy.mock.calls[focus]).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByLabelText("Custom role")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "What role or field do you want to learn?" })).toHaveFocus();
-    await user.type(screen.getByLabelText("Custom role"), "数据产品经理");
-    expect(screen.getByText(/This role will use a basic path allocated by available time/)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Custom role"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("heading", { name: "Assess your current skills." })).toHaveFocus();
-    expect(screen.getAllByRole("radio", { name: "Need guidance", checked: true })).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(screen.getByLabelText("Custom role")).toHaveValue(blueprint.name);
+    expectNoShortcut();
   });
 
-  it("exposes the selected role and level to assistive technology", async () => {
+  it("submits only the reviewed research run with its audit, availability and target", async () => {
     const user = userEvent.setup();
-    const onComplete = vi.fn();
-    render(<SetupFlow onComplete={onComplete} />);
-
-    const flagship = screen.getByRole("button", { name: "AI-Native Full-Stack Engineer" });
-    expect(flagship).toHaveAttribute("aria-pressed", "true");
-
-    await user.type(screen.getByLabelText("Custom role"), "数据产品经理");
-    expect(flagship).toHaveAttribute("aria-pressed", "false");
-
-    await user.clear(screen.getByLabelText("Custom role"));
-    await user.type(screen.getByLabelText("Custom role"), " ");
-    expect(flagship).toHaveAttribute("aria-pressed", "true");
-
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("button", { name: "Beginner" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "false");
-
-    await user.click(screen.getByRole("button", { name: "Advanced" }));
-    expect(screen.getByRole("button", { name: "Beginner" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Advanced" })).toHaveAttribute("aria-pressed", "true");
-
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    const generate = vi.fn().mockResolvedValue(true);
+    const navigate = vi.fn();
+    renderReadyResearch(generate, navigate);
+    await user.click(screen.getByRole("button", { name: "Use research results" }));
+    const skill = within(screen.getByRole("group", { name: "Data modeling self-assessment" }));
+    expect(skill.getByRole("radio", { name: "Not started" })).toBeChecked();
+    await user.click(skill.getByRole("radio", { name: "Independent" }));
+    expect(skill.getByRole("radio", { name: "Independent" })).toBeChecked();
+    await advance(user);
+    fireEvent.change(screen.getByLabelText("Available minutes per week"), { target: { value: "600" } });
+    await advance(user);
+    fireEvent.change(screen.getByLabelText("Target weeks"), { target: { value: "26" } });
     await user.click(screen.getByRole("button", { name: "Create path" }));
-    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ roleId: "ai-native-full-stack-engineer" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/path?created=1"));
+    expect(generate).toHaveBeenCalledOnce();
+    expect(generate.mock.calls[0][0]).toMatchObject({
+      source, audit: { blueprintId: blueprint.id, answers: expect.arrayContaining([
+        expect.objectContaining({ skillId: "data-modeling", level: "independent" }),
+      ]) }, availability: { weeklyMinutes: 600 }, target: { targetWeeks: 26 },
+    });
   });
 
-  it("blocks invalid weekly minutes and accepts both boundaries", async () => {
+  it.each([true, false])("requires research for a custom role even on Enter with eligibility %s", async eligible => {
     const user = userEvent.setup();
-    render(<SetupFlow onComplete={vi.fn()} />);
-    await reachWeeklyStep(user);
-    const weekly = screen.getByLabelText("Minutes per week");
-    const continueButton = screen.getByRole("button", { name: "Continue" });
+    const renderAdaptive = vi.fn(() => <p>Adaptive workspace</p>);
+    const retry = vi.fn();
+    render(<SetupFlow researchEligible={eligible} renderAdaptive={renderAdaptive}
+      renderResearch={({ role }) => <button>Research {role}</button>} onRetryResearchAvailability={retry} />);
+    await user.type(screen.getByLabelText("Custom role"), "数据产品经理{Enter}");
+    expectNoShortcut();
+    expect(renderAdaptive).not.toHaveBeenCalled();
+    if (eligible) {
+      expect(screen.getByRole("button", { name: "Research 数据产品经理" })).toBeVisible();
+    } else {
+      expect(screen.getByText(/Role research is temporarily unavailable/)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Check research availability again" }));
+      expect(retry).toHaveBeenCalledOnce();
+      expect(screen.getByLabelText("Custom role")).toHaveValue("数据产品经理");
+      expectNoShortcut();
+    }
+  });
 
+  it("keeps an empty or cleared role at the first step without a default course", async () => {
+    const user = userEvent.setup();
+    const renderAdaptive = vi.fn(() => <p>Assessment</p>);
+    render(<SetupFlow researchEligible renderAdaptive={renderAdaptive} renderResearch={({ role }) => <button>Research {role}</button>} />);
+    const input = screen.getByLabelText("Custom role");
+    expect(input).toHaveValue("");
+    expectNoShortcut();
+    await user.type(input, "Designer");
+    expect(screen.getByRole("button", { name: "Research Designer" })).toBeVisible();
+    await user.clear(input);
+    await user.type(input, "  {Enter}");
+    expect(screen.queryByRole("button", { name: /^Research/ })).not.toBeInTheDocument();
+    expectNoShortcut();
+    expect(renderAdaptive).not.toHaveBeenCalled();
+  });
+
+  it("blocks invalid weekly minutes and accepts both boundaries in the adaptive schedule", async () => {
+    const user = userEvent.setup();
+    renderReadyResearch();
+    await user.click(screen.getByRole("button", { name: "Use research results" }));
+    await advance(user);
+    const weekly = screen.getByLabelText("Available minutes per week");
+    const submit = screen.getByRole("button", { name: "Continue" });
     for (const value of ["", "29", "2401"]) {
-      await user.clear(weekly);
-      if (value) await user.type(weekly, value);
-      expect(weekly).toHaveAttribute("aria-invalid", "true");
-      expect(weekly).toHaveAttribute("aria-describedby", "weekly-minutes-error");
-      expect(screen.getByRole("alert")).toHaveTextContent("30 to 2400");
-      expect(continueButton).toBeDisabled();
-      await user.click(continueButton);
+      fireEvent.change(weekly, { target: { value } });
+      expect(screen.getByText(/Weekly time must be a whole number from 30 to 2400/)).toBeVisible();
+      expect(submit).toBeDisabled();
+      await user.click(submit);
       expect(screen.queryByLabelText("Target weeks")).not.toBeInTheDocument();
     }
-
     for (const value of ["30", "2400"]) {
-      await user.clear(weekly);
-      await user.type(weekly, value);
-      expect(weekly).toHaveAttribute("aria-invalid", "false");
-      expect(continueButton).toBeEnabled();
+      fireEvent.change(weekly, { target: { value } });
+      expect(submit).toBeEnabled();
     }
   });
 
-  it("blocks invalid target weeks and accepts both boundaries", async () => {
+  it("blocks invalid target weeks and accepts both boundaries during adaptive confirmation", async () => {
     const user = userEvent.setup();
-    const onComplete = vi.fn();
-    render(<SetupFlow onComplete={onComplete} />);
-    await reachTargetWeeksStep(user);
-    const targetWeeks = screen.getByLabelText("Target weeks");
-    const buildButton = screen.getByRole("button", { name: "Create path" });
-
+    const generate = vi.fn();
+    renderReadyResearch(generate);
+    await user.click(screen.getByRole("button", { name: "Use research results" }));
+    await advance(user, 2);
+    const weeks = screen.getByLabelText("Target weeks");
+    const submit = screen.getByRole("button", { name: "Create path" });
     for (const value of ["", "3", "53"]) {
-      await user.clear(targetWeeks);
-      if (value) await user.type(targetWeeks, value);
-      expect(targetWeeks).toHaveAttribute("aria-invalid", "true");
-      expect(targetWeeks).toHaveAttribute("aria-describedby", "target-weeks-error");
+      fireEvent.change(weeks, { target: { value } });
+      expect(weeks).toHaveAttribute("aria-invalid", "true");
+      expect(weeks).toHaveAttribute("aria-describedby", "target-weeks-error");
       expect(screen.getByRole("alert")).toHaveTextContent("4 to 52");
-      expect(buildButton).toBeDisabled();
-      await user.click(buildButton);
-      expect(onComplete).not.toHaveBeenCalled();
+      expect(submit).toBeDisabled();
+      await user.click(submit);
+      expect(generate).not.toHaveBeenCalled();
     }
-
     for (const value of ["4", "52"]) {
-      await user.clear(targetWeeks);
-      await user.type(targetWeeks, value);
-      expect(targetWeeks).toHaveAttribute("aria-invalid", "false");
-      expect(buildButton).toBeEnabled();
+      fireEvent.change(weeks, { target: { value } });
+      expect(weeks).toHaveAttribute("aria-invalid", "false");
+      const fullScope = screen.queryByRole("radio", { name: /^Full scope/ });
+      if (fullScope) await user.click(fullScope);
+      expect(submit).toBeEnabled();
     }
   });
 });

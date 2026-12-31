@@ -31,9 +31,24 @@ export async function all(db, sql, ...bindings) {
   return (await db.prepare(sql).bind(...bindings).all()).results;
 }
 
-export async function loadRetainedMigrations() {
+// The historical recovery contract stops at 0006. Only fixtures that run today's
+// application code need the subsequent website migrations.
+const CURRENT_ONLY = [
+  ["0007_research_bridge_nonces.sql", "0a2c53031dafa8290fa95a5444de91cd589d9b8e6475da86e86472102bba8908"],
+  ["0008_research_site_executions.sql", "6e0deea44a54a3d7682ed1688827c3beab3839319fa0508a51259354a3195046"],
+  ["0009_research_site_begin_grants.sql", "4e7b91027a3936c1d6f2cfb454e7296f370913995b4cb4cea8765a1db7455908"],
+  ["0010_research_site_imports.sql", "9bf3eb34fda5be9969b421abe6c0a442d3f60aae53064a2adc94a88622e9c3f7"],
+  ["0011_research_site_bridge.sql", "bd1f562026752de0db87668e1318f2fce6130cb4be40dfb0901745005f2472d5"],
+  ["0012_account_recovery.sql", "a7abddbf098849c17e93294fc612e64003ed7d1f37c221ca1ca8219c2e73644a"],
+  ["0013_learning_agents.sql", "da1a1e762a08c4ca82c464d80e9fa04a4a93f625ac1fc6dfd436d93567134b67"],
+];
+
+export const loadRetainedMigrations = () => loadVerifiedMigrations(MIGRATIONS);
+export const loadCurrentMigrations = () => loadVerifiedMigrations([...MIGRATIONS, ...CURRENT_ONLY]);
+
+async function loadVerifiedMigrations(manifest) {
   const loaded = [];
-  for (const [filename, expectedHash] of MIGRATIONS) {
+  for (const [filename, expectedHash] of manifest) {
     const sql = normalizeSql(await readFile(resolve(root, "drizzle", filename), "utf8"));
     const actualHash = sha256(sql);
     if (actualHash !== expectedHash) throw new Error(`Migration hash mismatch: ${filename}`);

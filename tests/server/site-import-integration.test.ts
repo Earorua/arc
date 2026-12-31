@@ -96,15 +96,15 @@ function durableCounts(db: SqliteD1) {
   ].map((table) => [table, scalar(db, `SELECT count(*) value FROM ${table}`)]));
 }
 
-function cloudImport(roleId: string, migrationId: string) {
+function cloudImport(roleId: string, migrationId: string, researchRunId?: string) {
   return {
     migrationId,
     consent: true,
     conflictResolution: "reject" as const,
-    intent: "research-setup" as const,
+    ...(researchRunId && { intent: "research-setup" as const, expectedGoalId: null, researchRunId }),
     state: {
       setup: { roleId, level: "beginner" as const, weeklyMinutes: 420, targetWeeks: 18 },
-      completedUnitIds: [],
+      completedUnitIds: researchRunId ? [] : ["device-unit"],
       proofs: [],
     },
   };
@@ -192,13 +192,14 @@ async function activate(
   roleId: string,
   migrationId: string,
   prefix: string,
+  researchRunId?: string,
 ) {
   let sequence = 0;
   const cloud = new CloudService(new D1CloudRepository(db, {
     createId: () => `${prefix}-${++sequence}`,
     now: () => new Date(ORIGINAL_NOW),
   }));
-  const request = cloudImport(roleId, migrationId);
+  const request = cloudImport(roleId, migrationId, researchRunId);
   const imported = await cloud.importLocalState(ownerId, request);
   if (!imported.activeGoalId) throw new Error("Expected an active cloud goal");
   return { cloud, request, imported };
@@ -317,9 +318,9 @@ describe("native Site import activation and planning integration", () => {
       const ownerAActivation = await activate(
         f.db as unknown as D1Database,
         "owner-a",
-        packageValue.blueprint.id,
+        packageValue.blueprint.name,
         "migration-native-owner-a",
-        "cloud-owner-a",
+        "cloud-owner-a", f.identity.runId,
       );
       expect(ownerAActivation.imported).toMatchObject({ status: "imported" });
       await expect(ownerAActivation.cloud.importLocalState("owner-a", ownerAActivation.request))
@@ -329,7 +330,7 @@ describe("native Site import activation and planning integration", () => {
         });
       await expect(ownerAActivation.cloud.getWorkspace("owner-a")).resolves.toMatchObject({
         activeGoalId: ownerAActivation.imported.activeGoalId,
-        state: { setup: { roleId: packageValue.blueprint.id } },
+        state: { setup: { roleId: packageValue.blueprint.name } },
       });
 
       const ownerBActivation = await activate(
@@ -472,9 +473,9 @@ describe("native Site import activation and planning integration", () => {
       await activate(
         f.db as unknown as D1Database,
         "owner-a",
-        packageValue.blueprint.id,
+        packageValue.blueprint.name,
         "migration-native-expiry-race",
-        "cloud-expiry-race",
+        "cloud-expiry-race", f.identity.runId,
       );
 
       let commitNow = ORIGINAL_NOW;

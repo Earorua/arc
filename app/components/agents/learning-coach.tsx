@@ -63,11 +63,13 @@ function CoachGoal({ location }: { location: string }) {
   const hasAdvice = run?.status === "complete" && Boolean(run.advice);
   const pollingId = !sessionExpired && run && (run.status === "starting" || run.status === "running") ? run.id : null;
   useGenerationLeaveGuard(submitting || Boolean(pollingId));
-  const resolved = resolveWorkspacePresentation(planning);
-  const pending = resolved.kind === "adaptive" && Boolean(resolved.workspace.pendingPlanVersionId);
-  const enabled = Boolean(!sessionExpired && workspace?.enabled && workspace.authenticated && workspace.goalId && workspace.baseVersionId);
-  const stale = Boolean(run && (run.baseVersionId !== workspace?.baseVersionId || run.revision !== workspace?.revision));
-  const applied = Boolean(run && planning.workspace?.events.some(event => event.mutationId === `agent-proposal-${run.id}`));
+  // The two reads can temporarily refer to different goals after a switch.
+  const resolved = planning.sourceContext?.reference.source === "research" && workspace?.goalId
+    && planning.workspace?.goalId === workspace.goalId ? resolveWorkspacePresentation(planning) : null;
+  const pending = resolved?.kind === "adaptive" && Boolean(resolved.workspace.pendingPlanVersionId);
+  const enabled = Boolean(resolved?.kind === "adaptive" && !sessionExpired && workspace?.enabled && workspace.authenticated && workspace.goalId && workspace.baseVersionId);
+  const stale = Boolean(run && (resolved?.kind !== "adaptive" || run.baseVersionId !== workspace?.baseVersionId || run.revision !== workspace?.revision));
+  const applied = Boolean(run && resolved?.kind === "adaptive" && resolved.workspace.events.some(event => event.mutationId === `agent-proposal-${run.id}`));
 
   useEffect(() => {
     const controller = new AbortController(); lifetime.current = controller;
@@ -153,14 +155,14 @@ function CoachGoal({ location }: { location: string }) {
     finally { if (!signal?.aborted) setRefreshing(false); }
   };
   const unavailable = agents.loading ? "Loading your learning goal…" : agents.error ?? (enabled ? null : learnerAvailability(workspace?.reason));
-  const completedTaskCount = resolved.kind === "adaptive"
+  const completedTaskCount = resolved?.kind === "adaptive"
     ? new Set(resolved.workspace.events.flatMap(event => event.kind === "completed" ? [event.unitId] : [])).size
     : 0;
 
   return <main id="main-content" tabIndex={-1} className="coach-page coach-work-page">
     <section className="workspace-intro workspace-intro-with-return"><p className="eyebrow">Path tools</p><h1>Adjust learning plan</h1><p>Describe what needs to change, then review the suggestions before applying them.</p><Link className="workspace-return" href={returnTo}><span aria-hidden="true">←</span> {returnTo.split("?")[0] === "/today" ? "Back to Today" : returnTo === "/path" ? "Back to Path" : "Back to previous page"}</Link></section>
     <div className="coach-current"><span>Current learning goal</span><strong>{workspace?.goalId ? workspace.roleName : "Start with your learning goal"}</strong>
-      {resolved.kind === "adaptive" && <span className="coach-current-progress">{resolved.workspace.availability.weeklyMinutes} min/week · {completedTaskCount} {completedTaskCount === 1 ? "task" : "tasks"} complete</span>}
+      {resolved?.kind === "adaptive" && <span className="coach-current-progress">{resolved.workspace.availability.weeklyMinutes} min/week · {completedTaskCount} {completedTaskCount === 1 ? "task" : "tasks"} complete</span>}
       <Link href={workspace?.goalId ? "/setup?mode=edit&section=time" : setupHref(location)}>{workspace?.goalId ? "Edit availability ↗" : "Set a learning goal ↗"}</Link></div>
     <div className="coach-workspace">
       <details className={`coach-request-disclosure${hasAdvice ? " has-advice" : ""}`} open={!hasAdvice || requestOpenFor === run?.id} onToggle={event => { if (hasAdvice) setRequestOpenFor(event.currentTarget.open ? run!.id : null); }}>
@@ -213,7 +215,7 @@ function CoachGoal({ location }: { location: string }) {
             <p>{applied ? "This proposal is ready for plan review." : stale ? "Your progress has changed. Create a new proposal to review the changes." : "Your path changes only after you approve the proposal."}</p></div>
         </> : <div role="status"><h2 id="coach-result-title">Your proposal did not finish</h2><p>{run.error ?? "Try again later. You can keep using your current learning path."}</p></div>}
     </section>}
-    {resolved.kind === "adaptive" && resolved.workspace.pendingPlanVersionId && <PlanDiffReview
+    {resolved?.kind === "adaptive" && resolved.workspace.pendingPlanVersionId && <PlanDiffReview
       workspace={resolved.workspace} registry={resolved.registry} recovery={planning.recovery}
       onAccept={planning.accept} onDiscard={planning.discard} onSuccess={text => { setNotice(text); void agents.refresh(); }} />}
   </main>;

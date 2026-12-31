@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/manrope";
+// Keep the setup and workspace cascade in the same order as app/layout.tsx.
+import "@fontsource-variable/jost";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/fraunces/wght-italic.css";
 import "@fontsource-variable/newsreader";
+import "@fontsource-variable/newsreader/wght-italic.css";
 import "../../app/globals.css";
+import "../../app/components/agents/agents.css";
+import "../../app/components/today/today-refinement.css";
+import "../../app/components/setup/setup-refinement.css";
+import "../../app/components/workspace/workspace-refinement.css";
+import "../../app/ui-refinement.css";
+import "../../app/discovery-theme.css";
+import "../../app/experience-theme.css";
 import "./controls.css";
 import SetupPage from "../../app/setup/page";
 import PathPage from "../../app/path/page";

@@ -79,6 +79,27 @@ describe("useArcState", () => {
     await act(async () => { expect(await result.current.saveSetup(snapshot.state.setup)).toBe(true); });
     expect(readOfflineQueue()).toMatchObject([{ kind: "save-setup", payload: { setup: snapshot.state.setup } }]);
   });
+  it("binds edits and offline work to the original basic goal across an archive", async () => {
+    const snapshot = { state: createDemoState(), activeGoalId: "goal-cloud", revision: "revision-cloud" };
+    const client = fakeClient({
+      loadWorkspace: vi.fn().mockResolvedValueOnce(snapshot).mockResolvedValue({ ...snapshot, activeGoalId: "goal-next" }),
+      saveSetup: vi.fn().mockRejectedValue(new TypeError("offline")),
+    });
+    const hook = renderHook(() => useArcState({ client, useSession: signedInSession }));
+    await waitFor(() => expect(hook.result.current.source).toBe("cloud"));
+    await act(async () => { expect(await hook.result.current.saveSetup(snapshot.state.setup)).toBe(true); });
+    expect(vi.mocked(client.saveSetup).mock.calls[0]?.[4]).toBe("goal-cloud");
+    await act(async () => { expect(await hook.result.current.completeUnit(flagshipRole.today)).toBe(true); });
+    expect(readOfflineQueue().map(item => item.payload.expectedGoalId)).toEqual(["goal-cloud", "goal-cloud"]);
+    hook.unmount();
+    const next = renderHook(() => useArcState({ client, useSession: signedInSession }));
+    await waitFor(() => expect(next.result.current.source).toBe("cloud"));
+    expect(next.result.current.activeGoalId).toBe("goal-next");
+    await act(() => next.result.current.retry());
+    expect(client.replay).not.toHaveBeenCalled();
+    expect(readOfflineQueue()).toHaveLength(2);
+  });
+
   it("retains guarded local behavior for an anonymous learner", async () => {
     const local = mergeSetup(createDemoState(), {
       ...createDemoState().setup,
@@ -123,8 +144,19 @@ describe("useArcState", () => {
     );
   });
 
+  it("does not offer to turn preferences alone into a path", async () => {
+    const state = createDemoState();
+    saveDemoState(mergeSetup(state, { ...state.setup, weeklyMinutes: 300 }));
+    const client = fakeClient();
+    const { result } = renderHook(() => useArcState({ client, useSession: signedInSession }));
+    await waitFor(() => expect(result.current.source).not.toBe("restoring"));
+    expect(result.current.migration).toBe("none");
+    await act(() => result.current.importLocal());
+    expect(client.importLocal).not.toHaveBeenCalled();
+  });
+
   it("keeps one snapshot dismissed for the same user until device work changes", async () => {
-    const local = mergeSetup(createDemoState(), {
+    const local = mergeSetup(completeDemoUnit(createDemoState(), flagshipRole.today), {
       ...createDemoState().setup,
       weeklyMinutes: 300,
     });
@@ -240,7 +272,7 @@ describe("useArcState", () => {
     expect(client.completeUnit).toHaveBeenCalledTimes(1);
     expect(readOfflineQueue()).toMatchObject([{
       id: "completion-original-id",
-      payload: { mutationId: "completion-original-id" },
+      payload: { mutationId: "completion-original-id", expectedGoalId: "goal-cloud" },
     }]);
   });
 

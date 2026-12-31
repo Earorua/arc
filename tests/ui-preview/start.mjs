@@ -14,7 +14,7 @@ const aliases = new Map([
 ]);
 const server = await createServer({
   configFile: false, envFile: false, envDir: false, root, publicDir: false,
-  cacheDir: resolve(root, "work/ui-preview-cache"),
+  cacheDir: resolve(root, "node_modules/.vite/arc-ui-preview"),
   optimizeDeps: { entries: [resolve(here, "main.tsx")] },
   plugins: [{ name: "local-visual-fixtures", enforce: "pre", resolveId(source, importer) {
     if (source === "next/link" || source === "next/navigation") return resolve(root, "tests/offline-uat/browser-runtime.tsx");

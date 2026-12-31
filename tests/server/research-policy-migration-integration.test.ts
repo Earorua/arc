@@ -498,16 +498,16 @@ describe("successful Research policy migration through production services and r
         .resolves.toMatchObject({ id: run.id, state: "ready", packageId: packageValue.id });
       expect(legacyRecovery.createProvider).not.toHaveBeenCalled();
       expect(legacyRecovery.deniedFetch).not.toHaveBeenCalled();
-      const cloud = new CloudService(new D1CloudRepository(d1));
+      const cloud = new CloudService(new D1CloudRepository(d1, { now: () => new Date(controlledNow) }));
       await expect(cloud.getWorkspace(owner)).resolves.toBeNull();
       const activation = await cloud.importLocalState(owner, {
         migrationId: randomUUID(),
         consent: true,
         conflictResolution: "reject",
-        intent: "research-setup",
+        intent: "research-setup", expectedGoalId: null, researchRunId: run.id,
         state: {
           setup: {
-            roleId: packageValue.blueprint.id,
+            roleId: packageValue.blueprint.name,
             level: "beginner",
             weeklyMinutes: 420,
             targetWeeks: 18,
@@ -524,7 +524,7 @@ describe("successful Research policy migration through production services and r
       expect(activated).toMatchObject({
         activeGoalId: activation.activeGoalId,
         state: {
-          setup: { roleId: packageValue.blueprint.id, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 },
+          setup: { roleId: packageValue.blueprint.name, level: "beginner", weeklyMinutes: 420, targetWeeks: 18 },
           completedUnitIds: [],
           proofs: [],
         },
