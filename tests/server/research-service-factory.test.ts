@@ -13,7 +13,7 @@ import { readResearchPolicyConfiguration, type ResearchProductionEnvironment } f
 import { createResearchServiceFactory, readResearchProductionConfiguration } from "../../app/server/research/service-factory";
 import { createD1OperationBarrier, createResearchBridgeFixture, TEST_PRODUCTION_ENVIRONMENT } from "../helpers/research-bridge-fixture";
 import { createSiteAdmissionFixture } from "../helpers/site-admission-fixture";
-import { createResearchD1 } from "../helpers/sqlite-d1";
+import { createResearchD1, seedUser } from "../helpers/sqlite-d1";
 
 const NOW = Date.parse("2026-09-15T12:00:00.000Z");
 const input = { role: "Data Product Manager", locale: "en-US", mutationId: "factory-mutation-1" };
@@ -116,6 +116,35 @@ describe("production Research factory remote integration", () => {
     expect(s.bridgeFetch).toHaveBeenCalledTimes(admitted ? 1 : 0);
     expect(s.f.readCounts().aiBudgetReservations).toBe(admitted ? 2 : 1);
     expect(JSON.stringify(result)).not.toMatch(/example\.test|owner-a|20000000|adminMonthly/i);
+  });
+
+  it.each([
+    ["another ordinary account", "owner-b", "owner-a", { ARC_ADMIN_EMAILS: undefined, ARC_RESEARCH_UNLIMITED_ADMIN: undefined }, true],
+    ["an ordinary account with a separate verified admin", "owner-b", "owner-c", { ARC_ADMIN_EMAILS: "owner-a@example.test" }, true],
+    ["own earlier charges", "owner-b", "owner-b", { ARC_ADMIN_EMAILS: "owner-a@example.test" }, false],
+    ["read-only admin", "owner-b", "owner-b", {}, false],
+    ["designated admin", "owner-a", "owner-a", {}, true],
+    ["revoked admin", "owner-a", "owner-a", { ARC_ADMIN_EMAILS: "owner-b@example.test" }, false],
+    ["unverified admin", "owner-a", "owner-a", {}, false],
+    ["disabled admin allowance", "owner-a", "owner-a", { ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "0" }, false],
+    ["unrecognized scope", "owner-b", "owner-c", { ARC_AI_MONTHLY_BUDGET_SCOPE: "accounts" }, false],
+  ] as const)("applies the per-account month for %s", async (name, userId, earlierOwner, overrides, admitted) => {
+    const s = setup({ ...splitBudget, ARC_AI_MONTHLY_BUDGET_SCOPE: "account", ...overrides });
+    seedUser(s.f.db, "owner-c");
+    s.f.db.database.exec("UPDATE users SET email_verified=1");
+    if (name === "unverified admin") s.f.db.database.exec("UPDATE users SET email_verified=0 WHERE id='owner-a'");
+    s.setWall(NOW - 86_400_000);
+    const earlier = await s.f.createRemote(earlierOwner, { maximumMicros: 3_000_000 });
+    const held = await s.f.budget.reserveRemote(s.f.budgetCommand(earlier.execution));
+    if (!held.allowed) throw new Error("Expected a pre-change reservation");
+    await s.f.budget.settle(earlierOwner, held.reservation.id, { kind: "actual", actualMicros: 2_000_001 });
+    s.setWall(NOW);
+    const result = await s.factory.createNewCallService()!.start(userId, { ...input, role: "Another role" }, gate);
+    expect(result).toMatchObject(admitted ? { state: "queued", backgroundAccepted: true }
+      : { state: "failed", failureDetail: "site-budget-month", retryable: true });
+    expect(s.bridgeFetch).toHaveBeenCalledTimes(admitted ? 1 : 0);
+    expect(s.f.readCounts().aiBudgetReservations).toBe(admitted ? 2 : 1);
+    expect(JSON.stringify(result)).not.toMatch(/owner-[abc]|account_reserved|example\.test|20000000/);
   });
 
   it("lets only the verified pinned administrator retry after using the daily slot, with accounting intact", async () => {

@@ -161,7 +161,7 @@ describe("D1 admin Research Beta health", () => {
     expect(own.adminMonth).toEqual({ limitMicros: 20_000_000, reservedMicros: 900, settledMicros: 430,
       availableMicros: 19_998_670, resetsAt: Date.parse("2026-10-01T00:00:00Z") });
     expect(own.day.availableMicros).toBe(7670);
-    const usage = preparedQuery(db, "AS admin_reserved");
+    const usage = preparedQuery(db, "AS owner_reserved");
     const plan = db.database.prepare("EXPLAIN QUERY PLAN " + usage).all(
       DAY, MONTH, "owner-a", "owner-a@example.test", MONTH, own.month.resetsAt,
     ).map(r => r.detail).join(" ");
@@ -173,6 +173,50 @@ describe("D1 admin Research Beta health", () => {
     expect(other.month).toEqual(own.month);
     now = Date.parse("2026-10-01T00:00:00Z");
     expect((await read("owner-a")).adminMonth?.availableMicros).toBe(20_000_000);
+  });
+
+  it("reports per-account monthly balances without presenting aggregate spend as a remaining pool", async () => {
+    const db = database();
+    seedBuckets(db);
+    db.database.exec("UPDATE users SET email_verified=1");
+    db.database.exec("UPDATE ai_budget_buckets SET settled_micros=7000000 WHERE id='month-current'");
+    for (const [id, who, kind, cost] of [
+      ["a", "owner-a", "settled", 2_000_000], ["b", "owner-private", "settled", 2_500_000],
+      ["c", "owner-private", "conservative-hold", 900], ["d", "owner-private", "released", 450],
+    ] as const) {
+      insertRun(db, id, "failed", who);
+      insertReservation(db, id, id, kind, cost, kind === "settled" ? cost : 0);
+      db.database.prepare("UPDATE ai_budget_reservations SET request_id=?1 WHERE id=?2").run("request-" + id, id);
+    }
+    let now = NOW;
+    const read = async (id: string) => {
+      const get = createAdminHealthHandler({
+        requireUser: async () => ({ id, name: "Admin", email: id + "@example.test" }),
+        isVerifiedAccount: async () => true,
+        environment: { ...validResearchEnvironment, ARC_ADMIN_EMAILS: "owner-a@example.test,owner-private@example.test",
+          ARC_RESEARCH_UNLIMITED_ADMIN: JSON.stringify({ userId: "owner-a", email: "owner-a@example.test" }),
+          ARC_AI_SITE_MONTHLY_BUDGET_MICROS: "5000000", ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "20000000",
+          ARC_AI_MONTHLY_BUDGET_SCOPE: "account" },
+        repository: new D1AdminRepository(db as unknown as D1Database, () => new Date(now)),
+      });
+      const response = await get(new Request("https://arc.example/api/admin/health"));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      const body = await response.json() as { health: unknown };
+      expect(JSON.stringify(body)).not.toMatch(/owner-a|owner-private|example\.test/);
+      return adminHealthSnapshotSchema.parse(body.health).researchBudget!;
+    };
+    const admin = await read("owner-a");
+    expect(admin.month).toMatchObject({ limitMicros: 20_000_000, availableMicros: 18_000_000, reservedMicros: 0 });
+    expect(admin.perAccount).toEqual({ standardLimitMicros: 5_000_000, siteSettledMicros: 7_000_000, siteReservedMicros: 1900 });
+    expect(admin.adminMonth).toBeUndefined();
+    const other = await read("owner-private");
+    expect(other.month).toMatchObject({ limitMicros: 5_000_000, availableMicros: 2_499_100, reservedMicros: 900 });
+    expect(other.perAccount).toEqual(admin.perAccount);
+    expect(other.adminMonth).toBeUndefined();
+    expect(other.day).toEqual(admin.day);
+    now = Date.parse("2026-10-01T00:00:00Z");
+    expect((await read("owner-private")).month.availableMicros).toBe(5_000_000);
   });
 
   it("returns both site balances net of reservations and holds, with exact calendar resets", async () => {

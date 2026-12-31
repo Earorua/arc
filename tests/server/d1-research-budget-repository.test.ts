@@ -483,6 +483,60 @@ describe("D1ResearchBudgetRepository", () => {
     expect(fixture.db.database.prepare("SELECT count(*) count FROM ai_budget_buckets").get()).toEqual({ count: 0 });
   });
 
+  it("isolates ordinary synchronous monthly reservations even without an admin grant", async () => {
+    const { db } = setup();
+    const repo = new D1ResearchBudgetRepository(db as unknown as D1Database, { now: () => day + 1000, perAccount: true });
+    const policy = { dailyBudgetMicros: 3_000, monthlyBudgetMicros: 1_000 };
+    const held = allowed(await repo.reserve(command("a", policy)));
+    await repo.settle("owner-a", held.id, { kind: "unknown" });
+    expect(await repo.reserve(command("b", policy))).toEqual({ allowed: false, reason: "budget" });
+    allowed(await repo.reserve(command("c", { ...policy, ownerId: "owner-b" })));
+    await repo.settle("owner-a", held.id, { kind: "actual", actualMicros: 300 });
+    allowed(await repo.reserve(command("b", policy)));
+    expect(balances(db).every(row => row.reserved_micros === 1_400 && row.settled_micros === 300)).toBe(true);
+  });
+
+  it("gives each ordinary owner a fresh monthly limit while sharing the same daily budget", async () => {
+    const f = createSiteAdmissionFixture(); databases.push(f.db);
+    seedUser(f.db, "owner-c");
+    f.db.database.exec("UPDATE users SET email_verified=1");
+    let now = Date.parse("2026-09-28T12:00:00Z");
+    const repo = new D1ResearchBudgetRepository(f.db as unknown as D1Database, {
+      now: () => now, perAccount: true, monthlyAdmin: { userId: "owner-a", email: "owner-a@example.test", limitMicros: 20_000_000 },
+    });
+    const next = async (owner: string) => {
+      f.setAppNow(now); f.setSqlNow(now);
+      const cmd = f.remoteCommand(owner);
+      const created = await f.research.createRemoteOrReplay({ ...cmd, configFingerprint: fingerprint(cmd.requestId),
+        policy: { ...cmd.policy, maximumMicros: 3_000_000, dailyBudgetMicros: 5_000_000, monthlyBudgetMicros: 5_000_000 } });
+      return f.budgetCommand(created.execution!);
+    };
+    const reserve = async (owner: string) => repo.reserveRemote(await next(owner));
+    const denied = (period: string) => ({ allowed: false, reason: "budget", period });
+    const b = allowed(await reserve("owner-b"));
+    expect(await reserve("owner-c")).toEqual(denied("day"));
+    expect(await reserve("owner-b")).toEqual(denied("both"));
+    await repo.settle("owner-b", b.id, { kind: "unknown" });
+    now += 86_400_000;
+    expect(await reserve("owner-b")).toEqual(denied("month"));
+    const c = allowed(await reserve("owner-c"));
+    await repo.settle("owner-c", c.id, { kind: "actual", actualMicros: 2_000_001 });
+    expect(await reserve("owner-c")).toEqual(denied("both"));
+    now += 86_400_000;
+    expect(await reserve("owner-c")).toEqual(denied("month"));
+    await repo.settle("owner-b", b.id, { kind: "actual", actualMicros: 2_000_000 });
+    const last = await next("owner-b");
+    const pending = allowed(await repo.reserveRemote(last));
+    expect(await repo.reserveRemote(last)).toMatchObject({ allowed: true, replayed: true, providerAttemptAllowed: false });
+    await repo.settle("owner-b", pending.id, { kind: "not-charged" });
+    const calls = [await next("owner-b"), await next("owner-b")];
+    const results = await Promise.all(calls.map(c => repo.reserveRemote(c)));
+    expect(results.filter(r => r.allowed)).toHaveLength(1);
+    expect(results).toContainEqual(denied("both"));
+    now = Date.parse("2026-10-01T00:00:00Z");
+    allowed(await reserve("owner-c"));
+  });
+
   it("applies a private monthly allowance in the synchronous reservation and keeps the shared daily limit", async () => {
     const { db } = setup();
     db.database.exec("UPDATE users SET email_verified=1");
@@ -498,14 +552,14 @@ describe("D1ResearchBudgetRepository", () => {
     allowed(await repo.reserve(command("c", { ...policy, ownerId: "owner-b" })));
   });
 
-  it("charges pre-existing spend, pending work and unresolved holds to the same admin month, without falling back", async () => {
+  it.each([false, true])("charges pre-existing spend, pending work and unresolved holds to the same admin month, without falling back (per-account %s)", async (perAccount) => {
     const f = createSiteAdmissionFixture(); databases.push(f.db);
     const sql = f.db.database;
     sql.exec("UPDATE users SET email_verified=1");
     let now = Date.parse("2026-09-01T12:00:00Z");
     const advance = () => { f.setAppNow(now); f.setSqlNow(now); };
     const repo = new D1ResearchBudgetRepository(f.db as unknown as D1Database, {
-      now: () => now, monthlyAdmin: { userId: "owner-a", email: "owner-a@example.test", limitMicros: 20_000_000 },
+      now: () => now, perAccount, monthlyAdmin: { userId: "owner-a", email: "owner-a@example.test", limitMicros: 20_000_000 },
     });
     const next = async (owner = "owner-a") => {
       advance();
@@ -540,12 +594,12 @@ describe("D1ResearchBudgetRepository", () => {
     allowed(await repo.reserveRemote(await next()));
   });
 
-  it("rechecks the admin identity inside the reservation transaction", async () => {
+  it.each([false, true])("rechecks the admin identity inside the reservation transaction (per-account %s)", async (perAccount) => {
     const f = createSiteAdmissionFixture(); databases.push(f.db);
     f.db.database.exec("UPDATE users SET email_verified=1");
     const repo = new D1ResearchBudgetRepository(f.db as unknown as D1Database, {
       now: () => Date.parse("2026-09-15T12:00:00Z"),
-      monthlyAdmin: { userId: "owner-a", email: "owner-a@example.test", limitMicros: 20_000_000 },
+      perAccount, monthlyAdmin: { userId: "owner-a", email: "owner-a@example.test", limitMicros: 20_000_000 },
     });
     const { execution } = await f.createRemote("owner-a", { monthlyBudgetMicros: 2_999_999, maximumMicros: 3_000_000 });
     const batch = f.db.batch.bind(f.db);

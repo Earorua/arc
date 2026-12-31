@@ -70,7 +70,7 @@ function mapReservation(input: unknown): BudgetReservation {
   return { id: row.id, ownerId: row.owner_id, runId: row.run_id, requestId: row.request_id, dayBucketId: row.day_bucket_id, monthBucketId: row.month_bucket_id, maximumMicros: row.maximum_reserved_micros, settledMicros: row.settled_micros, status: row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
-type BudgetOptions = { now: () => number; createId: () => string; monthlyAdmin?: MonthlyAdmin | null };
+type BudgetOptions = { now: () => number; createId: () => string; monthlyAdmin?: MonthlyAdmin | null; perAccount?: boolean };
 
 /** Internal currency accounting only. Owners and run/request IDs come from trusted orchestration. */
 export class D1ResearchBudgetRepository implements ResearchBudgetRepository, RemoteResearchBudgetRepository {
@@ -138,7 +138,8 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
       if (existing) { await this.assertSynchronousRun(command); return this.replay(existing, command); }
       await this.assertRun(command, now);
       const period = periods(now);
-      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, periodEnds(period).month, false);
+      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, periodEnds(period).month, false,
+        this.options.perAccount ? command.ownerId : undefined);
       for (const [kind, start] of Object.entries(period)) {
         const row = await this.db.prepare("SELECT * FROM ai_budget_buckets WHERE scope='site' AND period_kind=?1 AND period_start=?2").bind(kind, start).first();
         if (row && mapBucket(row).version === MAX) unavailable();
@@ -196,7 +197,8 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
           AND ${open}
         ON CONFLICT(scope,period_kind,period_start) DO NOTHING
       `).bind(parse(identifier, this.options.createId()), kind, start, command.ownerId, command.runId, command.requestId, command.jobId, command.requestHash, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.maximumMicros, command.expiresAt, end);
-      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, ends.month, true);
+      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, ends.month, true,
+        this.options.perAccount ? command.ownerId : undefined);
       const insertOpen = siteOpenAdmissionSql({ ownerSql: "?10", runSql: "?3", requestSql: "?2", jobSql: "?11", hashSql: "?12" });
       const insert = this.db.prepare(`
         INSERT INTO ai_budget_reservations(id,request_id,run_id,day_bucket_id,month_bucket_id,maximum_reserved_micros,settled_micros,status,expires_at,created_at,updated_at)

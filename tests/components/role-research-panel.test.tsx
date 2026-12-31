@@ -29,6 +29,7 @@ describe("RoleResearchPanel", () => {
       requestId: "request-safe", run: { ...identity, state: "failed", retryable: true, failureCategory, failureDetail },
     })} />);
     expect(screen.getByRole("alert")).toHaveTextContent(expected);
+    if (failureDetail === "site-budget-both") expect(screen.getByRole("alert")).toHaveTextContent(/shared daily.*your account/i);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/temporarily unavailable|OpenRouter|\$|D1|workflow/i);
     expect(screen.getByText(/request-safe/)).not.toBeVisible();
     await userEvent.setup().click(screen.getByText("Details", { selector: "summary" }));

@@ -46,7 +46,7 @@ const failureDetailCopy: Record<NonNullable<Extract<ResearchRunPublicView, { sta
   "site-budget": "Arc couldn’t reserve enough of the site’s research budget. Research didn’t start. You can retry or use the curated path.",
   "site-budget-day": "The site’s daily Research budget couldn’t cover this request. Research didn’t start. Try again when funds are released or after the daily reset at 00:00 UTC.",
   "site-budget-month": "The monthly Research budget for this account couldn’t cover this request. Research didn’t start. Try again when funds are released or after the reset on the first day of the month at 00:00 UTC.",
-  "site-budget-both": "The daily and monthly Research budgets for this request are both too low. Research didn’t start. Both balances must recover before you retry. The daily budget resets at 00:00 UTC and the monthly budget resets on the first day of the month at 00:00 UTC.",
+  "site-budget-both": "The daily and monthly Research budgets for this request are both too low. Research didn’t start. Both the shared daily budget and your account’s monthly balance must recover before you retry. The daily budget resets at 00:00 UTC and the monthly budget resets on the first day of the month at 00:00 UTC.",
   "start-interrupted": "Setup was interrupted before research began. Wait a minute and try again, or use the curated path.",
   "start-blocked": "Research stopped during startup checks. Arc didn’t record which check failed. Try again later or use the curated path.",
 };

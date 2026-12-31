@@ -12,7 +12,7 @@ import {
   type AdminRepository,
 } from "../../../server/admin/repository";
 import { requireArcUser, UnauthenticatedError, type ArcUser } from "../../../server/auth/session";
-import { readMonthlyAdmin } from "../../../server/research/monthly-allowance";
+import { monthlyBudgetOptions } from "../../../server/research/monthly-allowance";
 import { parseResearchBudgetEnvironment } from "../../../server/research/budget";
 import { apiError, apiJson } from "../../../server/http/api-response";
 
@@ -36,9 +36,11 @@ export function createAdminHealthHandler(deps: AdminHealthRouteDependencies) {
         || !await deps.isVerifiedAccount(user.id, email)) {
         return apiError("FORBIDDEN", "This Arc account cannot access operations.", 403, requestId);
       }
-      const monthlyAdmin = readMonthlyAdmin(deps.environment);
+      const { monthlyAdmin, perAccount } = monthlyBudgetOptions(deps.environment);
       const health = adminHealthSnapshotSchema.parse(
-        await deps.repository.getHealthSnapshot(parseResearchBudgetEnvironment(deps.environment), monthlyAdmin),
+        await deps.repository.getHealthSnapshot(
+          parseResearchBudgetEnvironment(deps.environment), monthlyAdmin, perAccount ? user.id : undefined,
+        ),
       );
       // Only the authenticated holder may see their individual monthly activity.
       const showPersonal = pinned && monthlyAdmin?.userId === user.id;

@@ -30,9 +30,9 @@ function BudgetTime({ at, local = false }: { at: number; local?: boolean }) {
 
 function ResearchBudget({ budget }: { budget: NonNullable<AdminHealthSnapshot["researchBudget"]> }) {
   const periods = [
-    { name: budget.adminMonth ? "Shared daily" : "Daily", period: budget.day },
+    { name: budget.adminMonth || budget.perAccount ? "Shared daily" : "Daily", period: budget.day },
     ...(budget.adminMonth ? [{ name: "Your monthly", period: budget.adminMonth }] : []),
-    { name: budget.adminMonth ? "Standard monthly" : "Monthly", period: budget.month },
+    { name: budget.perAccount ? "Your monthly" : budget.adminMonth ? "Standard monthly" : "Monthly", period: budget.month },
   ];
   return (
     <section className="admin-budget" aria-labelledby="research-budget">
@@ -60,6 +60,16 @@ function ResearchBudget({ budget }: { budget: NonNullable<AdminHealthSnapshot["r
             </article>
           );
         })}
+        {budget.perAccount && (
+          <article>
+            <h3>Standard monthly limit</h3>
+            <p className="admin-budget-amount">
+              <strong>{dollars(budget.perAccount.standardLimitMicros)}</strong> per account
+            </p>
+            <p>Each standard account has its own monthly allowance.</p>
+            <p>Site total this month · {dollars(budget.perAccount.siteSettledMicros)} spent · {dollars(budget.perAccount.siteReservedMicros)} reserved</p>
+          </article>
+        )}
       </div>
     </section>
   );

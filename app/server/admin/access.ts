@@ -4,6 +4,7 @@ export type AdminAccessEnvironment = {
   ARC_ADMIN_EMAILS?: string;
   ARC_RESEARCH_UNLIMITED_ADMIN?: string;
   ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS?: string;
+  ARC_AI_MONTHLY_BUDGET_SCOPE?: string;
 };
 
 export type UnlimitedResearchAdmin = Readonly<{ userId: string; email: string }>;

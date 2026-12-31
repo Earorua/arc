@@ -3,7 +3,7 @@ import { D1AiRunSink } from "../ai/d1-run-recorder";
 import { D1EntitlementRepository } from "../entitlements/d1-entitlement-repository";
 import { createSiteBridgeHandler } from "../http/research-bridge-routes";
 import type { SiteBridgeOperations } from "./site-bridge-operations";
-import { readMonthlyAdmin } from "./monthly-allowance";
+import { monthlyBudgetOptions } from "./monthly-allowance";
 import { D1ResearchBudgetRepository } from "./d1-budget-repository";
 import { D1ResearchRepository } from "./d1-repository";
 import { D1SiteBeginRepository } from "./d1-site-begin-repository";
@@ -85,7 +85,7 @@ export function createSiteBridgeOperations(db: D1Database, guard: () => void,
   const executions = new D1SiteExecutionRepository(guarded, research);
   const begin = new D1SiteBeginRepository(guarded, research, executions);
   const entitlements = new D1EntitlementRepository(guarded, { ...options, unlimitedAdmin: readUnlimitedResearchAdmin(access) });
-  const budget = new D1ResearchBudgetRepository(guarded, { ...options, monthlyAdmin: readMonthlyAdmin(access) });
+  const budget = new D1ResearchBudgetRepository(guarded, { ...options, ...monthlyBudgetOptions(access) });
   const bridge = new D1SiteBridgeRepository(guarded, research, executions);
   const importJournal = new D1SiteImportRepository(guarded, research, executions);
   const publication = new D1SiteImportPublication(guarded, research, executions);

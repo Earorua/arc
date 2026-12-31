@@ -79,6 +79,11 @@ export const adminHealthSnapshotSchema = z.object({
     day: budgetPeriodSchema,
     month: budgetPeriodSchema,
     adminMonth: budgetPeriodSchema.optional(),
+    perAccount: z.object({
+      standardLimitMicros: boundedIntegerSchema.positive(),
+      siteSettledMicros: boundedIntegerSchema,
+      siteReservedMicros: boundedIntegerSchema,
+    }).strict().optional(),
   }).strict().optional(),
   migrations: z.object({
     pending: boundedIntegerSchema,
@@ -96,5 +101,5 @@ export const adminHealthSnapshotSchema = z.object({
 export type AdminHealthSnapshot = z.infer<typeof adminHealthSnapshotSchema>;
 
 export interface AdminRepository {
-  getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null): Promise<AdminHealthSnapshot>;
+  getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null, accountId?: string): Promise<AdminHealthSnapshot>;
 }

@@ -36,6 +36,7 @@ declare namespace Cloudflare {
     ARC_AI_SITE_DAILY_BUDGET_MICROS?: string;
     ARC_AI_SITE_MONTHLY_BUDGET_MICROS?: string;
     ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS?: string;
+    ARC_AI_MONTHLY_BUDGET_SCOPE?: string;
     ARC_AI_RESEARCH_MAX_COST_MICROS?: string;
     ARC_AI_REPAIR_MAX_COST_MICROS?: string;
     ARC_AI_IP_HASH_SALT?: string;

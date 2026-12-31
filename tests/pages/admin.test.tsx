@@ -50,6 +50,19 @@ describe("Arc admin health view", () => {
     expect(container).toHaveTextContent(/shared daily/i);
   });
 
+  it("shows a per-account limit and total spend without a shared monthly balance or false low-balance warning", () => {
+    const base = { limitMicros: 5_000_000, settledMicros: 1_000_000, reservedMicros: 0, availableMicros: 4_000_000, resetsAt: 123456 };
+    const { container } = render(<AdminHealthView unlimitedDailyResearch snapshot={{ ...snapshot,
+      researchBudget: { maximumMicros: 3_000_000, asOf: 1234, day: base,
+        month: { ...base, limitMicros: 20_000_000, availableMicros: 19_000_000 },
+        perAccount: { standardLimitMicros: 5_000_000, siteSettledMicros: 9_250_000, siteReservedMicros: 3_000_000 } } }} />);
+    expect(container).toHaveTextContent(/Your monthly balance.*\$19\.00.*\$20\.00/);
+    expect(container).toHaveTextContent(/Standard monthly limit.*\$5\.00 per account/);
+    expect(container).toHaveTextContent(/Site total.*\$9\.25 spent.*\$3\.00 reserved/i);
+    expect(container).not.toHaveTextContent(/Standard monthly balance|share the standard monthly|budget is below/i);
+    expect(container).toHaveTextContent(/Shared daily balance/);
+  });
+
   it("shows exact spendable balances and UTC resets with a single per-run ceiling", () => {
     const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchBudget: {
       maximumMicros: 3_000_000, asOf: Date.parse("2026-12-30T12:00:00Z"),

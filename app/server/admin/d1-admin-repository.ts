@@ -16,7 +16,7 @@ type ResearchExposureRow = { status: unknown; total_micros: unknown; invalid_row
 type ResearchBalanceRow = {
   settled_micros: unknown; day_reserved: unknown;
   month_settled: unknown; month_reserved: unknown;
-  verified?: number; admin_settled?: unknown; admin_reserved?: unknown;
+  verified?: number; owner_settled?: unknown; owner_reserved?: unknown;
 };
 type MigrationRow = { pending: number; failed_24h: number; completed_24h: number };
 type FailureRow = {
@@ -43,6 +43,36 @@ function budgetPeriod(limitMicros: number, settled: unknown, reserved: unknown, 
   const reservedMicros = requiredCount(reserved);
   const availableMicros = Math.max(0, limitMicros - settledMicros - reservedMicros);
   return { limitMicros, settledMicros, reservedMicros, availableMicros, resetsAt };
+}
+
+function monthlyBalances(limits: ResearchBudgetLimits, balances: ResearchBalanceRow, resetsAt: number,
+  monthlyAdmin?: MonthlyAdmin | null, accountId?: string) {
+  const settled = requiredCount(balances.month_settled);
+  const reserved = requiredCount(balances.month_reserved);
+  const eligible = monthlyAdmin && balances.verified === 1 ? monthlyAdmin : null;
+  if (accountId !== undefined) {
+    const month = budgetPeriod(eligible?.limitMicros ?? limits.monthlyBudgetMicros,
+      balances.owner_settled, balances.owner_reserved, resetsAt);
+    if (month.settledMicros > settled || month.reservedMicros > reserved) {
+      throw new Error("Admin health aggregate is unavailable.");
+    }
+    return {
+      month,
+      perAccount: {
+        standardLimitMicros: limits.monthlyBudgetMicros,
+        siteSettledMicros: settled,
+        siteReservedMicros: reserved,
+      },
+    };
+  }
+  const personal = eligible
+    ? budgetPeriod(eligible.limitMicros, balances.owner_settled, balances.owner_reserved, resetsAt)
+    : undefined;
+  return {
+    month: budgetPeriod(limits.monthlyBudgetMicros,
+      settled - (personal?.settledMicros ?? 0), reserved - (personal?.reservedMicros ?? 0), resetsAt),
+    ...(personal && { adminMonth: personal }),
+  };
 }
 
 const researchStates = ["queued", "researching", "validating", "ready", "needs-review", "failed"] as const;
@@ -93,14 +123,14 @@ export class D1AdminRepository implements AdminRepository {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null): Promise<AdminHealthSnapshot> {
+  async getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null, accountId?: string): Promise<AdminHealthSnapshot> {
     const nowMs = this.now().getTime();
     const period = researchBudgetPeriods(nowMs);
     const reset = researchBudgetResets(period);
     const today = period.day;
     const tomorrow = reset.day;
     const since24h = nowMs - 24 * 60 * 60 * 1000;
-    const usage = monthlyAdmin ? monthlyUsageSql(monthlyAdmin, period.month, reset.month, 3) : null;
+    const usage = monthlyUsageSql(monthlyAdmin, period.month, reset.month, 3, accountId);
 
     const [flag, ai, budget, researchStateResult, researchExposureResult, balances, migrations, failureResult, researchQuality] = await Promise.all([
       this.db.prepare(`
@@ -197,9 +227,6 @@ export class D1AdminRepository implements AdminRepository {
       code: row.result_code,
       occurredAt: new Date(row.occurred_at).toISOString(),
     }));
-    const personal = monthlyAdmin && balances?.verified === 1
-      ? budgetPeriod(monthlyAdmin.limitMicros, balances.admin_settled, balances.admin_reserved, reset.month)
-      : undefined;
     return adminHealthSnapshotSchema.parse({
       service: migrationSnapshot.failed24h > 0 || failures.length > 0 ? "degraded" : "ok",
       ai: {
@@ -219,10 +246,7 @@ export class D1AdminRepository implements AdminRepository {
           asOf: nowMs,
           maximumMicros: limits.maximumMicros,
           day: budgetPeriod(limits.dailyBudgetMicros, balances.settled_micros, balances.day_reserved, reset.day),
-          month: budgetPeriod(limits.monthlyBudgetMicros,
-            requiredCount(balances.month_settled) - (personal?.settledMicros ?? 0),
-            requiredCount(balances.month_reserved) - (personal?.reservedMicros ?? 0), reset.month),
-          ...(personal && { adminMonth: personal }),
+          ...monthlyBalances(limits, balances, reset.month, monthlyAdmin, accountId),
         },
       }),
       migrations: migrationSnapshot,
