@@ -1,4 +1,5 @@
 import { plannerAdviceSchema, type AgentKind, type AgentRunStatus, type PublicAgentRun } from "../../contracts/agents";
+import type { PinnedAdmin } from "../admin/access";
 import type { AgentUsage } from "./openrouter-provider";
 
 export type AgentReservation = {
@@ -20,26 +21,42 @@ type Row = { id: string; owner_id: string; goal_id: string; kind: AgentKind; sta
   message: string; context: string; workspace_id: string; base_version_id: string; revision: number;
   provider_id: string | null; model: string; effort: string; fingerprint: string; reserved_micros: number;
   answer: string; advice: string | null; error: string | null; created_at: number };
+
+export type TutorAllowance = PinnedAdmin & Readonly<{ limitMicros: number }>;
+
 export class D1AgentRepository implements AgentRepository {
-  constructor(private db: D1Database) {}
+  constructor(private db: D1Database, private tutorAllowance: TutorAllowance | null = null) {}
   async reserve(run: AgentReservation, limits: AgentBudgetLimits) {
     const day = Math.floor(run.createdAt / 86400000) * 86400000;
     const date = new Date(run.createdAt);
     const month = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
-    // One SQLite statement serializes admission, duplicate detection and all budget checks.
+    const grant = this.tutorAllowance;
+    // Recheck the pinned account in the same statement that admits a reservation.
+    // Its tutor runs use one daily allowance across goals and never draw from both pools.
     const result = await this.db.prepare(`INSERT OR IGNORE INTO learning_agent_runs
       (id, owner_id, goal_id, kind, status, message, context, workspace_id, base_version_id, revision,
        model, effort, fingerprint, reserved_micros, created_at, updated_at)
+      WITH eligible AS (
+        SELECT id FROM users WHERE id=?20 AND email_verified=1 AND lower(email)=?21
+      ), shared_runs AS (
+        SELECT owner_id, created_at, reserved_micros FROM learning_agent_runs
+        WHERE created_at>=?18 AND (kind<>'tutor' OR owner_id NOT IN (SELECT id FROM eligible))
+      )
       SELECT ?1, ?2, ?3, ?4, 'starting', ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14
       WHERE NOT EXISTS (SELECT 1 FROM learning_agent_runs WHERE owner_id=?2 AND goal_id=?3 AND kind=?4
         AND status IN ('starting','running'))
-      AND COALESCE((SELECT SUM(reserved_micros) FROM learning_agent_runs WHERE created_at>=?15),0)+?13<=?16
-      AND COALESCE((SELECT SUM(reserved_micros) FROM learning_agent_runs WHERE owner_id=?2 AND created_at>=?15),0)+?13<=?17
-      AND COALESCE((SELECT SUM(reserved_micros) FROM learning_agent_runs WHERE created_at>=?18),0)+?13<=?19
+      AND CASE WHEN ?4='tutor' AND ?2 IN (SELECT id FROM eligible) THEN
+        (SELECT COALESCE(SUM(reserved_micros),0) FROM learning_agent_runs
+         WHERE owner_id=?2 AND kind='tutor' AND created_at>=?15) <= ?22-?13
+      ELSE
+        (SELECT COALESCE(SUM(reserved_micros),0) FROM shared_runs WHERE created_at>=?15) <= ?16-?13
+        AND (SELECT COALESCE(SUM(reserved_micros),0) FROM shared_runs WHERE owner_id=?2 AND created_at>=?15) <= ?17-?13
+        AND (SELECT COALESCE(SUM(reserved_micros),0) FROM shared_runs) <= ?19-?13
+      END
       RETURNING id`).bind(run.id, run.ownerId, run.goalId, run.kind, run.message, run.context,
         run.workspaceId, run.baseVersionId, run.revision, run.model, run.effort, run.fingerprint,
         run.reservedMicros, run.createdAt, day, limits.siteDailyMicros, limits.userDailyMicros,
-        month, limits.siteMonthlyMicros).first();
+        month, limits.siteMonthlyMicros, grant?.userId ?? null, grant?.email ?? null, grant?.limitMicros ?? 0).first();
     return Boolean(result);
   }
   async find(ownerId: string, goalId: string, id: string) {

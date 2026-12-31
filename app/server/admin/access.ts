@@ -7,7 +7,8 @@ export type AdminAccessEnvironment = {
   ARC_AI_MONTHLY_BUDGET_SCOPE?: string;
 };
 
-export type UnlimitedResearchAdmin = Readonly<{ userId: string; email: string }>;
+export type PinnedAdmin = Readonly<{ userId: string; email: string }>;
+export type UnlimitedResearchAdmin = PinnedAdmin;
 
 export type AdminPolicy = {
   configured: boolean;
@@ -44,7 +45,10 @@ const grantSchema = z.object({
 // A read-only admin never inherits a quota exception just by joining the allowlist.
 // Keep this server-only grant separate from the public policy and job fingerprint.
 export function readUnlimitedResearchAdmin(environment: AdminAccessEnvironment): UnlimitedResearchAdmin | null {
-  const raw = environment.ARC_RESEARCH_UNLIMITED_ADMIN;
+  return readPinnedAdmin(environment, environment.ARC_RESEARCH_UNLIMITED_ADMIN);
+}
+
+export function readPinnedAdmin(environment: AdminAccessEnvironment, raw: unknown): PinnedAdmin | null {
   if (typeof raw !== "string" || !raw || raw.length > 1024) return null;
   try {
     const grant = grantSchema.safeParse(JSON.parse(raw));
