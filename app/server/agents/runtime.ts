@@ -7,7 +7,7 @@ import { OpenRouterAgentProvider } from "./openrouter-provider";
 import { D1AgentRepository } from "./repository";
 import { LearningAgentService } from "./service";
 import { createAgentHandlers } from "./http";
-import { agentConfiguration } from "./configuration";
+import { agentConfiguration, readTutorAllowance } from "./configuration";
 
 function environment() { return env as unknown as Record<string, unknown>; }
 function configuredOrigin() {
@@ -21,7 +21,8 @@ export const agentHandlers = createAgentHandlers({
   createService: () => {
     const config = agentConfiguration(environment());
     return new LearningAgentService({
-      config, planning: createProductionPlanningService(), repository: new D1AgentRepository(getD1()),
+      config, planning: createProductionPlanningService(),
+      repository: new D1AgentRepository(getD1(), readTutorAllowance(environment())),
       provider: new OpenRouterAgentProvider({ apiKey: String(environment().OPENROUTER_API_KEY ?? "").trim(), ...config }),
     });
   },

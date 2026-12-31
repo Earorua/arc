@@ -1,4 +1,14 @@
+import { readPinnedAdmin } from "../admin/access";
+import type { TutorAllowance } from "./repository";
 import type { AgentConfiguration } from "./service";
+
+// Keep the account binding out of AgentConfiguration, which is also passed to the model provider.
+export function readTutorAllowance(values: Record<string, unknown>): TutorAllowance | null {
+  const raw = values.ARC_AGENT_ADMIN_TUTOR_DAILY_BUDGET_MICROS;
+  if (typeof raw !== "string" || !/^[1-9][0-9]{0,7}$/u.test(raw) || Number(raw) > 10_000_000) return null;
+  const admin = readPinnedAdmin(values, values.ARC_AGENT_TUTOR_ADMIN);
+  return admin && { ...admin, limitMicros: Number(raw) };
+}
 
 export function agentConfiguration(values: Record<string, unknown>): AgentConfiguration {
   const amount = (key: string, fallback: number) => {

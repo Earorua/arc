@@ -36,12 +36,18 @@ Research 与学习伙伴独立：Research 在私有 Executor 中运行并已对�
 | `ARC_AGENT_SITE_DAILY_BUDGET_MICROS` | 20,000,000 |
 | `ARC_AGENT_SITE_MONTHLY_BUDGET_MICROS` | 200,000,000 |
 | `ARC_AGENT_USER_DAILY_BUDGET_MICROS` | 5,000,000 |
+| `ARC_AGENT_TUTOR_ADMIN` | 网站 Worker 的可选 Secret，JSON 对象只包含 `userId` 和 `email` |
+| `ARC_AGENT_ADMIN_TUTOR_DAILY_BUDGET_MICROS` | 指定管理员的独立答疑日额度，取值 1 至 10,000,000。缺省或 0 时关闭该例外 |
 | `ARC_AGENT_PLANNER_MAX_COST_MICROS` | 2,000,000 |
 | `ARC_AGENT_TUTOR_MAX_COST_MICROS` | 500,000 |
 | `ARC_AGENT_INPUT_MICROS_PER_TOKEN` | 13 |
 | `ARC_AGENT_OUTPUT_MICROS_PER_TOKEN` | 50 |
 
-1,000,000 micro-units = 1 美元。按 UTC 日/月统计，两个 Agent 共用额度。所有数值必须为正整数，模型名须为 OpenRouter 的 `提供商/模型` 格式；配置错误时关闭助手。两类请求都固定 `service_tier: "default"`，并设置 `provider.require_parameters: true`、`allow_fallbacks: false` 和 `max_price` 输入/输出价格上界及单请求价格 0，避免转入超出预留依据的端点。切换模型前需验证其 Responses、推理档位、结构化输出支持及价格，并同步配置输入/输出 token 价格上界。
+1,000,000 micro-units = 1 美元。按 UTC 日/月统计，两个 Agent 默认共用额度。常规额度和价格必须为正整数，模型名须为 OpenRouter 的 `提供商/模型` 格式；配置错误时关闭助手。两类请求都固定 `service_tier: "default"`，并设置 `provider.require_parameters: true`、`allow_fallbacks: false` 和 `max_price` 输入/输出价格上界及单请求价格 0，避免转入超出预留依据的端点。切换模型前需验证其 Responses、推理档位、结构化输出支持及价格，并同步配置输入/输出 token 价格上界。
+
+指定管理员的独立答疑额度需要同时配置上述 Secret 和日额度。每次预留时，服务端会核对 `ARC_ADMIN_EMAILS`、账号 ID 和数据库中已验证的邮箱。配置无效、撤销授权或身份不匹配时按常规额度处理。请勿把真实标识写入源码或客户端变量。
+
+启用后，该账号当天所有路线和讲解深度的答疑预留合并计算，包括当天已发生的预留。每日 00:00 UTC 重置。该账号的答疑单独计算，不占常规个人日额度和全站共享日、月额度，也不能在用完后借用共享额度。规划和其他账号仍受原有限制。调整或撤销授权会按当前有效身份重新归类本月预留，不改历史记录。单次预留、登录和频率限制保持不变，实际费用由模型服务按用量计算。
 
 助手预算及开关与 Research 独立，复用本站服务端的 `OPENROUTER_API_KEY`。远程 Research executor 仍使用其自身密钥配置。浏览器始终请求同源 `/api/agents/*`，服务端再调用 `https://openrouter.ai/api/v1/responses`；密钥不进入客户端或任何 `NEXT_PUBLIC_` 变量。
 
@@ -86,7 +92,7 @@ ARC_AGENT_TUTOR_MODEL=openai/gpt-6-astra
 自动测试覆盖 OpenRouter 请求参数、流式拆包、拒答/断流、取消、费用并发预留、身份隔离、本地记录读取、规划事件重放和候选确认。无需真实密钥即可运行这些测试：
 
 ```powershell
-npm run test:unit -- tests/api/agents.test.ts tests/server/agent-configuration.test.ts tests/server/agent-provider.test.ts tests/server/agent-repository.test.ts tests/server/learning-agents.test.ts tests/lib/agent-client.test.ts tests/components/agent-context.test.tsx tests/components/agent-companion.test.tsx tests/components/learning-coach.test.tsx tests/lib/planning/agent-replanned.test.ts
+npm run test:unit -- tests/api/agents.test.ts tests/server/agent-configuration.test.ts tests/server/agent-provider.test.ts tests/server/agent-repository.test.ts tests/server/agent-tutor-allowance.test.ts tests/server/learning-agents.test.ts tests/lib/agent-client.test.ts tests/components/agent-context.test.tsx tests/components/agent-companion.test.tsx tests/components/learning-coach.test.tsx tests/lib/planning/agent-replanned.test.ts
 npx tsc --noEmit --incremental false
 npm run build
 ```
