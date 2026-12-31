@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MIN_TOKENS_PER_ACTIVITY } from "./lesson-planning";
-import { courseSearch } from "./course-search";
+import { broaderQueries, courseSearch } from "./course-search";
 import type { SearchStats } from "./search-signals";
 import { providerUsageSchema, type ProviderUsage, type ResearchDraftFailure } from "../../contracts/research";
 import { KIMI_RESEARCH_EXECUTION_POLICY as profile, STAGED_RESEARCH_MAX_MICROS } from "./execution-policy";
@@ -11,7 +11,7 @@ import { candidateFromContent, parseProviderRequest, RESEARCH_SEARCH_POLICY as p
 import { buildResearchCandidateDiagnostic } from "./result-diagnostic";
 import { canonicalizePublicCitationUrl, readBoundedResearchJson, SourcePolicyError } from "./source-audit";
 import { lookupLearningPublisher, RESEARCH_SEARCH_HOSTS, STAGED_SOURCE_AUTHORITY_POLICY } from "./source-authority";
-import { authorUnits, citedMaterials, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
+import { authorUnits, citedMaterials, teachingSources, completeOutline, courseRequestSchema, DraftError, DraftSchemaError,
   LessonError, MAX_LESSON_BATCHES, LESSON_BATCH_SIZE, lessonRequestSchema, outlineRequestSchema, workedExample } from "./staged-drafts";
 
 type Stage = "search" | "outline" | "course-links" | "supplement" | "lessons" | "completion";
@@ -48,6 +48,9 @@ const durationRule = "For format=course, estimatedMinutes is the full course dur
   + "Use the cited provider's stated duration for the linked course or module only. Convert hours to minutes. "
   + "If no single duration is supported, use null. Never guess or substitute a daily budget. ";
 const retrieval = "Use courseLeads and queries only as search hints, never as evidence. "
+  + "Derive the distinct tasks, deliverables and evaluation methods for this role, then search each discipline. "
+  + "Keep the full field in view. An incidental word match is not a reason to teach another subject. "
+  + "For uncommon titles, use standard academic terms and English equivalents of local terms. "
   + "Check relevant leads via live search before expanding to other approved teaching pages. "
   + "Prefer US university open materials, then US company courses, then Chinese company courses when equally suitable. "
   + "If coverage is thin, search the broader subject, equivalent terms and hands-on exercises. "
@@ -74,7 +77,9 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + '"prerequisiteEdges":[],"stages":[{"id":"...","name":"...","weeks":1,"outcome":"...","skillIds":["..."]}],'
   + '"resources":[{"id":"ref-N","title":"...","language":"...","cost":"...","format":"...",'
   + '"sourceTier":"...","purpose":"...","estimatedMinutes":null}]}. '
-  + "Use category as a broad grouping. Keep skill names, tasks and criteria specific to this field even when no category fits exactly. "
+  + "Use category as a broad grouping. Use foundations if no category fits. Keep specific subject terms in names and criteria. "
+  + "Define distinct observable work products for the skills. Do not add software or data skills unless the work requires them. "
+  + "Use short stable ASCII keys such as skill-1 and stage-1 for IDs in any locale. Keep names in the requested language. "
   + "Define skills once in the top-level skills array. Use stages[].skillIds to reference them by ID. "
   + "List each prerequisite in prerequisiteEdges as skillId and prerequisiteSkillId. Use [] if none. "
   + "Source URLs, publishers, country, kind and notes are input evidence only. Arc resolves them by resource ID. "
@@ -85,7 +90,7 @@ const outlinePrompt = untrusted + "Design a complete role outline from the cited
   + "A resource declares one real course, lesson or reference. Include only used resources, each once. Each skill needs a relevant primary resource. "
   + durationRule
   + "If a skill lacks a cited primary, keep its verified links and leave the gap for targeted search. "
-  + "Return an empty resourceIds array if no link applies to that skill. Never invent a source to complete the outline. "
+  + "Return an empty resourceIds array if no link applies to that skill. Use resources=[] if none are suitable. Never invent a source to complete the outline. "
   + "Core skills require real primary or institutional evidence. For any paid or mixed primary, link a genuinely free alternative to the same skill. "
   + "For each skill prefer a cited, genuinely free primary when suitable. A free trial or temporary offer does not count. "
   + "For cost=paid or cost=mixed with purpose=primary, include a distinct cost=free, purpose=alternative resource ID "
@@ -102,10 +107,13 @@ const linksPrompt = untrusted + "Supply only missing main courses for the listed
   + "Use only genuine primary or institutional teaching material that covers this skill's mastery criteria. "
   + "Prefer a verified open course. Do not infer price, inflate authority or call a trial free. "
   + "Include paid or mixed courses only where hasFreeAlternative is true. Repeat identical resource metadata for a shared lesson. "
+  + "If a source has a fixedResources entry, copy its metadata exactly or omit the match. "
   + "Skip any skill without an appropriate verified match. Return an empty additions array if none match. "
   + "Do not return links, skills, stages or changes to other courses. " + STAGED_SOURCE_AUTHORITY_POLICY;
 const lessonPrompt = untrusted + "Write one substantive exercise for each assignment. Return units as an object keyed by the exact assignment keys. "
   + "Use assignments[].key as the outer key for each exercise in units. Omit skillId, kind, primaryResourceId, URLs and costs from the exercise. "
+  + "Use a deliverable natural to the discipline. Make evidence specific, including for creative or qualitative work. "
+  + "Write completionCriteria and rubric as arrays of text, even for a single item. "
   + "Use that course and the matching skill criteria. Never share one answer across keys. Teach through guided work in learn, test independent application in calibrate, "
   + "and transfer to a different problem in reinforce. Never repeat the same exercise. "
   + "Supply concrete outputs, practical tasks, measurable completion criteria and a rubric. Use short plain text. "
@@ -385,17 +393,24 @@ export async function stagedResearch(input: ProviderResearchRequest, deps: Depen
       queries: discovery.queries[0] }, requests.search);
     let sources = citedMaterials(search.annotations);
     // One shared supplemental allowance, either here or after the outline.
-    const fallback = !sources.length;
+    const fallback = !teachingSources(sources, search.annotations).length;
     firstPass.search = !fallback;
     if (fallback) {
-      const queries = discovery.queries[0]!.map(term => term + " fundamentals course exercises and syllabus");
-      search = await call("supplement", { observedAt, queries }, fallbackSearch);
+      const initial = search.annotations;
+      search = await call("supplement", { observedAt, queries: broaderQueries(request.role) }, fallbackSearch);
       if (!search.usage?.webSearchRequests) throw new DraftError("supplement-unconfirmed");
       sources = citedMaterials(search.annotations);
+      // Keep the new citation numbering, but preserve contradictory access
+      // evidence for overlapping URLs from the first search.
+      const urls = new Set(sources.map(s => s.url));
+      const repeats = initial.filter(a => urls.has(canonicalizePublicCitationUrl(a.url)));
+      if (repeats.length + search.annotations.length > 256) throw new DraftError("citation");
+      if (repeats.length) search = { ...search, annotations: [...search.annotations, ...repeats] };
     }
-    if (!sources.length) throw new DraftError("no-sources");
+    const eligible = teachingSources(sources, search.annotations);
+    if (!eligible.length) throw new DraftError("no-sources");
     const notes = readBoundedResearchJson(search.content);
-    const suggestedIds = discovery.courseLeads.flatMap(lead => sources.filter(s => s.url === lead.url).map(s => s.id));
+    const suggestedIds = discovery.courseLeads.flatMap(lead => eligible.filter(s => s.url === lead.url).map(s => s.id));
     firstPass.outline = false;
     const plan = await call("outline", { sources, notes, suggestedIds },
       generation("arc_outline", outlineRequestSchema(sources), outlinePrompt));

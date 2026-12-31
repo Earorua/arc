@@ -4,6 +4,7 @@ import { lessonFields, type ActivityCounts } from "./search-signals";
 import { researchCandidateResourceSchema, researchCandidateSchema, researchCandidateUnitStepSchema,
   researchCandidateUnitTemplateSchema, type ProviderCitationAnnotation, type ResearchCandidate, type ResearchLessonFailure,
   type ResearchCandidateUnitTemplate } from "../../contracts/research";
+import { deterministicId } from "../../lib/planning/fingerprint";
 import { validateRoleBlueprint } from "../../lib/intelligence-validation";
 import { lookupLearningPublisher } from "./source-authority";
 import { auditResearchSources, canonicalizePublicCitationUrl, hasConditionalFreeOffer, readBoundedResearchJson } from "./source-audit";
@@ -27,7 +28,7 @@ export function outlineRequestSchema(sources?: Sources) {
       resourceIds: z.array(ref).max(Math.min(resourceLimit, 32)),
     }).array().min(1).max(MAX_LESSON_BATCHES * LESSON_BATCH_SIZE / 3),
     resources: z.array(researchCandidateResourceSchema.omit({ url: true, provider: true, skillIds: true })
-      .extend({ id: ref })).min(1).max(resourceLimit),
+      .extend({ id: ref })).max(resourceLimit),
   });
 }
 // Keep parsing independent of provider enforcement. Check every returned ID
@@ -61,6 +62,15 @@ export class DraftError extends Error {
     | "missing-primary" | "outline-repair" | "supplement-unconfirmed"
     | "unverified-free-access" | "missing-free-alternative"
     | "incomplete" | ResearchLessonFailure, readonly skill?: string) { super("Research draft rejected"); }
+}
+
+function restrictedUrls(annotations: ProviderCitationAnnotation[]) {
+  return new Set(annotations.filter(a => hasConditionalFreeOffer(a.title)).map(a => canonicalizePublicCitationUrl(a.url)));
+}
+
+export function teachingSources(sources: Sources, annotations: ProviderCitationAnnotation[]) {
+  const limited = restrictedUrls(annotations);
+  return sources.filter(s => s.kind !== "official-reference" && !limited.has(s.url));
 }
 
 export function citedMaterials(annotations: ProviderCitationAnnotation[]) {
@@ -98,6 +108,58 @@ function normalizeOutlineFields(value: unknown) {
   return normalized;
 }
 
+// Only the model's internal graph labels can be normalized. Resolve every
+// reference by its exact declared spelling before assigning a safe ID.
+// External course IDs are evidence and must pass through unchanged.
+const localLabel = /^[\p{L}\p{N}]+(?:[ _-][\p{L}\p{N}]+)*$/u;
+function localId(value: unknown, prefix: string): string | undefined {
+  if (typeof value !== "string" || value.length > 256 || !localLabel.test(value)) return;
+  const slug = value.toLowerCase().replace(/[ _]/g, "-");
+  return /^[a-z0-9-]+$/.test(slug) ? slug : deterministicId(prefix, value);
+}
+
+function aliases(item: unknown, fields: readonly string[]) {
+  if (!isRecord(item)) return item;
+  const normalized = { ...item };
+  for (const field of fields) {
+    const snake = field.replace(/[A-Z]/g, c => "_" + c.toLowerCase());
+    if (!Object.hasOwn(item, snake)) continue;
+    if (Object.hasOwn(item, field)) return item;
+    normalized[field] = item[snake];
+    delete normalized[snake];
+  }
+  return normalized;
+}
+
+function normalizeGraph(value: unknown) {
+  if (!isRecord(value) || !Array.isArray(value.skills) || !Array.isArray(value.stages)
+    || !Array.isArray(value.resources) || !Array.isArray(value.prerequisiteEdges)) return value;
+  const ids = new Map<string, string>();
+  const skills = value.skills.map(raw => {
+    const skill = aliases(raw, ["masteryCriteria", "resourceIds"]);
+    if (!isRecord(skill) || typeof skill.id !== "string") return skill;
+    const id = localId(skill.id, "skill");
+    if (!id) return skill;
+    ids.set(skill.id, id);
+    return { ...skill, id };
+  });
+  // Unknown references must never match a newly assigned ID by coincidence.
+  const exact = (ref: unknown) => typeof ref === "string" ? ids.get(ref) : undefined;
+  const stages = value.stages.map(raw => {
+    const stage = aliases(raw, ["skillIds"]);
+    if (!isRecord(stage) || !Array.isArray(stage.skillIds)) return stage;
+    return { ...stage, id: localId(stage.id, "stage") ?? stage.id, skillIds: stage.skillIds.map(exact) };
+  });
+  const prerequisiteEdges = value.prerequisiteEdges.map(raw => {
+    const edge = aliases(raw, ["skillId", "prerequisiteSkillId"]);
+    if (!isRecord(edge)) return edge;
+    return { ...edge, skillId: exact(edge.skillId), prerequisiteSkillId: exact(edge.prerequisiteSkillId) };
+  });
+  const resources = value.resources.map(r => aliases(r, ["estimatedMinutes", "sourceTier"]));
+  const role = isRecord(value.role) ? { ...value.role, id: localId(value.role.id, "role") ?? value.role.id } : value.role;
+  return { ...value, role, skills, stages, prerequisiteEdges, resources };
+}
+
 // Missing properties and wrong types both produce invalid_type. Summarize
 // only the failed root and never include untrusted names or draft content.
 function outlineRootDiagnostic(value: unknown) {
@@ -124,7 +186,7 @@ function checkUniqueMembers(json: string) {
       if (json[end] !== ":") continue;
       const name = JSON.parse(token[0]) as string;
       const members = stack[stack.length - 1]!;
-      if (members.has(name)) throw new SyntaxError("Ambiguous activity field");
+      if (members.has(name)) throw new SyntaxError("Ambiguous draft field");
       members.add(name);
     }
   }
@@ -135,7 +197,7 @@ function checkUniqueMembers(json: string) {
 function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outline" | "units" | "courses"): z.output<T> {
   const json = extractResearchJson(content);
   const raw = readBoundedResearchJson(JSON.parse(json));
-  if (kind === "units") checkUniqueMembers(json);
+  checkUniqueMembers(json);
   let value = raw;
   let shape = "non-object";
   if (isRecord(raw)) {
@@ -154,7 +216,7 @@ function parseDraft<T extends z.ZodType>(content: string, schema: T, kind: "outl
       shape = keys.length === 0 ? "empty" : "object";
     }
   }
-  if (kind === "outline") value = normalizeOutlineFields(value);
+  if (kind === "outline") value = normalizeGraph(normalizeOutlineFields(value));
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new DraftSchemaError(shape, parsed.error,
     kind === "outline" ? outlineRootDiagnostic(value) : undefined);
@@ -196,6 +258,13 @@ function filterAccess(skills: Outline["skills"], resources: Outline["resources"]
 
 type Draft = z.infer<typeof outlineSchema>;
 
+// An unused citation may still need an explicit mapping. It may enter
+// the source audit with no backlinks, but cannot enter a published package
+// until the normal resource schema accepts its verified skill links.
+const draftResource = researchCandidateResourceSchema.extend({
+  skillIds: z.array(researchCandidateResourceSchema.shape.skillIds.element).max(64),
+});
+
 function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitationAnnotation[], observedAt: string) {
   const byId = new Map(sources.map(item => [item.id, item]));
   const proposed = draft.skills.map(s => ({ ...s, resourceIds: [...new Set(s.resourceIds)] }));
@@ -203,13 +272,20 @@ function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitat
     const source = byId.get(resource.id);
     if (!source) throw new DraftError("citation");
     const skillIds = proposed.filter(s => s.resourceIds.includes(resource.id)).map(s => s.id);
-    return researchCandidateResourceSchema.parse({ ...resource, provider: source.publisher, url: source.url, skillIds });
+    return draftResource.parse({ ...resource, provider: source.publisher, url: source.url, skillIds });
   });
   // Resolve and audit every proposed source first, including duplicate citation
   // titles. Only access issues can be recovered by removing redundant links.
   const audit = auditResearchSources({ ...draft, resources: resolved, evidence: [], unitTemplates: [] }, annotations, observedAt);
   if (audit.unverifiedSourceAuthority) throw new DraftError("authority");
-  const { skills, resources, accessGaps } = filterAccess(proposed, resolved, audit.unverifiedFreeResourceIds);
+  // Conditional access remains conditional even when a course is labelled
+  // as a guide. Check all canonical duplicates before accepting a free link.
+  const restricted = restrictedUrls(annotations);
+  const denied = new Set(audit.unverifiedFreeResourceIds);
+  for (const r of resolved) {
+    if (r.cost === "free" && (restricted.has(r.url) || hasConditionalFreeOffer(r.title))) denied.add(r.id);
+  }
+  const { skills, resources, accessGaps } = filterAccess(proposed, resolved, denied);
   const evidence = skills.flatMap(s => s.resourceIds.map(resourceId => ({ skillId: s.id, resourceId })))
     .map((pair, i) => ({ ...pair, id: "evidence-" + (i + 1) }));
   const ids = new Set(skills.map(s => s.id));
@@ -240,7 +316,7 @@ function checkOutline(draft: Draft, sources: Sources, annotations: ProviderCitat
 }
 
 type Gap = Pick<Outline["skills"][number], "id" | "name" | "masteryCriteria"> & { hasFreeAlternative: boolean };
-type RepairInputs = { skills: Gap[]; sources: Sources; notes: unknown };
+type RepairInputs = { skills: Gap[]; sources: Sources; notes: unknown; fixedResources?: Draft["resources"] };
 type RepairCallbacks = {
   initial?: (covered: boolean) => void;
   choose: (input: RepairInputs) => Promise<string>;
@@ -266,6 +342,10 @@ function appendCourses(draft: Draft, gaps: Outline["skills"], options: Sources, 
     if (addressed.has(skillId)) throw new DraftError("outline-repair");
     addressed.add(skillId);
     const skill = pending.get(skillId);
+    const fixed = draft.resources.find(r => r.id === resource.id);
+    if (fixed && allowed.has(resource.id) && JSON.stringify(courseSchema.parse(fixed)) !== JSON.stringify(resource)) {
+      throw new DraftError("outline-repair");
+    }
     const previous = added.get(resource.id);
     if (previous && JSON.stringify(previous) !== JSON.stringify(resource)) throw new DraftError("outline-repair");
     if (!skill || !allowed.has(resource.id)
@@ -273,7 +353,7 @@ function appendCourses(draft: Draft, gaps: Outline["skills"], options: Sources, 
       || (resource.cost !== "free" && !draft.resources.some(r => skill.resourceIds.includes(r.id)
         && r.purpose === "alternative" && r.cost === "free"))) continue;
     links.set(skillId, resource.id);
-    added.set(resource.id, resource);
+    if (!fixed) added.set(resource.id, resource);
   }
   if (additions.length && !links.size && !allowEmpty) throw new DraftError("outline-repair");
   return outlineSchema.parse({ ...draft, resources: [...draft.resources, ...added.values()],
@@ -287,7 +367,12 @@ function appendCourses(draft: Draft, gaps: Outline["skills"], options: Sources, 
 /** At most one pass over unused original courses and one search for remaining gaps. */
 export async function completeOutline(content: string, original: Sources, citations: ProviderCitationAnnotation[],
   notes: unknown, observedAt: string, repair: RepairCallbacks) {
-  let draft = parseDraft(content, outlineSchema, "outline");
+  const parsed = parseDraft(content, outlineSchema, "outline");
+  // Deduplicate identical declarations only after strict parsing. A skill
+  // assigned to distinct stages, a repeated ID or a cycle is still invalid.
+  const edges = new Map(parsed.prerequisiteEdges.map(e => [e.skillId + "/" + e.prerequisiteSkillId, e]));
+  let draft = { ...parsed, prerequisiteEdges: [...edges.values()],
+    stages: parsed.stages.map(s => ({ ...s, skillIds: [...new Set(s.skillIds)] })) };
   let annotations = citations;
   let sources = original;
   let checked = checkOutline(draft, sources, annotations, observedAt);
@@ -297,11 +382,22 @@ export async function completeOutline(content: string, original: Sources, citati
       resourceIds.includes(r.id) && r.purpose === "alternative" && r.cost === "free"),
   }));
   async function fill(options: Sources, evidence: unknown, allowEmpty = false) {
-    const used = new Set(draft.resources.map(r => r.id));
-    const limited = new Set(annotations.filter(a => hasConditionalFreeOffer(a.title)).map(a => canonicalizePublicCitationUrl(a.url)));
-    const available = options.filter(s => !used.has(s.id) && s.kind !== "official-reference" && !limited.has(s.url));
-    if (!available.length || draft.resources.length >= 50) return;
-    const patch = await repair.choose({ skills: targets(), sources: available, notes: evidence });
+    // Keep linked resources locked even if access filtering excluded them.
+    // Only a cited, previously unassigned teaching resource can be matched
+    // again, and the original metadata must be repeated exactly.
+    const linked = new Set(draft.skills.flatMap(s => s.resourceIds));
+    const fixedResources: Draft["resources"] = [];
+    const available = teachingSources(options, annotations).filter(s => {
+      if (linked.has(s.id)) return false;
+      const fixed = draft.resources.find(r => r.id === s.id);
+      if (!fixed) return draft.resources.length < 50;
+      if (!courseSchema.safeParse(fixed).success || hasConditionalFreeOffer(fixed.title)) return false;
+      fixedResources.push(fixed);
+      return true;
+    });
+    if (!available.length) return;
+    const patch = await repair.choose({ skills: targets(), sources: available, notes: evidence,
+      ...(fixedResources.length && { fixedResources }) });
     try {
       draft = appendCourses(draft, checked.gaps, available, patch, allowEmpty);
       checked = checkOutline(draft, sources, annotations, observedAt);
@@ -418,6 +514,13 @@ function normalizedFields(raw: unknown) {
     const field = spelling(name);
     if (!field || Object.hasOwn(value, field)) return { value: raw, adjusted: false };
     if (field !== name) adjusted = true;
+    // A single supplied criterion carries the same text in a one-item list.
+    // Never split prose into inferred criteria or synthesize missing evidence.
+    if ((field === "rubric" || field === "completionCriteria") && typeof input === "string") {
+      adjusted = true;
+      value[field] = [input];
+      continue;
+    }
     value[field] = input;
     if (!Array.isArray(input)) continue;
     if (field === "steps") value.steps = input.map(step => {
