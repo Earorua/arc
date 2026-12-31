@@ -13,6 +13,14 @@ import { SqliteD1 } from "../helpers/sqlite-d1";
 vi.mock("cloudflare:workers", () => ({ WorkflowEntrypoint: class {} }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+// The hourly sweep is selected by the scheduled UTC minute, independently of the test runner's clock.
+const hour = Date.UTC(2026, 0, 1, 12);
+const minute = hour + 60_000;
+const ticks = [
+  [undefined, minute, false], ["true", minute, false],
+  [undefined, hour, true], ["true", hour, true],
+] as const;
+
 function untouchedEnvironment(value: string) {
   const touched = vi.fn(() => { throw new Error("unexpected resource access"); });
   const environment = Object.defineProperties({ ARC_RESEARCH_EXECUTOR_MAINTENANCE_ENABLED: value },
@@ -27,7 +35,7 @@ describe.each([["production", productionWorker], ["smoke", smokeWorker]] as cons
     const outbound = vi.fn(() => { throw new Error("unexpected outbound request"); });
     vi.stubGlobal("fetch", outbound);
     const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
-    expect(() => entry.scheduled({ scheduledTime: Date.now() } as ScheduledController, environment, context)).not.toThrow();
+    expect(() => entry.scheduled({ scheduledTime: hour } as ScheduledController, environment, context)).not.toThrow();
     await Promise.resolve();
     expect(touched).not.toHaveBeenCalled();
     expect(context.waitUntil).not.toHaveBeenCalled();
@@ -37,14 +45,14 @@ describe.each([["production", productionWorker], ["smoke", smokeWorker]] as cons
   it.each(["FALSE", "", "secret-marker"])("rejects invalid mode %j generically before resource access", async value => {
     const { environment, touched } = untouchedEnvironment(value);
     const context = { waitUntil: vi.fn() } as unknown as ExecutionContext;
-    expect(() => entry.scheduled({ scheduledTime: Date.now() } as ScheduledController, environment, context))
+    expect(() => entry.scheduled({ scheduledTime: hour } as ScheduledController, environment, context))
       .toThrow(/^Executor maintenance configuration unavailable$/u);
     await Promise.resolve();
     expect(touched).not.toHaveBeenCalled();
     expect(context.waitUntil).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, "true"])("preserves enabled maintenance and observations for %j", async value => {
+  it.each(ticks)("preserves enabled maintenance and observations for %j at %i", async (value, scheduledTime, sweep) => {
     const db = new SqliteD1();
     for (const migration of ["0001_research_executor_jobs.sql", "0002_research_executor_results.sql",
       "0003_research_executor_maintenance.sql"]) {
@@ -54,38 +62,46 @@ describe.each([["production", productionWorker], ["smoke", smokeWorker]] as cons
     db.database.exec(readFileSync("worker/research-executor-smoke/migrations/0000_smoke_evidence.sql", "utf8"));
     db.database.prepare("UPDATE research_executor_maintenance_schedule SET generation=generation+1,lease_until=?1 WHERE singleton=1")
       .run(Date.now() + 60_000);
+    const list = vi.fn(async () => ({ objects: [] }));
     const environment = { ...TEST_BRIDGE_ENVIRONMENT, ARC_RESEARCH_EXECUTOR_MAINTENANCE_ENABLED: value,
       EXECUTOR_DB: db as unknown as D1Database,
-      EXECUTOR_RECEIPTS: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as R2Bucket,
+      EXECUTOR_RECEIPTS: { list, get: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as R2Bucket,
       RESEARCH_WORKFLOW: { create: vi.fn(), get: vi.fn() } as never,
       get OPENROUTER_API_KEY(): never { throw new Error("unexpected Provider key read"); } };
     const work: Promise<unknown>[] = [];
     try {
-      entry.scheduled({ scheduledTime: Date.now() } as ScheduledController, environment,
+      entry.scheduled({ scheduledTime } as ScheduledController, environment,
         { waitUntil: (promise: Promise<unknown>) => work.push(promise) } as unknown as ExecutionContext);
-      expect(work).toHaveLength(1);
+      await Promise.allSettled(work);
+      expect(work).toHaveLength(sweep ? 2 : 1);
+      expect(list).toHaveBeenCalledTimes(sweep ? 1 : 0);
+      if (sweep) await expect(work[1]).resolves.toBeUndefined();
       await expect(work[0]).resolves.toEqual({ visited: [0, 0, 0] });
       expect(db.database.prepare("SELECT phase,outcome FROM smoke_cron_events ORDER BY phase DESC").all())
         .toEqual(entry === smokeWorker ? [{ phase: "start", outcome: null }, { phase: "end", outcome: "ok" }] : []);
-    } finally { db.close(); }
+    } finally { await Promise.allSettled(work); db.close(); }
   });
 
-  it.each([undefined, "true"])("preserves scheduled rejection for %j", async value => {
+  it.each(ticks)("preserves scheduled rejection for %j at %i", async (value, scheduledTime, sweep) => {
     const db = new SqliteD1();
     db.database.exec(readFileSync("worker/research-executor-smoke/migrations/0000_smoke_evidence.sql", "utf8"));
+    const list = vi.fn(async () => ({ objects: [] }));
     const environment = { ...TEST_BRIDGE_ENVIRONMENT, ARC_RESEARCH_EXECUTOR_MAINTENANCE_ENABLED: value,
       EXECUTOR_DB: db as unknown as D1Database,
-      EXECUTOR_RECEIPTS: { get: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as R2Bucket,
+      EXECUTOR_RECEIPTS: { list, get: vi.fn(), put: vi.fn(), delete: vi.fn() } as unknown as R2Bucket,
       RESEARCH_WORKFLOW: { create: vi.fn(), get: vi.fn() } as never };
     const work: Promise<unknown>[] = [];
     try {
-      entry.scheduled({ scheduledTime: Date.now() } as ScheduledController, environment,
+      entry.scheduled({ scheduledTime } as ScheduledController, environment,
         { waitUntil: (promise: Promise<unknown>) => work.push(promise) } as unknown as ExecutionContext);
-      expect(work).toHaveLength(1);
+      await Promise.allSettled(work);
+      expect(work).toHaveLength(sweep ? 2 : 1);
+      expect(list).toHaveBeenCalledTimes(sweep ? 1 : 0);
+      if (sweep) await expect(work[1]).resolves.toBeUndefined();
       await expect(work[0]).rejects.toThrow();
       expect(db.database.prepare("SELECT phase,outcome FROM smoke_cron_events ORDER BY phase DESC").all())
         .toEqual(entry === smokeWorker ? [{ phase: "start", outcome: null }, { phase: "end", outcome: "error" }] : []);
-    } finally { db.close(); }
+    } finally { await Promise.allSettled(work); db.close(); }
   });
 });
 
