@@ -129,6 +129,52 @@ function preparedQuery(db: ReturnType<typeof createResearchD1>, marker: string):
 }
 
 describe("D1 admin Research Beta health", () => {
+  it("shows the separate admin month only to its verified owner, excluding released funds and counting holds", async () => {
+    const db = database();
+    seedBuckets(db);
+    db.database.exec("UPDATE users SET email_verified=1");
+    for (const [id, status, max, actual] of [
+      ["spent", "settled", 900, 430], ["held", "conservative-hold", 700, 0],
+      ["pending", "reserved", 200, 0], ["refunded", "released", 300, 0],
+    ] as const) {
+      insertRun(db, id, "failed");
+      insertReservation(db, id, id, status, max, actual);
+      db.database.prepare("UPDATE ai_budget_reservations SET request_id=?1 WHERE id=?2").run("request-" + id, id);
+    }
+    let now = NOW;
+    const read = async (id: string) => {
+      const get = createAdminHealthHandler({
+        requireUser: async () => ({ id, name: "Admin", email: id + "@example.test" }),
+        isVerifiedAccount: async () => true,
+        environment: { ...validResearchEnvironment, ARC_ADMIN_EMAILS: "owner-a@example.test,owner-private@example.test",
+          ARC_RESEARCH_UNLIMITED_ADMIN: JSON.stringify({ userId: "owner-a", email: "owner-a@example.test" }),
+          ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "20000000" },
+        repository: new D1AdminRepository(db as unknown as D1Database, () => new Date(now)),
+      });
+      const response = await get(new Request("https://arc.example/api/admin/health"));
+      expect(response.status).toBe(200);
+      const body = await response.json() as { health: unknown };
+      expect(JSON.stringify(body)).not.toMatch(/owner-a|owner-private|example\.test/);
+      return adminHealthSnapshotSchema.parse(body.health).researchBudget!;
+    };
+    const own = await read("owner-a");
+    expect(own.adminMonth).toEqual({ limitMicros: 20_000_000, reservedMicros: 900, settledMicros: 430,
+      availableMicros: 19_998_670, resetsAt: Date.parse("2026-10-01T00:00:00Z") });
+    expect(own.day.availableMicros).toBe(7670);
+    const usage = preparedQuery(db, "AS admin_reserved");
+    const plan = db.database.prepare("EXPLAIN QUERY PLAN " + usage).all(
+      DAY, MONTH, "owner-a", "owner-a@example.test", MONTH, own.month.resetsAt,
+    ).map(r => r.detail).join(" ");
+    expect(plan).toMatch(/ai_budget_reservations_day_status_idx/);
+    expect(plan).not.toMatch(/SCAN (h|rr)\b/);
+    expect(own.month).toMatchObject({ limitMicros: 100000, reservedMicros: 1000, settledMicros: 5000, availableMicros: 94000 });
+    const other = await read("owner-private");
+    expect(other.adminMonth).toBeUndefined();
+    expect(other.month).toEqual(own.month);
+    now = Date.parse("2026-10-01T00:00:00Z");
+    expect((await read("owner-a")).adminMonth?.availableMicros).toBe(20_000_000);
+  });
+
   it("returns both site balances net of reservations and holds, with exact calendar resets", async () => {
     const db = database();
     seedBuckets(db);

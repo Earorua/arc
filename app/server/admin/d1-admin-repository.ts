@@ -3,6 +3,7 @@ import {
   type AdminHealthSnapshot,
   type AdminRepository,
 } from "./repository";
+import { monthlyUsageSql, type MonthlyAdmin } from "../research/monthly-allowance";
 import { researchBudgetPeriods, researchBudgetResets, type ResearchBudgetLimits } from "../research/budget";
 
 import { readResearchQuality } from "./research-quality";
@@ -15,6 +16,7 @@ type ResearchExposureRow = { status: unknown; total_micros: unknown; invalid_row
 type ResearchBalanceRow = {
   settled_micros: unknown; day_reserved: unknown;
   month_settled: unknown; month_reserved: unknown;
+  verified?: number; admin_settled?: unknown; admin_reserved?: unknown;
 };
 type MigrationRow = { pending: number; failed_24h: number; completed_24h: number };
 type FailureRow = {
@@ -91,13 +93,14 @@ export class D1AdminRepository implements AdminRepository {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async getHealthSnapshot(limits?: ResearchBudgetLimits | null): Promise<AdminHealthSnapshot> {
+  async getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null): Promise<AdminHealthSnapshot> {
     const nowMs = this.now().getTime();
     const period = researchBudgetPeriods(nowMs);
     const reset = researchBudgetResets(period);
     const today = period.day;
     const tomorrow = reset.day;
     const since24h = nowMs - 24 * 60 * 60 * 1000;
+    const usage = monthlyAdmin ? monthlyUsageSql(monthlyAdmin, period.month, reset.month, 3) : null;
 
     const [flag, ai, budget, researchStateResult, researchExposureResult, balances, migrations, failureResult, researchQuality] = await Promise.all([
       this.db.prepare(`
@@ -155,15 +158,17 @@ export class D1AdminRepository implements AdminRepository {
         ORDER BY reservation.status
       `).bind(today).all<ResearchExposureRow>(),
       this.db.prepare(`
-        SELECT
-          COALESCE(MAX(CASE WHEN period_kind = 'day' THEN settled_micros END), 0) AS settled_micros,
-          COALESCE(MAX(CASE WHEN period_kind = 'day' THEN reserved_micros END), 0) AS day_reserved,
-          COALESCE(MAX(CASE WHEN period_kind = 'month' THEN settled_micros END), 0) AS month_settled,
-          COALESCE(MAX(CASE WHEN period_kind = 'month' THEN reserved_micros END), 0) AS month_reserved
-        FROM ai_budget_buckets
-        WHERE (scope = 'site' AND period_kind = 'day' AND period_start = ?1)
-           OR (scope = 'site' AND period_kind = 'month' AND period_start = ?2)
-      `).bind(today, period.month).first<ResearchBalanceRow>(),
+        SELECT * FROM (
+          SELECT
+            COALESCE(MAX(CASE WHEN period_kind = 'day' THEN settled_micros END), 0) AS settled_micros,
+            COALESCE(MAX(CASE WHEN period_kind = 'day' THEN reserved_micros END), 0) AS day_reserved,
+            COALESCE(MAX(CASE WHEN period_kind = 'month' THEN settled_micros END), 0) AS month_settled,
+            COALESCE(MAX(CASE WHEN period_kind = 'month' THEN reserved_micros END), 0) AS month_reserved
+          FROM ai_budget_buckets
+          WHERE (scope = 'site' AND period_kind = 'day' AND period_start = ?1)
+             OR (scope = 'site' AND period_kind = 'month' AND period_start = ?2)
+        ) AS totals ${usage?.sql ?? ""}
+      `).bind(today, period.month, ...(usage?.values ?? [])).first<ResearchBalanceRow>(),
       this.db.prepare(`
         SELECT
           COALESCE(SUM(CASE WHEN status = 'started' THEN 1 ELSE 0 END), 0) AS pending,
@@ -192,6 +197,9 @@ export class D1AdminRepository implements AdminRepository {
       code: row.result_code,
       occurredAt: new Date(row.occurred_at).toISOString(),
     }));
+    const personal = monthlyAdmin && balances?.verified === 1
+      ? budgetPeriod(monthlyAdmin.limitMicros, balances.admin_settled, balances.admin_reserved, reset.month)
+      : undefined;
     return adminHealthSnapshotSchema.parse({
       service: migrationSnapshot.failed24h > 0 || failures.length > 0 ? "degraded" : "ok",
       ai: {
@@ -211,7 +219,10 @@ export class D1AdminRepository implements AdminRepository {
           asOf: nowMs,
           maximumMicros: limits.maximumMicros,
           day: budgetPeriod(limits.dailyBudgetMicros, balances.settled_micros, balances.day_reserved, reset.day),
-          month: budgetPeriod(limits.monthlyBudgetMicros, balances.month_settled, balances.month_reserved, reset.month),
+          month: budgetPeriod(limits.monthlyBudgetMicros,
+            requiredCount(balances.month_settled) - (personal?.settledMicros ?? 0),
+            requiredCount(balances.month_reserved) - (personal?.reservedMicros ?? 0), reset.month),
+          ...(personal && { adminMonth: personal }),
         },
       }),
       migrations: migrationSnapshot,

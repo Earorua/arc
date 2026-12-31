@@ -87,6 +87,37 @@ describe("production Research factory remote integration", () => {
     await s.f.quota.finalize(slot.reservationId, "accepted", 1);
   }
 
+  const splitBudget = { ...admin, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000",
+    ARC_AI_SITE_DAILY_BUDGET_MICROS: "5000000", ARC_AI_SITE_MONTHLY_BUDGET_MICROS: "5000000",
+    ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "20000000" };
+
+  it.each([
+    ["designated admin", "owner-a", {}, 1, true],
+    ["other admin", "owner-b", {}, 1, false],
+    ["unverified", "owner-a", {}, 0, false],
+    ["wrong email", "owner-a", { ARC_RESEARCH_UNLIMITED_ADMIN: JSON.stringify({ userId: "owner-a", email: "owner-b@example.test" }) }, 1, false],
+    ["revoked", "owner-a", { ARC_ADMIN_EMAILS: "owner-b@example.test" }, 1, false],
+    ["disabled", "owner-a", { ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "0" }, 1, false],
+    ["missing", "owner-a", { ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: undefined }, 1, false],
+    ["invalid", "owner-a", { ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "20.00" }, 1, false],
+    ["over ceiling", "owner-a", { ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS: "20000001" }, 1, false],
+  ] as const)("isolates the admin monthly allowance for %s", async (_, userId, overrides, verified, admitted) => {
+    const s = setup({ ...splitBudget, ...overrides });
+    s.f.db.database.prepare("UPDATE users SET email_verified=?1").run(verified);
+    s.setWall(NOW - 86_400_000);
+    const earlier = await s.f.createRemote("owner-b", { maximumMicros: 3_000_000 });
+    const held = await s.f.budget.reserveRemote(s.f.budgetCommand(earlier.execution));
+    if (!held.allowed) throw new Error("Expected an earlier reservation");
+    await s.f.budget.settle("owner-b", held.reservation.id, { kind: "actual", actualMicros: 2_000_001 });
+    s.setWall(NOW);
+    const result = await s.factory.createNewCallService()!.start(userId, input, gate);
+    expect(result).toMatchObject(admitted ? { state: "queued", backgroundAccepted: true }
+      : { state: "failed", failureDetail: "site-budget-month", retryable: true });
+    expect(s.bridgeFetch).toHaveBeenCalledTimes(admitted ? 1 : 0);
+    expect(s.f.readCounts().aiBudgetReservations).toBe(admitted ? 2 : 1);
+    expect(JSON.stringify(result)).not.toMatch(/example\.test|owner-a|20000000|adminMonthly/i);
+  });
+
   it("lets only the verified pinned administrator retry after using the daily slot, with accounting intact", async () => {
     const s = setup({ ...admin, ARC_AI_RESEARCH_PIPELINE: "staged-v1", ARC_AI_RESEARCH_MAX_COST_MICROS: "3000000", ARC_RESEARCH_UNLIMITED_ADMIN: undefined });
     s.f.db.database.exec("UPDATE users SET email_verified=1");

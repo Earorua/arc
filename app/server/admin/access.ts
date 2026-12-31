@@ -3,6 +3,7 @@ import { z } from "zod";
 export type AdminAccessEnvironment = {
   ARC_ADMIN_EMAILS?: string;
   ARC_RESEARCH_UNLIMITED_ADMIN?: string;
+  ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS?: string;
 };
 
 export type UnlimitedResearchAdmin = Readonly<{ userId: string; email: string }>;

@@ -40,6 +40,16 @@ describe("Arc admin health view", () => {
     expect(await screen.findByText(/No daily Research limit on your account/)).toHaveTextContent(/rate and site budget limits still apply/i);
   });
 
+  it("labels the personal monthly allowance separately from the shared day and standard month", () => {
+    const base = { limitMicros: 5_000_000, settledMicros: 1_000_000, reservedMicros: 0, availableMicros: 4_000_000, resetsAt: 123456 };
+    const { container } = render(<AdminHealthView unlimitedDailyResearch snapshot={{ ...snapshot,
+      researchBudget: { maximumMicros: 3_000_000, asOf: 1234, day: base, month: base,
+        adminMonth: { ...base, limitMicros: 20_000_000, availableMicros: 19_000_000 } } }} />);
+    expect(container).toHaveTextContent(/Your monthly balance.*\$19\.00.*\$20\.00/);
+    expect(container).toHaveTextContent(/Standard monthly balance.*\$4\.00.*\$5\.00/);
+    expect(container).toHaveTextContent(/shared daily/i);
+  });
+
   it("shows exact spendable balances and UTC resets with a single per-run ceiling", () => {
     const { container } = render(<AdminHealthView snapshot={{ ...snapshot, researchBudget: {
       maximumMicros: 3_000_000, asOf: Date.parse("2026-12-30T12:00:00Z"),

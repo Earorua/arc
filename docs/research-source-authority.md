@@ -42,7 +42,11 @@ Run `npx vitest run tests/server/research-staged.test.ts tests/server/research-p
 
 ## Staged Research
 
-The site reserves the full per-request ceiling against both the current UTC day and the current UTC calendar month. For staged Research, configure the same ceiling on the site and executor and keep the separate repair allocation at zero. When lowering this ceiling, drain active jobs and publish the executor first. A personal daily quota exemption does not bypass either site budget.
+The site reserves the full per-request ceiling against both the current UTC day and the current UTC calendar month. For staged Research, configure the same ceiling on the site and executor and keep the separate repair allocation at zero. When lowering this ceiling, drain active jobs and publish the executor first. A daily count exemption alone leaves both spending limits in place.
+
+The optional site variable `ARC_AI_ADMIN_MONTHLY_BUDGET_MICROS` sets a separate monthly allowance for the single designated Research administrator. Its value is an integer in micro-USD from 1 to 20000000. A missing, zero or invalid value keeps the shared monthly policy. The account must remain on the admin allowlist and match the pinned ID and verified email at reservation time. Other accounts share the original monthly limit. Total monthly capacity is the sum of the two limits. Both groups share the daily spending limit and the same per-request ceiling.
+
+The current grant determines how Arc attributes the entire UTC month, including spend before a change. Pending charges and unresolved holds count at their reserved amount. Settled charges count at actual cost and released reservations count as zero. Neither group can borrow the other group's balance. Removing the grant restores the original shared check against the full month's totals. Only the designated administrator sees their personal balance in the admin view.
 
 The read-only admin view reports each remaining balance as the configured limit less actual spending and outstanding reservations, including conservative holds. Missing buckets have zero usage. New clients request startup detail version 2, which identifies daily, monthly or simultaneous shortages without publishing amounts. Version 1 clients receive the original generic budget refusal. Existing refusals are never resubmitted automatically.
 

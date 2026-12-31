@@ -29,20 +29,24 @@ function BudgetTime({ at, local = false }: { at: number; local?: boolean }) {
 }
 
 function ResearchBudget({ budget }: { budget: NonNullable<AdminHealthSnapshot["researchBudget"]> }) {
+  const periods = [
+    { name: budget.adminMonth ? "Shared daily" : "Daily", period: budget.day },
+    ...(budget.adminMonth ? [{ name: "Your monthly", period: budget.adminMonth }] : []),
+    { name: budget.adminMonth ? "Standard monthly" : "Monthly", period: budget.month },
+  ];
   return (
     <section className="admin-budget" aria-labelledby="research-budget">
       <header>
         <h2 id="research-budget">Research budget</h2>
         <p>As of <BudgetTime at={budget.asOf} /></p>
       </header>
-      <p>Arc reserves up to {dollars(budget.maximumMicros)} per request against both site budgets. Unused funds return after settlement.</p>
+      <p>Arc reserves up to {dollars(budget.maximumMicros)} per request from the shared daily budget and the applicable monthly balance. Unused funds return after settlement.</p>
+      {budget.adminMonth && <p>Your account uses its own monthly balance. Other accounts share the standard monthly balance.</p>}
       <div className="admin-budget-periods">
-        {(["day", "month"] as const).map((key) => {
-          const name = key === "day" ? "Daily" : "Monthly";
-          const period = budget[key];
+        {periods.map(({ name, period }) => {
           const low = period.availableMicros < budget.maximumMicros;
           return (
-            <article key={key} className={low ? "below-minimum" : undefined}>
+            <article key={name} className={low ? "below-minimum" : undefined}>
               <h3>{name} balance</h3>
               <p className="admin-budget-amount">
                 <strong>{dollars(period.availableMicros)}</strong> available of {dollars(period.limitMicros)}

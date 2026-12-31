@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { researchActivityFields, researchReasons, researchStages } from "../../lib/research-quality-labels";
+import type { MonthlyAdmin } from "../research/monthly-allowance";
 import type { ResearchBudgetLimits } from "../research/budget";
 
 const boundedIntegerSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -77,6 +78,7 @@ export const adminHealthSnapshotSchema = z.object({
     asOf: boundedIntegerSchema,
     day: budgetPeriodSchema,
     month: budgetPeriodSchema,
+    adminMonth: budgetPeriodSchema.optional(),
   }).strict().optional(),
   migrations: z.object({
     pending: boundedIntegerSchema,
@@ -94,5 +96,5 @@ export const adminHealthSnapshotSchema = z.object({
 export type AdminHealthSnapshot = z.infer<typeof adminHealthSnapshotSchema>;
 
 export interface AdminRepository {
-  getHealthSnapshot(limits?: ResearchBudgetLimits | null): Promise<AdminHealthSnapshot>;
+  getHealthSnapshot(limits?: ResearchBudgetLimits | null, monthlyAdmin?: MonthlyAdmin | null): Promise<AdminHealthSnapshot>;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { monthlyAdmission, type MonthlyAdmin } from "./monthly-allowance";
 import { denialFromCode } from "./site-execution-repository";
 import { researchBudgetPeriods as periods, researchBudgetResets as periodEnds, ResearchBudgetError, type ResearchBudgetRepository, type RemoteResearchBudgetRepository, type BudgetReserveCommand, type RemoteBudgetReserveCommand, type RemoteBudgetReleaseBeforeBeginCommand, type BudgetDecision, type BudgetReservation, type BudgetSettlement, type BudgetBucket } from "./budget";
 import { siteCloseFailure, siteOpenAdmissionSql } from "./d1-site-execution-repository";
@@ -69,10 +70,14 @@ function mapReservation(input: unknown): BudgetReservation {
   return { id: row.id, ownerId: row.owner_id, runId: row.run_id, requestId: row.request_id, dayBucketId: row.day_bucket_id, monthBucketId: row.month_bucket_id, maximumMicros: row.maximum_reserved_micros, settledMicros: row.settled_micros, status: row.status, expiresAt: row.expires_at, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
+type BudgetOptions = { now: () => number; createId: () => string; monthlyAdmin?: MonthlyAdmin | null };
+
 /** Internal currency accounting only. Owners and run/request IDs come from trusted orchestration. */
 export class D1ResearchBudgetRepository implements ResearchBudgetRepository, RemoteResearchBudgetRepository {
-  private readonly options: { now: () => number; createId: () => string };
-  constructor(private readonly db: D1Database, options: { now?: () => number; createId?: () => string } = {}) { this.options = { now: () => Date.now(), createId: () => crypto.randomUUID(), ...options }; }
+  private readonly options: BudgetOptions;
+  constructor(private readonly db: D1Database, options: Partial<BudgetOptions> = {}) {
+    this.options = { now: () => Date.now(), createId: () => crypto.randomUUID(), ...options };
+  }
 
   async hasReconciledBill(reservation: BudgetReservation, receiptHash: string): Promise<boolean> {
     if (reservation.status !== "settled" || reservation.settledMicros <= 0) return false;
@@ -133,6 +138,7 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
       if (existing) { await this.assertSynchronousRun(command); return this.replay(existing, command); }
       await this.assertRun(command, now);
       const period = periods(now);
+      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, periodEnds(period).month, false);
       for (const [kind, start] of Object.entries(period)) {
         const row = await this.db.prepare("SELECT * FROM ai_budget_buckets WHERE scope='site' AND period_kind=?1 AND period_start=?2").bind(kind, start).first();
         if (row && mapBucket(row).version === MAX) unavailable();
@@ -143,12 +149,13 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
         INSERT INTO ai_budget_reservations(id,request_id,run_id,day_bucket_id,month_bucket_id,maximum_reserved_micros,settled_micros,status,expires_at,created_at,updated_at)
         SELECT ?1,?2,?3,d.id,m.id,?4,0,'reserved',?5,?6,?6
         FROM ai_budget_buckets d JOIN ai_budget_buckets m ON m.scope=d.scope
+        ${month.sql}
         WHERE d.scope='site' AND d.period_kind='day' AND d.period_start=?7 AND m.period_kind='month' AND m.period_start=?8
-          AND d.reserved_micros <= ?9-d.settled_micros-?4 AND m.reserved_micros <= ?10-m.settled_micros-?4
+          AND d.reserved_micros <= ?9-d.settled_micros-?4 AND ${month.fits}
           AND d.version < ${MAX} AND m.version < ${MAX}
           AND EXISTS(SELECT 1 FROM research_runs WHERE id=?3 AND request_id=?2 AND user_id=?11 AND execution_mode='synchronous' AND remote_quota_key IS NULL AND state='queued' AND active_slot=1 AND active_expires_at>?6)
         ON CONFLICT(request_id) DO NOTHING
-      `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, now, period.day, period.month, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId);
+      `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, now, period.day, period.month, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, ...month.values);
       // changes() is local to the preceding statement in this atomic batch. The
       // unique request INSERT, not predicted balances or versions, owns admission.
       const increment = (column: "day_bucket_id" | "month_bucket_id") => this.db.prepare(`UPDATE ai_budget_buckets SET reserved_micros=reserved_micros+?1,version=version+1,updated_at=?2 WHERE id=(SELECT ${column} FROM ai_budget_reservations WHERE id=?3) AND changes()=1`).bind(command.maximumMicros, now, id);
@@ -189,14 +196,16 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
           AND ${open}
         ON CONFLICT(scope,period_kind,period_start) DO NOTHING
       `).bind(parse(identifier, this.options.createId()), kind, start, command.ownerId, command.runId, command.requestId, command.jobId, command.requestHash, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.maximumMicros, command.expiresAt, end);
+      const month = monthlyAdmission(this.options.monthlyAdmin, period.month, ends.month, true);
       const insertOpen = siteOpenAdmissionSql({ ownerSql: "?10", runSql: "?3", requestSql: "?2", jobSql: "?11", hashSql: "?12" });
       const insert = this.db.prepare(`
         INSERT INTO ai_budget_reservations(id,request_id,run_id,day_bucket_id,month_bucket_id,maximum_reserved_micros,settled_micros,status,expires_at,created_at,updated_at)
         SELECT ?1,?2,?3,d.id,m.id,?4,0,'reserved',?5,${sqlNow},${sqlNow}
         FROM ai_budget_buckets d JOIN ai_budget_buckets m ON m.scope=d.scope
         JOIN research_site_executions e ON e.run_id=?3 AND e.user_id=?10 AND e.request_id=?2
+        ${month.sql}
         WHERE d.scope='site' AND d.period_kind='day' AND d.period_start=?6 AND m.period_kind='month' AND m.period_start=?7
-          AND d.reserved_micros <= ?8-d.settled_micros-?4 AND m.reserved_micros <= ?9-m.settled_micros-?4
+          AND d.reserved_micros <= ?8-d.settled_micros-?4 AND ${month.fits}
           AND d.version < ${MAX} AND m.version < ${MAX}
           AND e.job_id=?11 AND e.request_hash=?12
           AND e.daily_budget_micros=?8 AND e.monthly_budget_micros=?9 AND e.maximum_micros=?4
@@ -204,21 +213,22 @@ export class D1ResearchBudgetRepository implements ResearchBudgetRepository, Rem
           AND ${sqlNow}>=?6 AND ${sqlNow}<?13 AND ${sqlNow}>=?7 AND ${sqlNow}<?14
           AND ${insertOpen}
         ON CONFLICT(request_id) DO NOTHING
-      `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, period.day, period.month, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month);
+      `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, period.day, period.month, command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month, ...month.values);
       const increment = (column: "day_bucket_id" | "month_bucket_id") => this.db.prepare(`UPDATE ai_budget_buckets SET reserved_micros=reserved_micros+?1,version=version+1,updated_at=${sqlNow} WHERE id=(SELECT ${column} FROM ai_budget_reservations WHERE id=?2) AND changes()=1`).bind(command.maximumMicros, id);
       const assertion = this.db.prepare("SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM ai_budget_reservations WHERE id=?1) OR changes()=1 THEN 1 ELSE json('') END AS lifecycle_assertion").bind(id);
       // Read the reason in the reservation transaction. A concurrent settlement
       // cannot relabel a denial. Never guess a period for a closed or expired run.
       const shortfall = this.db.prepare(`
         SELECT d.reserved_micros > ?8-d.settled_micros-?4 AS daily,
-               m.reserved_micros > ?9-m.settled_micros-?4 AS monthly
+               NOT (${month.fits}) AS monthly
         FROM ai_budget_buckets d JOIN ai_budget_buckets m ON m.scope=d.scope
+        ${month.sql}
         WHERE d.scope='site' AND d.period_kind='day' AND d.period_start=?6 AND m.period_kind='month' AND m.period_start=?7
           AND ${sqlNow}<?5 AND ${sqlNow}>=?6 AND ${sqlNow}<?13 AND ${sqlNow}>=?7 AND ${sqlNow}<?14
           AND NOT EXISTS (SELECT 1 FROM ai_budget_reservations WHERE id=?1 OR request_id=?2)
           AND ${insertOpen}
       `).bind(id, command.requestId, command.runId, command.maximumMicros, command.expiresAt, period.day, period.month,
-        command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month);
+        command.dailyBudgetMicros, command.monthlyBudgetMicros, command.ownerId, command.jobId, command.requestHash, ends.day, ends.month, ...month.values);
       const result = await this.db.batch([
         createBucket("day", period.day, ends.day),
         createBucket("month", period.month, ends.month),

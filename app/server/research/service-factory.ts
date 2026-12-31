@@ -6,6 +6,7 @@ import { D1AiRunSink } from "../ai/d1-run-recorder";
 import { D1EntitlementRepository } from "../entitlements/d1-entitlement-repository";
 import { D1FeatureCohort } from "../entitlements/d1-feature-cohort";
 import { EntitlementGate } from "../entitlements/policy";
+import { readMonthlyAdmin } from "./monthly-allowance";
 import { D1ResearchBudgetRepository } from "./d1-budget-repository";
 import { D1ResearchRepository } from "./d1-repository";
 import { D1SiteExecutionRepository } from "./d1-site-execution-repository";
@@ -138,7 +139,7 @@ export function createResearchServiceFactory(runtime: ResearchServiceFactoryRunt
     };
     const repository = new D1ResearchRepository(db, options);
     const executions = new D1SiteExecutionRepository(db, repository);
-    const budget = new D1ResearchBudgetRepository(db, options);
+    const budget = new D1ResearchBudgetRepository(db, { ...options, monthlyAdmin: readMonthlyAdmin(runtime.environment) });
     const entitlements = new EntitlementGate(new D1EntitlementRepository(db, {
       ...options, unlimitedAdmin: readUnlimitedResearchAdmin(runtime.environment),
     }), {
