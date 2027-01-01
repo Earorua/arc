@@ -118,7 +118,7 @@ a, button, summary { touch-action: manipulation; }
 .adaptive-today-session .today-work label { transition: background-color 240ms ease; }
 .adaptive-today-session .today-work label:hover { background: color-mix(in srgb, var(--paper-deep) 55%, transparent); }
 .adaptive-today-session .today-work input { accent-color: var(--action); }
-.adaptive-today-session .today-actions button, .setup-next, .coach-primary { border-radius: 999px; }
+.setup-next, .coach-primary { border-radius: 999px; }
 .stack-browser .skill-list h2, .proof-workspace .proof-section-heading h2,
 .plan-diff-review h2, .coach-page .coach-request h2, .coach-page .coach-result h2,
 .adaptive-path .adaptive-phase-copy :is(h2,h3), .proof-workspace .proof-root h3,

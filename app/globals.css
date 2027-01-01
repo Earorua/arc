@@ -49,8 +49,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .account-control, .account-menu { position: relative; }
 .account-menu summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; list-style: none; }
 .account-menu summary::-webkit-details-marker { display: none; }
-.account-menu summary::after { content: "+"; margin-left: 7px; }
-.account-menu[open] summary::after { content: "−"; }
+.account-menu > summary::after { content: "+"; margin-left: 7px; }
+.account-menu[open] > summary::after { content: "−"; }
 .account-popover {
   position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: min(280px, calc(100vw - 32px));
   border: 1px solid var(--hairline); background: var(--chalk); padding: 18px;
@@ -306,27 +306,25 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .adaptive-later { margin: 90px 0 0 25%; padding: 28px 0; border-top: 1px solid var(--charcoal); }
 .adaptive-later li { display: flex; justify-content: space-between; gap: 32px; padding: 18px 0; border-bottom: 1px solid var(--hairline); }
 .adaptive-later li span { max-width: 520px; color: var(--stone); }
-.adaptive-today-session > header { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding-bottom: 54px; border-bottom: 1px solid var(--charcoal); }
+.adaptive-today-session > header { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding-bottom: 54px; }
 .adaptive-today-session header h1 { grid-column: 1 / -1; max-width: 940px; margin: 18px 0 0; font: 450 clamp(3.4rem, 7vw, 7rem)/.89 var(--display); letter-spacing: -.06em; }
 .adaptive-today-session header > p:last-child { grid-column: 1 / -1; max-width: 640px; color: var(--stone); line-height: 1.7; }
 .today-duration { display: flex; align-items: baseline; gap: 9px; }
 .today-duration strong { font: 450 4.8rem/.8 var(--display); }
 .today-duration span { color: var(--stone); }
-.today-resources, .today-work, .today-brief, .today-stretch { padding: 34px 0; border-bottom: 1px solid var(--hairline); }
 .today-resources > p:not(.section-index) { display: flex; justify-content: space-between; gap: 24px; }
 .today-resources a { border-bottom: 1px solid var(--signal); color: var(--signal); }
 .today-resources span { color: var(--stone); }
 .today-work h2 { font: 500 2rem var(--display); }
-.today-work li { border-top: 1px solid var(--hairline); }
 .today-work label { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; min-height: 72px; cursor: pointer; }
 .today-work input { width: 22px; height: 22px; accent-color: var(--signal); }
 .today-work time { color: var(--stone); font: .72rem ui-monospace, monospace; }
 .today-brief { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; }
 .today-brief p, .today-brief li { line-height: 1.65; }
 .today-stretch h2 { margin: 10px 0; font: 500 2rem var(--display); }
-.today-actions, .diff-actions { display: flex; flex-wrap: wrap; gap: 12px; padding: 34px 0; }
+.diff-actions { display: flex; flex-wrap: wrap; gap: 12px; padding: 34px 0; }
 .today-actions button, .diff-actions button { min-height: 44px; border: 1px solid var(--charcoal); border-radius: 999px; background: transparent; padding: 10px 17px; color: var(--charcoal); cursor: pointer; }
-.today-actions button:first-child, .diff-actions button:first-child { border-color: var(--signal); background: var(--signal); color: white; }
+.diff-actions button:first-child { border-color: var(--signal); background: var(--signal); color: white; }
 .today-actions button:disabled, .diff-actions button:disabled { cursor: not-allowed; opacity: .5; }
 .seven-day-plan, .plan-diff-review { margin-top: 90px; padding-top: 28px; border-top: 1px solid var(--charcoal); }
 .seven-day-heading { display: grid; grid-template-columns: 1fr 3fr; align-items: start; margin-bottom: 30px; }
@@ -548,7 +546,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .workspace-context { overflow: hidden; width: 0; opacity: 0; }
   .workspace-header nav { gap: 0; width: calc(100vw - 100px); justify-content: space-between; }
   .workspace-header nav a { min-width: 52px; min-height: 44px; display: grid; place-items: center; }
-  .workspace-header .account-link, .workspace-header .account-menu summary { min-width: 62px; min-height: 44px; justify-content: flex-end; }
+  .workspace-header .account-link, .workspace-header .account-menu > summary { min-width: 62px; min-height: 44px; justify-content: flex-end; }
   .account-popover { max-width: calc(100vw - 32px); box-sizing: border-box; }
   .workspace-header .account-popover {
     top: auto; bottom: calc(100% + 8px);

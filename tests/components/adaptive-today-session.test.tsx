@@ -96,6 +96,42 @@ describe("AdaptiveTodaySession", () => {
     expect(record).not.toHaveBeenCalled();
   });
 
+  it("closes adjustment options by button or Escape and returns focus without editing the task", async () => {
+    const record = vi.fn();
+    const user = userEvent.setup();
+    render(<AdaptiveTodaySession workspace={workspace()} now={fixedNow} record={record} accept={vi.fn()} discard={vi.fn()} />);
+    const toggle = screen.getByText("Adjust this task").closest("summary")!;
+    const disclosure = toggle.closest("details")!;
+    const step = screen.getAllByRole("checkbox")[0]!;
+    await user.click(step);
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Close adjustment options" }));
+    expect(disclosure.open).toBe(false);
+    expect(toggle).toHaveFocus();
+    await user.click(toggle);
+    screen.getByRole("button", { name: "Skip" }).focus();
+    await user.keyboard("{Escape}");
+    expect(disclosure.open).toBe(false);
+    expect(toggle).toHaveFocus();
+    expect(step).toBeChecked();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("shows the current plan dates before expanding the week and counts checked steps locally", async () => {
+    const user = userEvent.setup();
+    render(<AdaptiveTodaySession workspace={workspace()} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
+    const week = screen.getByText("View this week’s schedule").closest("summary")!;
+    expect(week).toHaveTextContent(/Aug 14\s*–\s*20/);
+    expect(week.closest("details")).not.toHaveAttribute("open");
+    const steps = screen.getAllByRole("checkbox");
+    const work = within(screen.getByRole("region", { name: "Learning steps" }));
+    expect(work.getByText(`0 of ${steps.length}`)).toBeVisible();
+    await user.click(steps[0]!);
+    expect(work.getByText(`1 of ${steps.length}`)).toBeVisible();
+    await user.click(steps[0]!);
+    expect(work.getByText(`0 of ${steps.length}`)).toBeVisible();
+  });
+
   it("shows overdue original scheduling while recording the current planning date", async () => {
     const record = vi.fn().mockResolvedValue(true);
     const user = userEvent.setup();
@@ -357,6 +393,7 @@ describe("AdaptiveTodaySession", () => {
     await user.click(screen.getByRole("button", { name: "Delay" }));
 
     expect(await screen.findByRole("heading", { name: "What will change" })).toBeInTheDocument();
+    expect(screen.getByText("Adjust this task").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByRole("status")).toHaveTextContent("Your proposed changes are ready to review");
     expect(screen.queryByText(/connection is restored/)).not.toBeInTheDocument();
   });
@@ -433,6 +470,7 @@ describe("AdaptiveTodaySession", () => {
 
     render(<AdaptiveTodaySession workspace={withAlternative} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
 
+    expect(screen.getByText("Learning resources").closest("summary")).toHaveTextContent("2 links");
     for (const resource of [flagshipBlueprint.resources.find(({ id }) => id === primary.primaryResourceId)!, alternative]) {
       const link = screen.getByRole("link", { name: resource.title });
       expect(link).toHaveAttribute("href", resource.url);

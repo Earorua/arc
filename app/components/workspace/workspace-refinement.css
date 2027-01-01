@@ -37,13 +37,9 @@
 .adaptive-path .adaptive-phase-index span { font-size: 28px; }
 .adaptive-path .adaptive-phase-index small { margin-top: 10px; font: 400 12px/1.5 var(--sans); }
 .adaptive-phase-copy { min-width: 0; }
-.adaptive-phase-copy summary { position: relative; padding-right: 32px; cursor: pointer; list-style: none; }
-.adaptive-phase-copy summary::-webkit-details-marker { display: none; }
-.adaptive-phase-copy summary::after { content: "+"; position: absolute; top: 3px; right: 2px; font-size: 22px; font-weight: 400; }
-.adaptive-phase-copy[open] summary::after { content: "−"; }
 .adaptive-path .adaptive-phase-copy :is(h2, h3) { margin: 0 0 8px; font: 500 22px/1.4 var(--sans); letter-spacing: -.02em; overflow-wrap: anywhere; }
-.adaptive-phase-copy summary p { margin: 0 0 10px; max-width: 720px; font-size: 16px; line-height: 1.7; color: var(--stone); }
-.adaptive-phase-copy summary > span { font-size: 12px; color: var(--stone); }
+.adaptive-phase-copy > summary p { margin: 0 0 10px; max-width: 720px; font-size: 16px; line-height: 1.7; color: var(--stone); }
+.adaptive-phase-copy > summary > span { font-size: 12px; color: var(--stone); }
 .adaptive-path .adaptive-phase-copy > ol { margin-top: 24px; }
 .adaptive-path .adaptive-phase-copy > ol > li { padding: 18px 0; }
 .adaptive-path .adaptive-phase-copy > ol strong { font: 500 16px/1.6 var(--sans); }
@@ -61,7 +57,7 @@
 .plan-diff-review .diff-counts dt { font: 400 12px/1.5 var(--sans); }
 .plan-diff-review .diff-counts dd { margin: 6px 0 0; font: 500 26px/1.2 var(--sans); }
 .plan-diff-review .diff-completion { gap: 16px; font-size: 14px; }
-.diff-details, .proof-version-history { margin-top: 20px; border-top: 1px solid var(--hairline); }
+.diff-details { margin-top: 20px; }
 .diff-details > summary, .proof-version-history > summary, .history-plan-version > summary { min-height: 44px; box-sizing: border-box; padding: 13px 0; font: 400 14px/1.5 var(--sans); cursor: pointer; }
 .plan-diff-review .diff-items li { gap: 20px; font-size: 13px; line-height: 1.65; }
 .plan-diff-review .diff-actions { margin-top: 24px; gap: 12px; }

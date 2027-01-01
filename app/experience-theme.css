@@ -82,6 +82,39 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
 .sign-in-paper .provider-action > span { border-color: var(--hairline); color: var(--charcoal); }
 .sign-in-paper .sign-in-footer { border-color: var(--hairline); color: var(--stone); font-size: 13px; gap: 20px; }
 .sign-in-paper .account-error { color: #9d3930; }
+/* Content disclosures keep native keyboard behavior. Menus and task actions use their own controls. */
+:is(.workspace-main, .coach-work-page, .setup-page, .adaptive-path, .account-popover) details:not(.today-adjustments) {
+  & > summary {
+    position: relative;
+    min-height: 44px;
+    padding-inline-end: 32px;
+    list-style: none;
+    cursor: pointer;
+  }
+  & > summary::-webkit-details-marker { display: none; }
+  & > summary::before, & > summary::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 3px;
+    top: var(--indicator-top, 50%);
+    margin-top: -1px;
+    width: 14px;
+    border-top: 2px solid var(--action);
+    border-radius: 2px;
+  }
+  & > summary::after { transform: rotate(90deg); transition: transform 180ms var(--motion-ease); }
+  &[open] > summary::after { transform: rotate(0); }
+  & > summary:hover, &[open] > summary { color: var(--action); }
+}
+.adaptive-phase-copy > summary { --indicator-top: 16px; }
+.path-unit-detail > summary { --indicator-top: 28px; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.today-adjustments, .today-criteria, .today-resource-disclosure, .today-week-disclosure)[open] > :not(summary) {
+    animation: today-reveal 180ms var(--motion-ease);
+  }
+}
+@keyframes today-reveal { from { opacity: 0; transform: translateY(-3px); } }
+
 .adaptive-today-session { max-width: var(--reading-width); margin-inline: auto; }
 .adaptive-today-session > header { position: relative; padding-bottom: 24px; }
 .adaptive-today-session header h1 { max-width: 100%; padding-right: 0; }
@@ -91,16 +124,26 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
 .adaptive-today-session .today-deliverable { margin-block: 0 28px; padding: 20px 24px; border-left: 2px solid var(--action); background: var(--paper-deep); }
 .adaptive-today-session .today-deliverable h2, .adaptive-today-session .today-work h2 { font: 500 20px/1.5 var(--sans); margin: 0 0 12px; }
 .adaptive-today-session .today-deliverable p { margin-bottom: 0; }
-.adaptive-today-session .today-work { margin-block: 32px; }
-.adaptive-today-session .today-resources { margin: 0 0 28px; padding-block: 0 24px; }
-.today-resource-disclosure { border-block: 1px solid var(--hairline); }
-.today-resource-disclosure > summary { min-height: 48px; padding-block: 12px; cursor: pointer; font-size: 15px; color: var(--action); }
-.today-resource-disclosure .today-resources { border: 0; margin: 0; padding-bottom: 20px; }
+.adaptive-today-session .today-work { margin-block: 28px 10px; }
+.today-resource-disclosure > summary, .today-week-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 52px;
+  padding-block: 12px;
+  font: 500 17px/1.5 var(--sans);
+}
+.today-resource-disclosure > summary small, .today-week-disclosure > summary small {
+  flex: none;
+  color: var(--stone);
+  font: 400 14px/1.5 var(--sans);
+}
+.today-resource-disclosure .today-resources { margin: 0; padding-bottom: 8px; }
 .today-resource-disclosure .today-resources .section-index { display: none; }
-.today-skill-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; color: var(--action); text-decoration: underline; text-underline-offset: 4px; }
-.today-week-disclosure { max-width: var(--reading-width); margin: 40px auto 0; border-top: 1px solid var(--hairline); }
-.today-week-disclosure > summary { min-height: 48px; padding-block: 16px; cursor: pointer; font-size: 14px; }
-.today-week-disclosure .seven-day-plan { margin-top: 16px; }
+.today-skill-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--action); text-decoration: underline; text-underline-offset: 4px; }
+.today-week-disclosure { max-width: var(--reading-width); margin: 24px auto 0; }
+.today-week-disclosure .seven-day-plan { margin-top: 0; border-top: 0; padding-top: 12px; }
 .today-session { max-width: var(--reading-width); margin-inline: auto; }
 .today-session .time-budget { display: flex; align-items: baseline; gap: 6px; margin-block: 8px 16px; }
 .today-session .time-budget strong { font: 500 16px/1.5 var(--sans); }
@@ -120,8 +163,6 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
 .adaptive-path .path-unit-detail > summary .unit-kind { font: 400 12px/1.5 var(--sans); color: var(--stone); min-width: 48px; }
 .adaptive-path .path-unit-detail > summary strong { flex: 1; min-width: 200px; font: 500 16px/1.6 var(--sans); }
 .adaptive-path .path-unit-detail .path-checkpoint { display: block; margin-top: 4px; font: 400 12px/1.6 var(--sans); color: var(--stone); }
-.adaptive-path .path-unit-detail > summary::after { content: "+"; top: 14px; }
-.adaptive-path .path-unit-detail[open] > summary::after { content: "−"; }
 .adaptive-path .path-unit-detail > summary .path-unit-duration { color: var(--stone); font: 400 12px/1.5 var(--sans); }
 .adaptive-path .path-unit-detail > summary .path-unit-status { color: var(--stone); font: 500 14px/1.5 var(--sans); white-space: nowrap; }
 .adaptive-path .adaptive-phase-copy .path-phase-range { font: 400 13px/1.7 var(--sans); color: var(--stone); margin-block: 8px; }
@@ -131,7 +172,7 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
 .adaptive-path .is-selected .path-unit-detail { padding-left: 14px; border-left: 2px solid var(--action); }
 .coach-work-page { width: min(var(--workspace-width), calc(100% - 64px)); margin-inline: auto; padding-block: 44px 104px; }
 .coach-work-page .coach-workspace { display: block; max-width: var(--reading-width); padding-top: 0; }
-.coach-work-page .coach-how { border-left: 0; border-top: 1px solid var(--hairline); padding: 0; margin-top: 24px; }
+.coach-work-page .coach-how { border: 0; padding: 0; margin-top: 24px; }
 .coach-how > summary { font-size: 14px; cursor: pointer; min-height: 48px; padding: 14px 0; }
 .coach-work-page .coach-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; }
 .coach-work-page .coach-current a { margin-left: auto; }
@@ -155,6 +196,9 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
   .workspace-intro-with-return { grid-template-columns: minmax(0, 1fr); }
   .workspace-intro-with-return > .workspace-return { grid-column: 1; grid-row: 1; justify-self: start; margin-bottom: 24px; }
   .workspace-main, .coach-work-page { width: calc(100% - 40px); padding-block: 28px 140px; }
+  :is(.workspace-main, .coach-work-page) :is(summary, .today-actions button, .today-work input) {
+    scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
   .workspace-intro h1, .coach-work-page .workspace-intro h1, .adaptive-today-session header h1, .adaptive-path .adaptive-path-heading h1, .account-boundary h1, .admin-intro h1 { font-size: 30px; }
   .workspace-header, .has-companion .workspace-header { padding: 0 20px; min-height: 96px; grid-template-columns: auto 1fr auto; gap: 0 16px; backdrop-filter: none; }
   .workspace-header .workspace-bottom-nav { position: fixed; inset: auto 0 0; z-index: 55; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--ivory); border-top: 1px solid var(--hairline); box-shadow: 0 -4px 20px #182b3005; }
@@ -179,6 +223,8 @@ body:has(.workspace-header) .companion-launcher, body:has(.workspace-header) .co
   .sign-in-paper .sign-in-intro h1 { font-size: 30px; }
   .sign-in-paper .sign-in-footer { flex-wrap: wrap; padding-block: 20px; }
   .adaptive-today-session .today-deliverable { padding: 18px; }
+  .today-resource-disclosure > summary, .today-week-disclosure > summary { font-size: 16px; column-gap: 10px; text-wrap: balance; }
+  .adaptive-today-session .today-work label { gap: 10px; }
   .today-session h1 { font-size: 30px; }
   .today-session .deliverable-bar { gap: 16px; flex-direction: column; align-items: stretch; }
   .adaptive-path .adaptive-path-rail > li { grid-template-columns: 42px minmax(0,1fr); gap: 14px; padding-block: 22px; }
@@ -199,7 +245,7 @@ body:has(.setup-page) .companion-root:not(:has(.companion-panel)), body:has(.set
 }
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 .reduce-motion .section-reveal[data-reveal="pending"] { opacity: 1; transform: none; }
-.account-learning-preferences { padding-block: 8px; border-block: 1px solid var(--hairline); }
+.account-learning-preferences { padding: 4px 12px; border-radius: 10px; background: var(--paper-deep); }
 .account-learning-preferences > summary, .account-learning-preferences label { min-height: 44px; display: flex; align-items: center; gap: 8px; font: 400 14px/1.6 var(--sans); cursor: pointer; }
 .account-learning-preferences p { margin: 0 0 8px; font-size: 12px; color: var(--stone); line-height: 1.65; }
 .account-learning-preferences input { width: 18px; height: 18px; accent-color: var(--action); }

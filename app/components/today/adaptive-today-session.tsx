@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { LearningResource, RoleBlueprint } from "../../contracts/intelligence";
 import { parsePlanningWorkspaceAtRepositoryBoundary, type DailyUnit, type PlanningEventInput, type PlanningWorkspace, type UnitRegistry } from "../../contracts/planning";
@@ -32,28 +32,38 @@ const actionEvents = [
 ] as const;
 
 const systemNow = () => new Date();
+const weekDates = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const candidateReadyMessage = "Your proposed changes are ready to review. Your current plan is unchanged.";
 const completedPracticingMessage = "Task complete. This skill is now Practicing. Add proof of your work to show what you can do.";
 
 export function AdaptiveTodaySession({ workspace: value, recovery = "none", record, accept, discard, blueprint = flagshipBlueprint, registry = flagshipUnitRegistry, now = systemNow }: AdaptiveTodaySessionProps) {
   const resolved = useMemo(() => resolveToday(value, blueprint, registry, now), [blueprint, now, registry, value]);
   const [progress, setProgress] = useState<{ unitId: string; checked: Set<string> }>(() => ({ unitId: "", checked: new Set() }));
+  const adjustments = useRef<HTMLDetailsElement>(null);
   const [pending, setPending] = useState(false);
   const [completedUnitId, setCompletedUnitId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "status" | "alert"; text: string } | null>(null);
   if (!resolved) return <PlanningVersionBoundary />;
   if (!resolved.primary) return <><section className="adaptive-today-session"><p className="eyebrow">Today · {resolved.today}</p><h1>{resolved.allComplete ? "You have completed this path." : "Take a rest day."}</h1><p>{resolved.allComplete ? "Review what you have learned or organize your proof of work." : "You have no required learning tasks today."}</p>{message && <p role={message.kind}>{message.text}{completedUnitId && message.text === completedPracticingMessage && <> <Link href={proofHref(completedUnitId)}>Add proof</Link></>}</p>}<Link href="/path">{resolved.allComplete ? "Review your learning path" : "View learning path ↗"}</Link></section><SevenDayTimeline workspace={resolved.workspace} blueprint={blueprint} registry={registry} /></>;
-  const requiredSteps = resolved.primary.steps;
-  const checked = progress.unitId === resolved.primary.id ? progress.checked : new Set<string>();
-  const canComplete = requiredSteps.every(({ id }) => checked.has(id));
+  const { id: unitId, steps: requiredSteps } = resolved.primary;
+  const resourceCount = (resolved.primaryResource ? 1 : 0) + resolved.alternativeResources.length;
+  const { days } = resolved.plan;
+  const closeAdjustments = () => {
+    if (!adjustments.current?.open) return;
+    adjustments.current.open = false;
+    adjustments.current.querySelector("summary")?.focus();
+  };
+  const checked = progress.unitId === unitId ? progress.checked : new Set<string>();
+  const checkedCount = requiredSteps.filter(({ id }) => checked.has(id)).length;
+  const canComplete = checkedCount === requiredSteps.length;
   const hasCandidate = resolved.workspace.pendingPlanVersionId !== null;
   const send = async (kind: "completed" | "delayed" | "skipped" | "too_hard" | "already_known") => {
     if (pending || hasCandidate || (kind === "completed" && !canComplete)) return;
     setPending(true); setMessage(null);
     try {
-      const saved = await record({ kind, unitId: resolved.primary!.id, planningDate: resolved.today, ...(kind === "completed" ? { actualMinutes: null } : {}) } as PlanningEventInput);
+      const saved = await record({ kind, unitId, planningDate: resolved.today, ...(kind === "completed" ? { actualMinutes: null } : {}) } as PlanningEventInput);
       if (!saved) setMessage({ kind: "alert", text: recovery === "conflict" ? "Your plan was updated on another device. Refresh to continue." : "Arc could not update your plan. Try again when your connection is restored." });
-      else if (kind === "completed") { setCompletedUnitId(resolved.primary!.id); setMessage({ kind: "status", text: completedPracticingMessage }); }
+      else if (kind === "completed") { setCompletedUnitId(unitId); setMessage({ kind: "status", text: completedPracticingMessage }); }
       else setMessage({ kind: "status", text: candidateReadyMessage });
     } catch {
       setMessage({ kind: "alert", text: recovery === "conflict" ? "Your plan was updated on another device. Refresh to continue." : "Arc could not update your plan. Try again when your connection is restored." });
@@ -71,19 +81,76 @@ export function AdaptiveTodaySession({ workspace: value, recovery = "none", reco
         <p className="today-objective">{resolved.primary.objective}</p>
       </header>
       <section className="today-deliverable" aria-labelledby="today-deliverable-title"><h2 id="today-deliverable-title">Your deliverable</h2><p>{resolved.primary.buildTask}</p></section>
-      <TodayResources><ResourceLinks primary={resolved.primaryResource} alternatives={resolved.alternativeResources} /></TodayResources>
+      <TodayResources count={resourceCount}>
+        <ResourceLinks primary={resolved.primaryResource} alternatives={resolved.alternativeResources} />
+      </TodayResources>
       <Link className="today-skill-link" href={`/stack?skill=${encodeURIComponent(resolved.primary.skillId)}&returnTo=%2Ftoday`}>View this skill and its resources</Link>
-      <section className="today-work" aria-labelledby="today-work-title"><h2 id="today-work-title">Learning steps</h2><ol>{requiredSteps.map((step) => <li key={step.id}><label><input checked={checked.has(step.id)} onChange={(event) => setProgress((current) => { const next = new Set(current.unitId === resolved.primary!.id ? current.checked : []); if (event.target.checked) next.add(step.id); else next.delete(step.id); return { unitId: resolved.primary!.id, checked: next }; })} type="checkbox" /><span>{step.label}</span><time>{step.minutes} min</time></label></li>)}</ol></section>
-      <details className="today-criteria"><summary>Completion criteria and proof requirements</summary><section className="today-brief"><div><h2>Completion criteria</h2><ul>{resolved.primary.completionCriteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul></div><div><h2>Proof requirements</h2><p>{resolved.primary.proofRequirement}</p></div><div><h2>Assessment rubric</h2><ol>{resolved.primary.rubric.map((row) => <li key={row}>{row}</li>)}</ol></div><div><h2>Why learn this now</h2><p>{resolved.primary.whyNow}</p></div></section></details>
-      {canComplete && resolved.stretch && <aside className="today-stretch"><p className="section-index">Optional stretch task · {resolved.stretch.estimatedMinutes} min</p><h2>{resolved.stretch.objective}</h2><p>{resolved.stretch.whyNow}</p></aside>}
+      <section className="today-work" aria-labelledby="today-work-title">
+        <div className="today-step-heading">
+          <h2 id="today-work-title">Learning steps</h2>
+          <span aria-live="polite" aria-atomic="true">{checkedCount} of {requiredSteps.length}</span>
+        </div>
+        <ol>{requiredSteps.map(step => <li key={step.id}>
+          <label>
+            <input type="checkbox" checked={checked.has(step.id)} onChange={event => {
+              const selected = event.currentTarget.checked;
+              setProgress(current => {
+                const next = new Set(current.unitId === unitId ? current.checked : []);
+                if (selected) next.add(step.id);
+                else next.delete(step.id);
+                return { unitId, checked: next };
+              });
+            }} />
+            <span>{step.label}</span><time>{step.minutes} min</time>
+          </label>
+        </li>)}</ol>
+        <p id="today-completion-help">Checked steps are kept on this page only. Select Complete task to save your progress.</p>
+      </section>
+      <details className="today-criteria">
+        <summary>Completion criteria &amp; proof</summary>
+        <section className="today-brief">
+          <div><h2>Completion criteria</h2><ul>{resolved.primary.completionCriteria.map(criterion => <li key={criterion}>{criterion}</li>)}</ul></div>
+          <div><h2>Proof requirements</h2><p>{resolved.primary.proofRequirement}</p></div>
+          <div><h2>Assessment rubric</h2><ol>{resolved.primary.rubric.map(row => <li key={row}>{row}</li>)}</ol></div>
+          <div><h2>Why learn this now</h2><p>{resolved.primary.whyNow}</p></div>
+        </section>
+      </details>
       <div className="today-actions">
-        <div className="today-completion"><p id="today-completion-help">Checked steps are kept on this page only. Select Complete task to save your progress.</p><button aria-describedby="today-completion-help" disabled={pending || hasCandidate || !canComplete} onClick={() => void send("completed")} type="button">Complete task</button></div>
-        <details className="today-adjustments"><summary>Adjust this task</summary><p>Choose a reason to generate a proposal. Review and accept it to update your current plan.</p><div>{actionEvents.map(([label, kind]) => <button disabled={pending || hasCandidate} key={kind} onClick={() => void send(kind)} type="button">{label}</button>)}</div></details>
+        <details className="today-adjustments" key={resolved.workspace.pendingPlanVersionId ?? unitId}
+          ref={adjustments} onKeyDown={event => { if (event.key === "Escape") closeAdjustments(); }}>
+          <summary>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <path d="M2 7h4m5 0h11M2 17h11m5 0h4" />
+              <circle cx="8.5" cy="7" r="2.5" /><circle cx="15.5" cy="17" r="2.5" />
+            </svg>
+            Adjust this task
+          </summary>
+          <div className="today-adjustment-panel">
+            <p>Choose a reason. Your plan won’t change until you accept the proposal.</p>
+            <button className="today-adjustment-close" type="button" aria-label="Close adjustment options" onClick={closeAdjustments}>
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="m5 5 10 10m0-10L5 15" />
+              </svg>
+            </button>
+            <div className="today-reasons">
+              {actionEvents.map(([label, kind]) => <button disabled={pending || hasCandidate} key={kind} onClick={() => void send(kind)} type="button">{label}</button>)}
+            </div>
+          </div>
+        </details>
+        <button className="today-completion" aria-describedby="today-completion-help" disabled={pending || hasCandidate || !canComplete}
+          onClick={() => void send("completed")} type="button">Complete task</button>
       </div>
       {hasCandidate ? <p role="status">{candidateReadyMessage}</p> : message && <p role={message.kind}>{message.kind === "alert" && recovery === "conflict" ? "Your plan was updated on another device. Refresh to continue." : message.text}{message.text === completedPracticingMessage && completedUnitId && <> <Link href={proofHref(completedUnitId)}>Add proof</Link></>}</p>}
+      {canComplete && resolved.stretch && <aside className="today-stretch"><p className="section-index">Optional stretch task · {resolved.stretch.estimatedMinutes} min</p><h2>{resolved.stretch.objective}</h2><p>{resolved.stretch.whyNow}</p></aside>}
     </article>
     {resolved.workspace.pendingPlanVersionId && <PlanDiffReview registry={registry} workspace={resolved.workspace} recovery={recovery} onAccept={accept} onDiscard={discard} onSuccess={(text) => setMessage({ kind: "status", text })} />}
-    <details className="today-week-disclosure"><summary>View this week’s schedule</summary><SevenDayTimeline workspace={resolved.workspace} blueprint={blueprint} registry={registry} /></details>
+    <details className="today-week-disclosure">
+      <summary>
+        <span>View this week’s schedule</span>
+        <small>{weekDates.formatRange(new Date(days[0]!.date), new Date(days[6]!.date))}</small>
+      </summary>
+      <SevenDayTimeline workspace={resolved.workspace} blueprint={blueprint} registry={registry} />
+    </details>
   </>;
 }
 

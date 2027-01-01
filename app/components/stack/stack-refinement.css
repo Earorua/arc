@@ -31,10 +31,10 @@
 .stack-browser .resource-row { display: block; padding: 20px 0; }
 .stack-browser .resource-reference a { font-size: 1.05rem; line-height: 1.5; }
 .resource-reference a > span { display: inline; }
-.resource-audit { margin-top: 14px; font-size: .8rem; }
-.resource-audit summary, .skill-audit summary { cursor: pointer; color: var(--stone); }
+.resource-audit { margin-top: 6px; font-size: .8rem; }
+.resource-audit > summary, .skill-audit > summary { display: flex; align-items: center; color: var(--stone); }
 .resource-audit .resource-metadata { margin-top: 16px; }
-.skill-audit { border-top: 1px solid var(--hairline); margin-top: 28px; padding-top: 20px; }
+.skill-audit { margin-top: 24px; }
 .skill-audit .skill-facts { margin-top: 20px; }
 .stack-unavailable { padding: 28px; background: color-mix(in srgb, var(--signal) 5%, transparent); }
 @media (max-width: 760px) {
