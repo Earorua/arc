@@ -13,6 +13,7 @@ import { formatStudyTime } from "../../lib/planning/study-sessions";
 import { getPathProgress } from "../../lib/planning/path-progress";
 import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
 import { planningDateForInstant } from "../../lib/planning/calendar";
+import { LearningResourceLink } from "../workspace/learning-resource-link";
 import "./stack-refinement.css";
 
 export type ProofEvidenceSummary = Readonly<{
@@ -249,8 +250,12 @@ export function StackBrowser({ blueprint, evidence, evidenceReady = true, projec
           const nextHref = proofAction ? proofHref(projection.strongestProofId) : next.href;
           // Proof actions also remember the originating focus and scroll position.
           const showNextAction = proofAction || nextHref !== sourceReturn;
+          // Preserve the original order within each group, including unresolved records.
+          const isPrimary = (id: string) => resourcesById.get(id)?.purpose === "primary";
+          const resourceIds = [...skill.resourceIds].sort((a, b) => Number(isPrimary(b)) - Number(isPrimary(a)));
+          const linkCount = resourceIds.filter(id => resourcesById.has(id)).length;
           return <article id="selected-skill-detail" key={skill.id} aria-labelledby="selected-skill-heading">
-            <button className="stack-back text-action" type="button" onClick={showList}>Back to skills</button>
+            <button className="stack-back text-action" type="button" onClick={showList}><span aria-hidden="true">←</span> Back to skills</button>
             <header className="skill-summary">
               <p className="skill-kicker">{categories.find(([value]) => value === skill.category)?.[1]} · {importanceLabels[skill.importance]}</p>
               <h2 id="selected-skill-heading" ref={headingRef} tabIndex={-1}>{skill.name}</h2>
@@ -262,16 +267,17 @@ export function StackBrowser({ blueprint, evidence, evidenceReady = true, projec
                 {showNextAction && <Link className="primary-action" ref={actionRef} href={nextHref} onClick={proofAction ? () => rememberReturn("action") : undefined}>{next.label}</Link>}
               </div>
               <section className="resource-block">
-                <h3>Recommended resources</h3>
+                <div className="resource-heading">
+                  <h3>Recommended resources</h3>
+                  <span>{linkCount === 1 ? "1 link" : `${linkCount} links`}</span>
+                </div>
                 <ul aria-label="Learning resources" className="resource-list">
-                  {skill.resourceIds.map((resourceId, index) => {
+                  {resourceIds.length === 0 && <li className="resource-unavailable">No learning resources are available for this skill.</li>}
+                  {resourceIds.map((resourceId, index) => {
                     const resource = resourcesById.get(resourceId);
                     if (!resource) return <li className="resource-unavailable" key={`${resourceId}-${index}`}>Resource details are temporarily unavailable</li>;
                     return <li className="resource-row" key={`${resource.id}-${index}`}>
-                      <div className="resource-reference">
-                        <a href={resource.url} lang={resource.language} rel="noreferrer" target="_blank">{resource.title} <span aria-hidden="true">↗</span></a>
-                        <span>{resource.provider} · {formatLabels[resource.format]}</span>
-                      </div>
+                      <LearningResourceLink resource={resource} primary={isPrimary(resourceId)} formatLabel={formatLabels[resource.format]} />
                       <details className="resource-audit"><summary>Resource details and source</summary>
                         <dl className="resource-metadata">
                           <div><dt>Format</dt><dd>{formatLabels[resource.format]}</dd></div>

@@ -91,7 +91,7 @@ describe("PathPage", () => {
     expect(await screen.findByRole("heading", { name: "Learning path" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Adjust your plan" })).toHaveAttribute("href", "/coach?returnTo=%2Fpath");
     expect(screen.getByRole("link", { name: label })).toHaveAttribute("href", destination);
-    expect(screen.getByRole("link", { name: "Continue today’s task ↗" })).toHaveAttribute("href", "/today");
+    expect(screen.getByRole("link", { name: "Continue today’s task →" })).toHaveAttribute("href", "/today");
     expect(window.location.pathname).toBe("/path");
     page.unmount();
     render(<PathPage />);

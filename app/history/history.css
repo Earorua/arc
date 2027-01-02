@@ -1,30 +1,52 @@
-.plan-history > .workspace-intro h1 { font: 600 clamp(32px, 3.1vw, 40px)/1.3 var(--sans); letter-spacing: -.025em; }
 .history-goals { list-style: none; padding: 0; margin: 3rem 0; border-top: 1px solid var(--hairline); }
 .history-goals > li { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.7rem 0; border-bottom: 1px solid var(--hairline); }
 .history-goals strong { font-size: 1.15rem; }
 .history-goals p, .history-goals > li > span { color: var(--stone); font-size: .9rem; }
-.plan-history button { color: var(--charcoal); border: 0; border-bottom: 1px solid currentColor; background: transparent; padding: .4rem 0; font: inherit; cursor: pointer; }
+.plan-history button { color: var(--charcoal); border: 0; min-height: 44px; background: transparent; padding: .4rem 0; font: 500 var(--workspace-meta)/1.5 var(--sans); cursor: pointer; }
 .plan-history button:focus-visible { outline: 2px solid var(--charcoal); outline-offset: 5px; }
 .history-pagination { display: flex; gap: 2rem; }
 .history-back { margin: 1rem 0 2rem; }
-.history-saved-plan > h2 { margin-top: 2rem; }
-.history-saved-plan .adaptive-path { margin-top: 3rem; }
-.history-saved-plan .adaptive-path-heading h1 { font-size: clamp(2.6rem, 5vw, 4rem); }
-.history-plan-version { margin-top: 1rem; }
-.history-plan-version summary { cursor: pointer; }
-.history-plan-version > ol { padding: 0; list-style: none; }
-.history-plan-version > ol > li { border-top: 1px solid var(--hairline); padding: 2rem 0; margin-top: 1rem; line-height: 1.75; }
-.history-sources { overflow-wrap: anywhere; }
+.history-saved-plan > h2 { margin: var(--workspace-gap) 0 4px; font: var(--workspace-detail); letter-spacing: -.016em; }
+.history-saved-plan .adaptive-path { margin-top: var(--workspace-gap); }
+.history-saved-plan .adaptive-path-heading :is(h1,h2), .history-saved-plan #history-days-title {
+  margin: 6px 0 8px;
+  font: var(--workspace-heading);
+  letter-spacing: -.012em;
+}
+.history-saved-plan > section[aria-labelledby="history-days-title"] { margin-top: var(--workspace-gap); max-width: var(--reading-width); }
+.history-saved-plan #history-days-title + p { color: var(--stone); font-size: var(--workspace-meta); margin: 0; }
+.history-plan-version { margin-top: 12px; }
+.history-plan-version > summary { font: 500 var(--workspace-body)/1.5 var(--sans); }
+.history-plan-version > ol { padding: 0; margin: 0; list-style: none; }
+.history-plan-version > ol > li + li { margin-top: 14px; }
+.history-day { padding: clamp(14px, 3vw, 24px); background: var(--chalk); border-radius: 14px; font: 400 var(--workspace-body)/1.6 var(--sans); }
+.history-day h3 { font: var(--workspace-heading); letter-spacing: -.012em; margin: 6px 0 10px; }
+.history-day p { margin: 0 0 8px; }
+.history-day .history-rationale { font-size: var(--workspace-meta); color: var(--stone); margin-bottom: 12px; }
+.history-day details > summary { display: flex; align-items: center; font: 600 var(--workspace-body)/1.5 var(--sans); }
+.history-day :is(ol, ul) { margin: 0 0 12px; padding-inline-start: 24px; }
+.history-day li { display: list-item; padding: 3px 0 3px 4px; }
+.history-day ol > li { list-style-type: decimal; }
+.history-day ul > li { list-style-type: disc; }
+.history-day li::marker { color: var(--action); font-weight: 500; }
+.history-day .history-sources { margin-top: 4px; }
+.history-saved-plan > .workspace-notice, .history-day .workspace-notice {
+  margin: 4px 0 12px;
+  border: 0;
+  padding: 0;
+  font: 500 var(--workspace-meta)/1.5 var(--sans);
+  color: var(--stone);
+}
 @media (max-width: 600px) { .history-goals > li { align-items: flex-start; flex-direction: column; gap: .5rem; } }
 
 .plan-history { --history-error: #a03828; overflow-wrap: anywhere; }
 .plan-history .workspace-intro { margin-bottom: 24px; }
 .history-tabs, .history-selection, .history-actions, .history-dialog-actions,
 .history-summary, .history-check { display: flex; align-items: center; }
-.history-tabs { gap: clamp(16px, 3vw, 32px); border-bottom: 1px solid var(--hairline); }
+.history-tabs { flex-wrap: wrap; gap: clamp(16px, 3vw, 32px); border-bottom: 1px solid var(--hairline); }
 .plan-history .history-tabs button { font-weight: 600; border: none; color: var(--stone); padding-block: 10px; }
 .plan-history .history-tabs button[aria-current] { box-shadow: inset 0 -2px var(--action); color: var(--action); }
-.history-help, .history-current, .history-empty, .history-notice { font: 400 15px/1.6 var(--sans); color: var(--stone); margin: 18px 0; }
+.history-help, .history-current, .history-empty, .history-notice { font: 400 var(--workspace-meta)/1.6 var(--sans); color: var(--stone); margin: 18px 0; }
 .history-current strong { font-weight: 600; color: var(--charcoal); margin-left: 8px; }
 .history-selection { justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; margin-top: 16px; }
 .history-check { gap: 10px; cursor: pointer; min-height: 44px; font: 500 14px/1.5 var(--sans); }
@@ -35,14 +57,15 @@
 .plan-history .history-goals > .is-selected { background-color: #176b680a; }
 .history-summary { min-width: 0; align-items: flex-start; }
 .history-summary .history-check { min-width: 44px; margin-top: -9px; }
-.plan-history .history-goals strong { font: 600 18px/1.5 var(--sans); }
+.plan-history .history-goals strong { font: var(--workspace-heading); }
 .plan-history .history-goals p { margin: 4px 0 0; line-height: 1.65; font-size: 14px; white-space: pre-line; }
 .history-actions, .history-dialog-actions { flex-wrap: wrap; gap: 4px 22px; justify-content: flex-end; }
 .history-actions { flex: none; max-width: 100%; }
 .plan-history .history-actions button, .history-actions a, .history-notice a, .plan-history .history-goals > li > button {
   border: 0; color: var(--action); font: 600 14px/1.5 var(--sans); text-underline-offset: .28em;
 }
-.plan-history .history-actions button:hover, .history-actions a, .history-notice a,
+.history-actions a, .history-goals > li > a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--action); }
+.plan-history .history-actions button:hover, .history-actions a:hover, .history-notice a:hover,
 .plan-history .history-goals > li > button:hover, .plan-history .history-tabs button:not([aria-current]):hover { text-decoration: underline; }
 .plan-history .history-actions .history-activate { border: 1px solid var(--action); border-radius: 24px; padding: 8px 16px; }
 .plan-history .history-actions button.history-activate:hover { background: var(--action); color: white; text-decoration: none; }
@@ -51,15 +74,15 @@
 .history-dialog { margin: auto; width: min(470px, 92vw); max-height: 88dvh; padding: clamp(20px, 4vw, 32px);
   color: var(--charcoal); background: var(--chalk); border: 1px solid var(--hairline); border-radius: 16px; }
 .history-dialog::backdrop { background: #10242966; }
-.history-dialog h2 { font: 500 30px/1.16 var(--display); margin: 0 0 18px; }
-.history-dialog p, .history-dialog li { color: var(--stone); font: 400 15px/1.6 var(--sans); margin: 0 0 16px; }
+.history-dialog h2 { font: var(--workspace-detail); margin: 0 0 18px; }
+.history-dialog p, .history-dialog li { color: var(--stone); font: 400 var(--workspace-body)/1.6 var(--sans); margin: 0 0 16px; }
 .history-dialog ul { max-height: 24dvh; overflow-y: auto; padding: 0; margin: 0 0 16px; }
 .history-dialog li { color: var(--charcoal); font-weight: 600; list-style: none; border-bottom: 1px solid var(--hairline); padding: 6px 0; margin: 0; }
 .history-dialog li span { font-weight: 400; color: var(--stone); }
 .history-dialog label { font-size: 14px; font-weight: 600; }
 .history-dialog input[type="text"] { display: block; margin: 8px 0; border: 1px solid var(--stone); border-radius: 6px; color: inherit;
   background: white; width: 100%; font-size: 16px; padding: 12px; }
-.history-dialog #history-name-help { font-size: 13px; }
+.history-dialog #history-name-help { font-size: var(--workspace-meta); }
 .history-dialog-actions { margin-top: 24px; }
 .plan-history button.history-confirm { background: var(--action); color: white; font-weight: 600; padding: 10px 20px; border: none; border-radius: 24px; }
 .plan-history button.history-confirm.danger { background: var(--history-error); }

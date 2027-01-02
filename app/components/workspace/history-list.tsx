@@ -133,10 +133,10 @@ export function HistoryList({ value, view, open, submit }: {
                 : item.hasWorkspace ? <p className="history-progress">Progress is temporarily unavailable</p> : <p>Basic path</p>)}
             </div>
           </div>
-          {view === "work" && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View work for " + name}>View work ↗</button>}
+          {view === "work" && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View work for " + name}>View work →</button>}
           {view === "plans" && <div className="history-actions">
-            {!item.hasWorkspace && <Link href={`/history?view=work&goal=${encodeURIComponent(item.id)}`} aria-label={"Saved work for " + name}>Saved work ↗</Link>}
-            {item.hasWorkspace && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View " + name}>View plan ↗</button>}
+            {!item.hasWorkspace && <Link href={`/history?view=work&goal=${encodeURIComponent(item.id)}`} aria-label={"Saved work for " + name}>Saved work →</Link>}
+            {item.hasWorkspace && <button type="button" data-goal={item.id} onClick={() => open(item.id)} aria-label={"View " + name}>View plan →</button>}
             {editable(item) && <button type="button" onClick={() => setDialog({action:"rename",items:[item]})} aria-label={"Rename " + name}>Rename</button>}
             {editable(item) && item.hasWorkspace && item.hasResearchSource === true && current !== undefined && <button type="button" className="history-activate"
               onClick={() => setDialog({action:"activate",items:[item]})} aria-label={"Make current " + name}>Make current</button>}

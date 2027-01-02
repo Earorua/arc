@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { researchedRole } from '../pages/research-context';
 import { PlanHistory, SavedPlan } from '../../app/components/workspace/plan-history';
@@ -92,7 +92,17 @@ it('renders actual saved route, daily units and resource links without learning 
  const versions = screen.getByText(/Schedule version 1/).closest('details')!;
  expect(versions.open).toBe(false);
  fireEvent.click(screen.getByText(/Schedule version 1/));
- expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
+ const unit = result.result.workspace.dailyUnits.find(day => day.planVersionId === result.result.workspace.planVersions[0]!.id)!;
+ const saved = researchedRole.blueprint.resources.find(resource => resource.id === unit.primaryResourceId)!;
+ const day = within(versions).getAllByRole('article')[0]!;
+ const link = within(day).getByRole('link', { name: saved.title });
+ expect(link).toHaveAttribute('href', saved.url);
+ expect(link).toHaveAttribute('target', '_blank');
+ expect(link).toHaveAccessibleDescription(/Primary/);
+ expect(link).toHaveTextContent(saved.provider);
+ expect(within(day).getByText('Learning steps').closest('details')?.open).toBe(true);
+ expect(within(day).getByText('Completion criteria and proof').closest('details')?.open).toBe(false);
+ expect(within(day).getByText('Saved resources')).toBeVisible();
  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/Accept|Complete|Activate|Regenerate/i})).not.toBeInTheDocument();
 });

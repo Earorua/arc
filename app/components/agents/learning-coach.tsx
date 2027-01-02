@@ -26,7 +26,7 @@ export function LearningCoach() {
       <h1>Adjust learning plan</h1>
       <p className="account-boundary-description">Sign in to review suggestions based on your goal, skills, and available time.</p>
       {agents.authPending ? <p className="coach-lede" role="status">Checking your account…</p> : <>
-        <div className="account-boundary-actions"><Link className="coach-primary" href={signInHref(location)}>Sign in <span aria-hidden="true">↗</span></Link><Link href="/showcase">Explore the sample</Link></div>
+        <div className="account-boundary-actions"><Link className="coach-primary" href={signInHref(location)}>Sign in <span aria-hidden="true">→</span></Link><Link href="/showcase">Explore the sample</Link></div>
         <p className="account-device-note">Your learning records stay on this device. After signing in, you can choose whether to import them into your account.</p>
       </>}
     </section>
@@ -163,7 +163,7 @@ function CoachGoal({ location }: { location: string }) {
     <section className="workspace-intro workspace-intro-with-return"><p className="eyebrow">Path tools</p><h1>Adjust learning plan</h1><p>Describe what needs to change, then review the suggestions before applying them.</p><Link className="workspace-return" href={returnTo}><span aria-hidden="true">←</span> {returnTo.split("?")[0] === "/today" ? "Back to Today" : returnTo === "/path" ? "Back to Path" : "Back to previous page"}</Link></section>
     <div className="coach-current"><span>Current learning goal</span><strong>{workspace?.goalId ? workspace.roleName : "Start with your learning goal"}</strong>
       {resolved?.kind === "adaptive" && <span className="coach-current-progress">{resolved.workspace.availability.weeklyMinutes} min/week · {completedTaskCount} {completedTaskCount === 1 ? "task" : "tasks"} complete</span>}
-      <Link href={workspace?.goalId ? "/setup?mode=edit&section=time" : setupHref(location)}>{workspace?.goalId ? "Edit availability ↗" : "Set a learning goal ↗"}</Link></div>
+      <Link href={workspace?.goalId ? "/setup?mode=edit&section=time" : setupHref(location)}>{workspace?.goalId ? "Edit availability →" : "Set a learning goal →"}</Link></div>
     <div className="coach-workspace">
       <details className={`coach-request-disclosure${hasAdvice ? " has-advice" : ""}`} open={!hasAdvice || requestOpenFor === run?.id} onToggle={event => { if (hasAdvice) setRequestOpenFor(event.currentTarget.open ? run!.id : null); }}>
       <summary>Edit your planning focus</summary>
@@ -178,7 +178,7 @@ function CoachGoal({ location }: { location: string }) {
           {unavailable && <p className="coach-notice" role="status">{unavailable}</p>}
           {pending && <p className="coach-notice">You have changes awaiting review. Review them below before starting another plan.</p>}
           <button className="coach-primary" type="submit" disabled={!enabled || agents.loading || submitting || Boolean(pollingId) || pending || !message.trim()}>
-            {submitting || pollingId ? "Planning your next steps…" : "Create a proposal"} <span aria-hidden="true">↗</span></button>
+            {submitting || pollingId ? "Planning your next steps…" : "Create a proposal"}</button>
           <p className="coach-caption">Keep this page open while your proposal is generated. Leaving or refreshing interrupts generation; your draft is kept and completed proposals are saved automatically.</p>
         </form>
       </section>
@@ -188,7 +188,7 @@ function CoachGoal({ location }: { location: string }) {
         <ol><li><span>01</span><div><h3>Understand your starting point</h3><p>Consider your goal, current skills, available time, and completed tasks.</p></div></li>
           <li><span>02</span><div><h3>Make the path clear</h3><p>Explain priorities, milestones, and the reasons behind them while preserving completed work.</p></div></li>
           <li><span>03</span><div><h3>Choose your next step</h3><p>Compare the proposal with your current plan before approving any changes.</p></div></li></ol>
-        <button type="button" className="coach-tutor-link" onClick={() => agents.setView("chat")}>Have a question? Ask your companion ↗</button>
+        <button type="button" className="coach-tutor-link" onClick={() => agents.setView("chat")}>Have a question? Ask your companion →</button>
       </details>
     </div>
     {error && <p className="coach-error" role="alert">{error}</p>}
@@ -198,7 +198,7 @@ function CoachGoal({ location }: { location: string }) {
       <div className="coach-notice" role="status"><p>Your plan is not synced yet. Your saved proposal is safe; reload the plan to continue reviewing.</p>
         <button className="coach-primary" type="button" disabled={refreshing} onClick={() => void recover()}>
           {refreshing ? "Loading…" : "Reload plan"}</button></div>}
-    {notice && <p className="coach-notice" role="status">{notice} <Link href="/today">Back to Today ↗</Link></p>}
+    {notice && <p className="coach-notice" role="status">{notice} <Link href="/today"><span aria-hidden="true">←</span> Back to Today</Link></p>}
     {selectionMissing && <section className="coach-notice" role="status"><h2>Proposal not found</h2>
       <p>This proposal does not belong to the current goal in this account. View the latest proposal or create a new one.</p>
       <button className="text-action" type="button" onClick={() => updatePageQuery({ run: null })}>View latest proposal</button></section>}

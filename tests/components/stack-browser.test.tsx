@@ -153,8 +153,8 @@ describe("StackBrowser", () => {
     expect(within(structuredContracts!).queryByText(/claim confidence/i)).not.toBeInTheDocument();
     expect(within(structuredContracts!).getByText("Free")).toBeInTheDocument();
     expect(within(structuredContracts!).getByText("English")).toBeInTheDocument();
-    expect(within(structuredContracts!).getByText("Primary")).toBeInTheDocument();
-    expect(within(structuredContracts!).getByText("Documentation")).toBeInTheDocument();
+    expect(within(structuredContracts!).getByText("Primary", { selector: "dd" })).toBeInTheDocument();
+    expect(within(structuredContracts!).getByText("Documentation", { selector: "dd" })).toBeInTheDocument();
     expect(within(structuredContracts!).getByText("2026-07-26")).toBeInTheDocument();
     expect(
       within(structuredContracts!).getByRole("link", { name: /official documentation/i }),
@@ -245,6 +245,29 @@ describe("StackBrowser", () => {
     }
   });
 
+  it("puts explicit primary materials first, independent of source tier and without changing the blueprint", () => {
+    const skill = flagshipBlueprint.skills[0]!;
+    const base = flagshipBlueprint.resources[0]!;
+    const guide = { ...base, id: "reference", purpose: "reference" as const, sourceTier: "primary" as const, title: "Guide" };
+    const course = { ...base, id: "course", purpose: "primary" as const, sourceTier: "community" as const,
+      title: "Intro | 课程 · " + "长标题".repeat(60) + " | Publisher", provider: "Publisher", language: "zh-CN" as const };
+    const resourceIds = [guide.id, course.id];
+    const blueprint = { ...flagshipBlueprint, skills: [{ ...skill, resourceIds }], resources: [guide, course] };
+    const view = render(<StackBrowser blueprint={blueprint} {...emptyEvidence} />);
+    const list = screen.getByRole("list", { name: "Learning resources" });
+    const links = within(list).getAllByRole("link");
+    expect(links[0]).toHaveAccessibleName(course.title);
+    expect(links[0]).toHaveTextContent("Publisher");
+    expect(links[0]).toHaveAccessibleDescription(/Primary/);
+    expect(links[0]).toHaveAttribute("hreflang", "zh-CN");
+    expect(links[0]).not.toHaveTextContent("| Publisher");
+    expect(links[0].querySelector("summary")).toBeNull();
+    expect(within(list).getAllByText("Resource details and source")).toHaveLength(2);
+    expect(resourceIds).toEqual([guide.id, course.id]);
+    view.rerender(<StackBrowser blueprint={{ ...blueprint, skills: [{ ...skill, resourceIds: [guide.id] }] }} {...emptyEvidence} />);
+    expect(within(list).getByRole("link")).not.toHaveAccessibleDescription(/Primary/);
+  });
+
   it("renders distinct mastery claims and multilingual evidence for every linked resource", () => {
     const skill = flagshipBlueprint.skills.find((candidate) => candidate.id === "llm-contracts")!;
     const primaryResource = flagshipBlueprint.resources.find(
@@ -294,7 +317,7 @@ describe("StackBrowser", () => {
     expect(screen.getByText("Simplified Chinese")).toBeInTheDocument();
     expect(screen.getByText("Free and paid")).toBeInTheDocument();
     expect(screen.getByText("Institutional")).toBeInTheDocument();
-    expect(screen.getByText("Guide")).toBeInTheDocument();
+    expect(screen.getByText("Guide", { selector: "dd" })).toBeInTheDocument();
   });
 
   it("shows canonical learner status, evidence facts, and deterministic next actions", async () => {

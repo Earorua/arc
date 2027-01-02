@@ -138,6 +138,9 @@ describe("AdaptivePath", () => {
     expect(phases.length).toBeGreaterThan(1);
     expect([...phases].filter((phase) => phase.open)).toHaveLength(1);
     expect(phases[0].open).toBe(true);
+    expect(phases[0].querySelector("summary")).toHaveTextContent(/learning units complete/);
+    expect(phases[0].querySelector("summary")).not.toHaveTextContent(/Hide details|Show details/);
+    expect(phases[0].querySelector("summary")).toHaveTextContent("Current phase");
     fireEvent.click(screen.getByRole("button", { name: "Expand all phases" }));
     expect([...phases].every((phase) => phase.open)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Show current phase only" }));

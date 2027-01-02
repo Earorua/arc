@@ -82,14 +82,13 @@ function ResolvedAdaptivePath({ workspace, path, current, currentUnitId, bluepri
       <p className="eyebrow">{path.scopeMode === "full-scope" ? "Full learning scope" : "Scope for your target date"} · Estimated path dates {path.estimatedStartDate}—{activePlan?.estimatedCompletionDate ?? path.estimatedCompletionDate}</p>
       <Heading id="adaptive-path-title">{title}</Heading>
       <p>{blueprint.summary}</p>
-      {!readOnly && <div className="path-primary-actions">{currentUnitId && <Link className="primary-link" href="/today">Continue today’s task ↗</Link>}<Link href="/coach?returnTo=%2Fpath">Adjust your plan</Link></div>}
+      {!readOnly && <div className="path-primary-actions">{currentUnitId && <Link className="primary-link" href="/today">Continue today’s task →</Link>}<Link href="/coach?returnTo=%2Fpath">Adjust your plan <span aria-hidden="true">→</span></Link></div>}
     </header>
     {!readOnly && <SetupCompletionNotice />}
     {(selectedSkill || selectedUnit) && !locatedPhase && <p className="workspace-notice" role="status">This item is not in your current path. You can still explore the full path.</p>}
-    <div className="path-disclosure-controls"><p>{current < 0 ? "All learning units are complete." : "Your current phase is expanded. Other phases show an overview of their goals."}</p><button className="text-action" type="button" onClick={() => setExpanded(new Set(allExpanded ? current < 0 ? [] : [path.phases[current].phaseId] : path.phases.map(({ phaseId }) => phaseId)))}>{allExpanded ? current < 0 ? "Collapse all phases" : "Show current phase only" : "Expand all phases"}</button></div>
+    <div className="path-disclosure-controls"><p>{current < 0 ? "All learning units are complete." : `Phase ${current + 1} of ${path.phases.length}`}</p><button className="text-action" type="button" onClick={() => setExpanded(new Set(allExpanded ? current < 0 ? [] : [path.phases[current].phaseId] : path.phases.map(({ phaseId }) => phaseId)))}>{allExpanded ? current < 0 ? "Collapse all phases" : "Show current phase only" : "Expand all phases"}</button></div>
     <ol className="adaptive-path-rail" aria-label="Learning phases">
       {path.phases.map((phase, phaseIndex) => <li className={phaseIndex === current ? "is-current" : ""} key={phase.phaseId} aria-current={phaseIndex === current ? "step" : undefined}>
-        <div className="adaptive-phase-index"><span>{String(phaseIndex + 1).padStart(2, "0")}</span><small>{phase.unitIds.every(id => progress.completedUnitIds.has(id)) ? "Completed phase" : phaseIndex === current ? "Current phase" : "Upcoming phase"}</small></div>
         <details className="adaptive-phase-copy" open={expanded.has(phase.phaseId) || locatedPhase?.phaseId === phase.phaseId} onToggle={(event) => {
           const open = event.currentTarget.open;
           if (!open && locatedPhase?.phaseId === phase.phaseId) updatePageQuery({ unit: null, skill: null }, true);
@@ -100,7 +99,18 @@ function ResolvedAdaptivePath({ workspace, path, current, currentUnitId, bluepri
             return next;
           });
         }}>
-          <summary><PhaseHeading>{phase.name}</PhaseHeading><p>{phase.outcome}</p><p className="path-phase-range">{phaseDates.get(phase.phaseId)}</p><span>{phase.unitIds.filter(id => progress.completedUnitIds.has(id)).length} / {phase.unitIds.length} learning units complete · {expanded.has(phase.phaseId) ? "Hide details" : "Show details"}</span></summary>
+          <summary>
+            <span className="adaptive-phase-index">
+              <span>{String(phaseIndex + 1).padStart(2, "0")}</span>
+              <span>{phase.unitIds.every(id => progress.completedUnitIds.has(id)) ? "Completed phase" : phaseIndex === current ? "Current phase" : "Upcoming phase"}</span>
+            </span>
+            <PhaseHeading>{phase.name}</PhaseHeading>
+            <p>{phase.outcome}</p>
+            <span className="phase-progress">
+              <span className="path-phase-range">{phaseDates.get(phase.phaseId)}</span>
+              <span>{phase.unitIds.filter(id => progress.completedUnitIds.has(id)).length} / {phase.unitIds.length} learning units complete</span>
+            </span>
+          </summary>
           <ol aria-label={`${phase.name} learning units`}>
             {phase.unitIds.map((unitId) => {
               const unit = units.get(unitId);
@@ -119,8 +129,10 @@ function ResolvedAdaptivePath({ workspace, path, current, currentUnitId, bluepri
                 <p className="audit-position">
                   Your self-assessment: {levelLabel[answers.get(skill.id)?.level ?? "unseen"]}.
                 </p>
-                {!readOnly && unit.id === currentUnitId && <p><Link href="/today">Start your current task</Link></p>}
-                {!readOnly && <Link href={`/stack?skill=${encodeURIComponent(skill.id)}`}>View skills and resources ↗</Link>}
+                {!readOnly && <div className="path-unit-actions">
+                  {unit.id === currentUnitId && <Link href="/today">Start your current task <span aria-hidden="true">→</span></Link>}
+                  <Link href={`/stack?skill=${encodeURIComponent(skill.id)}`}>View skills and resources →</Link>
+                </div>}
                 </details>
               </li>;
             })}

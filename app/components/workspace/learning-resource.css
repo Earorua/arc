@@ -1,0 +1,72 @@
+/* The entire row links to the resource. Metadata controls stay outside it. */
+.learning-resource {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 54px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  color: var(--charcoal);
+  font-size: var(--workspace-body);
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.learning-resource-copy, .learning-resource-meta > span { min-width: 0; }
+.learning-resource.is-primary {
+  padding-block: 14px;
+  background: var(--workspace-highlight);
+  border-radius: 14px 14px 0 0;
+}
+.learning-resource.is-primary:only-child { border-radius: 14px; }
+.learning-resource-icon { display: grid; place-items: center; height: 38px; color: var(--stone); }
+.learning-resource.is-primary .learning-resource-icon { background: var(--action); color: var(--chalk); border-radius: 10px; }
+.learning-resource-title { display: block; font-weight: 500; text-wrap: pretty; }
+.learning-resource.is-primary .learning-resource-title { font-weight: 600; }
+/* Put separators in the gap, outside the byline when a value wraps to a new row. */
+.learning-resource-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  overflow: clip;
+  color: var(--stone);
+  font-size: var(--workspace-meta);
+  margin-top: 1px;
+}
+.learning-resource-meta > span + span:not(.sr-only) { position: relative; }
+.learning-resource-meta > span + span:not(.sr-only)::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -10px;
+  top: .65em;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.learning-primary-label, .learning-resource-open {
+  color: var(--action);
+  font: 500 var(--workspace-meta)/1.5 var(--sans);
+}
+.learning-resource-open { display: inline-flex; align-items: center; gap: 6px; }
+
+.learning-resource:is(:hover, :focus-visible) { color: var(--action); background: var(--paper-deep); }
+.learning-resource.is-primary:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--action) 12%, var(--ivory)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .learning-resource { transition: background-color 160ms ease, color 160ms ease; }
+  .learning-resource-open svg { transition: transform 160ms ease; }
+  .learning-resource:hover .learning-resource-open svg { transform: translate(1px, -1px); }
+}
+@media (max-width: 600px) {
+  .learning-resource { grid-template-columns: 32px minmax(0, 1fr) auto; padding-inline: 12px; gap: 10px; }
+  .learning-resource-icon { height: 32px; }
+  .learning-resource-icon svg { width: 18px; }
+  .learning-resource-open span { display: none; }
+}
+@media (max-width: 440px) {
+  .learning-resource { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .learning-resource-icon { display: none; }
+  .learning-resource-open { margin-top: 3px; }
+}

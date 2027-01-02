@@ -165,6 +165,18 @@ function ProofWorkspaceContent(props: Props) {
   };
 
   return <div className="proof-workspace" ref={container}>
+    <header className="workspace-intro proof-intro">
+      <div className="proof-title-row">
+        <h1>Proof</h1>
+        {mode === "list" && <>
+          <span className="proof-count">({roots.length})</span>
+          <button className="primary-action" data-proof-add disabled={disabled} onClick={() => { pendingCreated.current = null; setCreatedReady(false); navigate({ compose: "1" }); }} type="button">
+            <span aria-hidden="true">＋</span> Add proof
+          </button>
+        </>}
+      </div>
+      {mode === "list" && <p>Review your submitted work, add revisions, and choose who can see each item.</p>}
+    </header>
     {props.recovery === "conflict" && <div className="proof-recovery" role="alert">
       <p>Your proof changed elsewhere. Reload it before making changes.</p>
       <button className="text-action" onClick={() => void props.retry()} type="button">Reload proof</button>
@@ -175,7 +187,7 @@ function ProofWorkspaceContent(props: Props) {
     {notice && <p className="proof-save-notice" role="status">{notice}</p>}
     <ProofContextReturn />
 
-    {(composing || requestedProof !== null || overview) && <button className="text-action proof-back" onClick={() => navigate({}, "list")} type="button">Back to proof collection</button>}
+    {(composing || requestedProof !== null || overview) && <button className="text-action proof-back" onClick={() => navigate({}, "list")} type="button"><span aria-hidden="true">←</span> Back to proof collection</button>}
 
     {composing || (revising && latest) ? <>
       {composing && unitId !== null && !contextualUnit && <p className="workspace-notice" role="status">This learning unit cannot be linked right now. Choose a skill and learning unit from your current path.</p>}
@@ -229,11 +241,8 @@ function ProofWorkspaceContent(props: Props) {
     </section> : <section className="proof-unavailable" role="status"><h2 tabIndex={-1}>This proof is unavailable</h2><p>{props.source === "restoring" ? "Restoring your proof records. Please wait." : "This work may belong to another account, or its record may be temporarily unavailable. Return to your collection to view available proof."}</p></section>
     : overview ? <section aria-label="Skill overview"><h2 tabIndex={-1}>Skill overview</h2>{props.profile}</section>
     : <section className="proof-ledger" aria-labelledby="proof-ledger-title">
-      <div className="proof-section-heading">
-        <div><p className="eyebrow">Proof · {roots.length} {roots.length === 1 ? "item" : "items"}</p><h2 id="proof-ledger-title" tabIndex={-1}>My proof</h2></div>
-        <button className="primary-action" data-proof-add disabled={disabled} onClick={() => { pendingCreated.current = null; setCreatedReady(false); navigate({ compose: "1" }); }} type="button">Add proof</button>
-      </div>
-      {props.profile && <button className="text-action proof-overview-toggle" onClick={() => navigate({ view: "skills" })} type="button">View skill overview</button>}
+      <h2 id="proof-ledger-title" className="sr-only" tabIndex={-1}>My proof</h2>
+      {props.profile && <button className="text-action proof-overview-toggle" onClick={() => navigate({ view: "skills" })} type="button">View skill overview <span aria-hidden="true">→</span></button>}
       {roots.length === 0 ? <p className="empty-proof"><strong>No proof submitted yet.</strong> Add your work to turn practice into skill evidence others can review.</p>
         : <ul className="proof-collection" aria-label="Proof collection">{roots.map(({ proofId, versions }) => {
           const item = versions[0];

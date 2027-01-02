@@ -49,7 +49,7 @@ function AdaptiveSetupConnector({ previous, navigate, onBackToRole, active, save
   const retryBasic = !previous && savedAttempt?.previousKind === "basic";
   const createsNewGoal = !pendingFirstSource && (Boolean(previous) || retryBasic ||
     planning.workspace !== null);
-  if (sourceChanged) return <section className="setup-flow"><h1>Your current goal has changed</h1><p>This unfinished draft belongs to another goal. Return to your current path; this draft will stay separate.</p><Link className="text-action" href="/path">View current path</Link></section>;
+  if (sourceChanged) return <section className="setup-flow"><h1>Your current goal has changed</h1><p>This unfinished draft belongs to another goal. Return to your current path; this draft will stay separate.</p><Link className="text-action" href="/path">View current path <span aria-hidden="true">→</span></Link></section>;
   const generate = async (request: GeneratePlanningRequest) => {
     if (!connected.current) return false;
     const started = epoch.current;
@@ -242,7 +242,7 @@ function CurrentGoalCreationGuard({ arc, draftOwner, creationStartedHere, render
       <p role="alert">Your current plan could not be confirmed. Reload it to continue.</p>
       <div className="setup-completion-links">
         <button className="text-action" type="button" onClick={() => void Promise.all([arc.retry(), planning.retry()])}>Reload plan</button>
-        <Link className="text-action" href="/path">View current path</Link>
+        <Link className="text-action" href="/path">View current path <span aria-hidden="true">→</span></Link>
       </div>
     </section>;
   }
@@ -256,11 +256,11 @@ function CurrentGoalCreationGuard({ arc, draftOwner, creationStartedHere, render
           {" "}and keep your progress and proofs in plan history.</p>
         <nav className="setup-completion-links" aria-label="Current path actions">
           {!basic && planning.sourceContext?.reference.source === "research" ? <>
-            <Link className="text-action" href="/path">View current path</Link>
-            <Link className="text-action" href="/today">Start today&apos;s task</Link>
+            <Link className="text-action" href="/path">View current path <span aria-hidden="true">→</span></Link>
+            <Link className="text-action" href="/today">Start today&apos;s task <span aria-hidden="true">→</span></Link>
           </> : <>
-            <Link className="text-action" href="/history">Plan history</Link>
-            <Link className="text-action" href="/history?view=work">Saved work</Link>
+            <Link className="text-action" href="/history">Plan history <span aria-hidden="true">→</span></Link>
+            <Link className="text-action" href="/history?view=work">Saved work <span aria-hidden="true">→</span></Link>
           </>}
         </nav>
       </aside>

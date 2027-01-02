@@ -108,15 +108,15 @@ describe("learning coach", () => {
     const destination = "/coach?run=older&returnTo=%2Ftoday%3Funit%3Dlesson#suggestion";
     window.history.replaceState(null, "", destination);
     render(<LearningCoach />);
-    expect(screen.getByRole("link", { name: "Set a learning goal ↗" })).toHaveAttribute("href", `/setup?mode=create&returnTo=${encodeURIComponent(destination)}`);
+    expect(screen.getByRole("link", { name: "Set a learning goal →" })).toHaveAttribute("href", `/setup?mode=create&returnTo=${encodeURIComponent(destination)}`);
     const updated = "/coach?returnTo=%2Fproof%3Funit%3Dproject#request";
     window.history.replaceState(null, "", updated); fireEvent.popState(window);
-    expect(screen.getByRole("link", { name: "Set a learning goal ↗" })).toHaveAttribute("href", `/setup?mode=create&returnTo=${encodeURIComponent(updated)}`);
+    expect(screen.getByRole("link", { name: "Set a learning goal →" })).toHaveAttribute("href", `/setup?mode=create&returnTo=${encodeURIComponent(updated)}`);
   });
   it("keeps existing goals on the time editing route", () => {
     setup(); window.history.replaceState(null, "", "/coach?returnTo=%2Ftoday");
     render(<LearningCoach />);
-    expect(screen.getByRole("link", { name: "Edit availability ↗" })).toHaveAttribute("href", "/setup?mode=edit&section=time");
+    expect(screen.getByRole("link", { name: "Edit availability →" })).toHaveAttribute("href", "/setup?mode=edit&section=time");
   });
   it("selects the new run when generating from an older saved suggestion", async () => {
     const f = setup(); const state = mocks.agents();

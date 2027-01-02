@@ -52,6 +52,16 @@ function renderWorkspace(options: Partial<React.ComponentProps<typeof ProofWorks
 }
 
 describe("ProofWorkspace", () => {
+  it("shows the collection size once beside the page title and counts works, not revisions", () => {
+    render(<ProofWorkspace {...callbacks()} canUpload={false} dailyUnits={[]} projections={[]} recovery="none"
+      skills={flagshipRole.skills} source="local" workspace={workspace([version(), version({ id: "v2", versionNumber: 2 })])} />);
+    const header = screen.getByRole("heading", { name: "Proof", level: 1 }).closest("header")!;
+    expect(header).toHaveTextContent("(1)");
+    expect(within(header).getByRole("button", { name: "Add proof" })).toBeEnabled();
+    expect(screen.queryByText(/Proof · 1 item/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Accessible request trace" })).toHaveTextContent("Private");
+  });
+
   it("restores the goal draft when the ledger arrives after the compose page mounts", () => {
     window.history.replaceState(null, "", "/proof?compose=1");
     const draftKey = "arc:proof-editor:v1:owner-a:goal-1:compose:general";

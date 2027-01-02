@@ -137,13 +137,13 @@ export function CompanionPanel(props: CompanionProps) {
           <p className="companion-question">{message.message}</p>
           {message.answer ? <AnswerText text={message.answer} /> : <p className="companion-message-state">{message.error ?? "Your message is being processed…"}</p>}
           {message.status === "complete" && <button className="companion-handoff" type="button"
-            onClick={() => props.onHandoff(`Learning question: ${message.message}\nDiscussion summary: ${message.answer.slice(0, 1200)}\nUse this discussion to review and improve my learning path.`)}>Take to learning coach ↗</button>}
+            onClick={() => props.onHandoff(`Learning question: ${message.message}\nDiscussion summary: ${message.answer.slice(0, 1200)}\nUse this discussion to review and improve my learning path.`)}>Take to learning coach →</button>}
         </div>)}
         {props.pendingQuestion && <div className="companion-turn"><p className="companion-question">{props.pendingQuestion}</p>
           {props.partial ? <AnswerText text={props.partial} /> : props.busy && <p className="companion-thinking">Thinking it through<span>…</span></p>}</div>}
       </div>
       </div>
-      {!props.loading && !props.error && availability === "needs_setup" && <p className="companion-notice">Set up a learning path so your companion can help with your tasks. <Link href="/setup" onClick={minimize}>Learning setup ↗</Link></p>}
+      {!props.loading && !props.error && availability === "needs_setup" && <p className="companion-notice">Set up a learning path so your companion can help with your tasks. <Link href="/setup" onClick={minimize}>Learning setup →</Link></p>}
       {!props.loading && !props.error && availability === "disabled" && <p className="companion-notice">AI tutoring is not enabled yet. Your path and resources are still available.</p>}
       {!props.loading && props.error && <p className="companion-error" role="alert">{props.error}
         {readError && props.onRefresh && <button type="button" onClick={props.onRefresh}>Reload</button>}</p>}

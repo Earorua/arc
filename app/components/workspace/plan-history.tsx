@@ -8,6 +8,7 @@ import { planningHistoryClient, type PlanningHistoryClient } from "../../lib/pla
 import { HistoryList, WorkList } from "./history-list";
 import { ArcApiError } from "../../lib/cloud-client";
 import { AdaptivePath } from "./adaptive-path";
+import { LearningResourceLink } from "./learning-resource-link";
 import { updatePageQuery, usePageQuery } from "../../lib/use-page-query";
 import { signInHref } from "../../lib/navigation-context";
 
@@ -125,7 +126,7 @@ function HistoryView({ client, goal, offset, ownerId, view, workOffset }: {
     <div className="workspace-intro workspace-intro-with-return"><p className="eyebrow">Learning history</p>
       <h1>{goal && view === "work" ? "Saved work" : "Past learning plans"}</h1>
       {goal !== null ? <button className="workspace-return" type="button" onClick={() => navigate(null)}><span aria-hidden="true">←</span> Back to plan history</button> : <Link className="workspace-return" href="/path"><span aria-hidden="true">←</span> Back to current path</Link>}
-      {goal !== null && <p className="history-current-return"><Link href="/path">Back to current path</Link></p>}
+      {goal !== null && <p className="history-current-return"><Link href="/path"><span aria-hidden="true">←</span> Back to current path</Link></p>}
     </div>
     {!goal && <>
       <nav className="history-tabs" aria-label="Plan history">
@@ -182,18 +183,39 @@ export function SavedPlan({ value }: { value: PlanningWorkspaceResponse }) {
     <section aria-labelledby="history-days-title"><h2 id="history-days-title">Saved daily schedules</h2><p>Resource links reflect the versions saved at the time.</p>
       {workspace.planVersions.map((plan, index) => <details className="history-plan-version" key={plan.id}>
         <summary>Schedule version {index + 1}{plan.id === workspace.activePlanVersionId ? " · Last used" : ""}</summary>
-        <ol>{workspace.dailyUnits.filter(unit => unit.planVersionId === plan.id).map(unit => <li key={unit.id}>
-          <p className="eyebrow">{unit.scheduledDate} · {unit.estimatedMinutes} min</p>
-          <h3>{templates.get(unit.templateId)?.title ?? unit.objective}</h3><p>{unit.objective}</p><p>{unit.whyNow}</p>
-          <ol>{unit.steps.map(step => <li key={step.id}>{step.label}</li>)}</ol>
-          <p>{unit.buildTask}</p><ul>{unit.completionCriteria.map(item => <li key={item}>{item}</li>)}</ul><p>{unit.proofRequirement}</p>
-          <ul className="history-sources">{[unit.primaryResourceId, ...unit.alternativeResourceIds].map(id => {
+        <ol>{workspace.dailyUnits.filter(unit => unit.planVersionId === plan.id).map(unit => {
+          const title = templates.get(unit.templateId)?.title ?? unit.objective;
+          const links = [unit.primaryResourceId, ...unit.alternativeResourceIds].flatMap(id => {
             const resource = resources.get(id);
-            if (!resource || !/^https?:\/\//i.test(resource.url)) return null;
-            return <li key={id}><a href={resource.url} target="_blank" rel="noreferrer">{resource.title}</a><span> · {resource.provider}</span></li>;
-          })}</ul>
-          {workspace.events.filter(event => "unitId" in event && event.unitId === unit.id && event.kind in eventLabels).map(event => <p className="workspace-notice" key={event.eventId}>{eventLabels[event.kind as keyof typeof eventLabels]}</p>)}
-        </li>)}</ol>
+            return resource && /^https?:\/\//i.test(resource.url) ? [resource] : [];
+          });
+          return <li key={unit.id}>
+            <article className="history-day">
+              <p className="eyebrow">{unit.scheduledDate} · {unit.estimatedMinutes} min</p>
+              <h3>{title}</h3>
+              {title !== unit.objective && <p>{unit.objective}</p>}
+              <p className="history-rationale">{unit.whyNow}</p>
+              {unit.steps.length > 0 && <details open>
+                <summary>Learning steps</summary>
+                <ol>{unit.steps.map(step => <li key={step.id}>{step.label}</li>)}</ol>
+              </details>}
+              <details>
+                <summary>Completion criteria and proof</summary>
+                <p>{unit.buildTask}</p>
+                <ul>{unit.completionCriteria.map(item => <li key={item}>{item}</li>)}</ul>
+                <p>{unit.proofRequirement}</p>
+              </details>
+              {links.length > 0 && <details open>
+                <summary>Saved resources</summary>
+                <div className="history-sources">{links.map((resource, index) =>
+                  <LearningResourceLink key={`${resource.id}-${index}`} resource={resource} primary={resource.id === unit.primaryResourceId} />
+                )}</div>
+              </details>}
+              {workspace.events.filter(event => "unitId" in event && event.unitId === unit.id && event.kind in eventLabels).map(event =>
+                <p className="workspace-notice" key={event.eventId}>{eventLabels[event.kind as keyof typeof eventLabels]}</p>)}
+            </article>
+          </li>;
+        })}</ol>
       </details>)}
     </section>
   </div>;

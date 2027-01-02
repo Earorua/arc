@@ -95,7 +95,6 @@ function ResearchedProof({ ownerKey, arc, planning, resolved }: {
       planningRecovery={planning.recovery}
       planningState={workspace}
     >
-      <section className="workspace-intro"><p className="eyebrow">Your work and skill evidence</p><h1>Proof</h1><p>Review your submitted work, add revisions, and choose who can see each item.</p></section>
       <ProofWorkspace
         ownerKey={ownerKey}
         planGoalId={workspace.goalId}
