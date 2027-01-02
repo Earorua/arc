@@ -13,7 +13,6 @@ import { PlanningVersionBoundary } from "../workspace/planning-version-boundary"
 import { SevenDayTimeline } from "../workspace/seven-day-timeline";
 import { TodayResources } from "./today-resources";
 import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
-import { formatStudyTime } from "../../lib/planning/study-sessions";
 import { getPathProgress } from "../../lib/planning/path-progress";
 
 type AdaptiveTodaySessionProps = {
@@ -46,7 +45,6 @@ export function AdaptiveTodaySession({ workspace: value, recovery = "none", reco
   if (!resolved) return <PlanningVersionBoundary />;
   if (!resolved.primary) return <><section className="adaptive-today-session"><p className="eyebrow">Today · {resolved.today}</p><h1>{resolved.allComplete ? "You have completed this path." : "Take a rest day."}</h1><p>{resolved.allComplete ? "Review what you have learned or organize your proof of work." : "You have no required learning tasks today."}</p>{message && <p role={message.kind}>{message.text}{completedUnitId && message.text === completedPracticingMessage && <> <Link href={proofHref(completedUnitId)}>Add proof</Link></>}</p>}<Link href="/path">{resolved.allComplete ? "Review your learning path" : "View learning path ↗"}</Link></section><SevenDayTimeline workspace={resolved.workspace} blueprint={blueprint} registry={registry} /></>;
   const { id: unitId, steps: requiredSteps } = resolved.primary;
-  const resourceCount = (resolved.primaryResource ? 1 : 0) + resolved.alternativeResources.length;
   const { days } = resolved.plan;
   const closeAdjustments = () => {
     if (!adjustments.current?.open) return;
@@ -81,10 +79,7 @@ export function AdaptiveTodaySession({ workspace: value, recovery = "none", reco
         <p className="today-objective">{resolved.primary.objective}</p>
       </header>
       <section className="today-deliverable" aria-labelledby="today-deliverable-title"><h2 id="today-deliverable-title">Your deliverable</h2><p>{resolved.primary.buildTask}</p></section>
-      <TodayResources count={resourceCount}>
-        <ResourceLinks primary={resolved.primaryResource} alternatives={resolved.alternativeResources} />
-      </TodayResources>
-      <Link className="today-skill-link" href={`/stack?skill=${encodeURIComponent(resolved.primary.skillId)}&returnTo=%2Ftoday`}>View this skill and its resources</Link>
+      <TodayResources key={unitId} primary={resolved.primaryResource} alternatives={resolved.alternativeResources} skillId={resolved.primary.skillId} />
       <section className="today-work" aria-labelledby="today-work-title">
         <div className="today-step-heading">
           <h2 id="today-work-title">Learning steps</h2>
@@ -185,7 +180,3 @@ function resolveToday(value: unknown, blueprint: RoleBlueprint, registry: UnitRe
 }
 
 type TodayResolution = { workspace: PlanningWorkspace; plan: PlanningWorkspace["planVersions"][number]; today: string; title: string; primary: DailyUnit | null; stretch: DailyUnit | null; allComplete: boolean; primaryResource: LearningResource | null; alternativeResources: LearningResource[] };
-
-function ResourceLinks({ primary, alternatives }: { primary: LearningResource | null; alternatives: LearningResource[] }) {
-  return <section className="today-resources" aria-labelledby="today-resources-title">{primary ? <p><a href={primary.url} hrefLang={primary.language} lang={primary.language} rel="noreferrer" target="_blank">{primary.title}</a><span>{primary.provider} · Primary resource{primary.format === "course" && primary.estimatedMinutes !== null && ` · Full course · ${formatStudyTime(primary.estimatedMinutes)}`}</span></p> : <p>The primary resource for this content version is temporarily unavailable.</p>}{alternatives.length > 0 && <ul>{alternatives.map((resource) => <li key={resource.id}><a href={resource.url} hrefLang={resource.language} lang={resource.language} rel="noreferrer" target="_blank">{resource.title}</a></li>)}</ul>}</section>;
-}

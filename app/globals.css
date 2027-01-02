@@ -312,9 +312,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .today-duration { display: flex; align-items: baseline; gap: 9px; }
 .today-duration strong { font: 450 4.8rem/.8 var(--display); }
 .today-duration span { color: var(--stone); }
-.today-resources > p:not(.section-index) { display: flex; justify-content: space-between; gap: 24px; }
-.today-resources a { border-bottom: 1px solid var(--signal); color: var(--signal); }
-.today-resources span { color: var(--stone); }
 .today-work h2 { font: 500 2rem var(--display); }
 .today-work label { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; min-height: 72px; cursor: pointer; }
 .today-work input { width: 22px; height: 22px; accent-color: var(--signal); }
@@ -582,7 +579,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .adaptive-setup-flow { margin-top: 48px; }
   .adaptive-path-rail > li, .seven-day-heading, .seven-day-timeline li { grid-template-columns: 1fr; gap: 14px; }
   .adaptive-later { margin-left: 0; }
-  .adaptive-later li, .today-resources > p:not(.section-index), .diff-completion { flex-direction: column; }
+  .adaptive-later li, .diff-completion { flex-direction: column; }
   .adaptive-today-session > header { grid-template-columns: 1fr; }
   .adaptive-today-session header h1, .adaptive-today-session header > p:last-child { grid-column: 1; }
   .today-brief { grid-template-columns: 1fr; }

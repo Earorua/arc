@@ -66,7 +66,7 @@ describe("AdaptiveTodaySession", () => {
       const plan = current.planVersions.find(item => item.id === current.activePlanVersionId)!;
       const task = current.dailyUnits.find(item => item.id === plan.days[0]!.primaryUnitId)!;
       render(<AdaptiveTodaySession workspace={current} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
-      expect(screen.getByRole("link", { name: "View this skill and its resources" })).toHaveAttribute("href", `/stack?skill=${encodeURIComponent(task.skillId)}&returnTo=%2Ftoday`);
+      expect(screen.getByRole("link", { name: "View skill in Stack" })).toHaveAttribute("href", `/stack?skill=${encodeURIComponent(task.skillId)}&returnTo=%2Ftoday`);
       const disclosure = screen.getByText("Learning resources").closest("details")!;
       expect(disclosure).not.toHaveAttribute("open");
       fireEvent.click(screen.getByText("Learning resources"));
@@ -453,6 +453,73 @@ describe("AdaptiveTodaySession", () => {
 
     expect(await screen.findByRole("heading", { name: "Take a rest day." })).toBeInTheDocument();
     expect(await screen.findByRole("status")).toHaveTextContent("New schedule accepted");
+  });
+
+  it("separates a repeated provider suffix from the title without changing the source link", () => {
+    const current = workspace();
+    const blueprint = structuredClone(flagshipBlueprint);
+    const unit = current.dailyUnits.find(item => item.id === current.planVersions[0]!.days[0]!.primaryUnitId)!;
+    unit.alternativeResourceIds = [];
+    const resource = blueprint.resources.find(item => item.id === unit.primaryResourceId)!;
+    Object.assign(resource, { title: "地图 | 空间分析入门 | 开放学院", provider: "开放学院", language: "zh-CN" });
+    render(<AdaptiveTodaySession workspace={current} blueprint={blueprint} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
+
+    const link = screen.getByRole("link", { name: resource.title });
+    expect(within(link).getByText("地图 | 空间分析入门")).toBeVisible();
+    expect(link).toHaveAccessibleDescription(/开放学院.*Primary.*new tab/);
+    expect(link).toHaveAttribute("href", resource.url);
+    expect(link).toHaveAttribute("hreflang", "zh-CN");
+    expect(screen.getByText("Learning resources").closest("summary")).toHaveTextContent("1 link");
+    expect(screen.queryByText(/more resources?/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the task's source order and reveals every extra alternative without recording progress", async () => {
+    const user = userEvent.setup();
+    const record = vi.fn();
+    const current = workspace();
+    const blueprint = structuredClone(flagshipBlueprint);
+    const unit = current.dailyUnits.find(item => item.id === current.planVersions[0]!.days[0]!.primaryUnitId)!;
+    const primary = blueprint.resources.find(item => item.id === unit.primaryResourceId)!;
+    const alternatives = Array.from({ length: 8 }, (_, i) => ({
+      ...primary, id: `extra-${i}`, title: `Design studio ${i} | Field notes`, provider: "Open Studio",
+      url: `https://example.org/studio/${i}`, format: "practice" as const, purpose: "alternative" as const,
+    }));
+    blueprint.resources.push(...alternatives);
+    unit.alternativeResourceIds = alternatives.map(item => item.id).reverse();
+    render(<AdaptiveTodaySession workspace={current} blueprint={blueprint} now={fixedNow} record={record} accept={vi.fn()} discard={vi.fn()} />);
+
+    const resources = within(screen.getByRole("region", { name: "Learning resources" }));
+    expect(screen.getByText("Learning resources").closest("summary")).toHaveTextContent("9 links");
+    const more = resources.getByText("6 more resources");
+    expect(resources.getByText(alternatives[7]!.title)).toBeVisible();
+    expect(resources.getByText(alternatives[6]!.title)).toBeVisible();
+    expect(resources.getByText(alternatives[5]!.title)).not.toBeVisible();
+    await user.click(more);
+    const links = resources.getAllByRole("link");
+    expect(links.map(link => link.getAttribute("href"))).toEqual([primary.url, ...alternatives.map(item => item.url).reverse()]);
+    expect(links.at(-1)).toBeVisible();
+    expect(links.at(-1)).toHaveAccessibleDescription(/Open Studio.*new tab/);
+    await user.click(more);
+    expect(links.at(-1)).not.toBeVisible();
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("keeps alternatives and skill navigation usable when a source disappears between path versions", () => {
+    const current = workspace();
+    const unit = current.dailyUnits.find(item => item.id === current.planVersions[0]!.days[0]!.primaryUnitId)!;
+    const other = flagshipBlueprint.resources.find(item => item.id !== unit.primaryResourceId)!;
+    unit.alternativeResourceIds = [other.id, "unavailable-source"];
+    const props = { workspace: current, now: fixedNow, record: vi.fn(), accept: vi.fn(), discard: vi.fn() };
+    const { rerender } = render(<AdaptiveTodaySession {...props} blueprint={{ ...flagshipBlueprint, resources: [other] }} />);
+    expect(screen.getByText(/primary resource .*temporarily unavailable/i)).toBeVisible();
+    expect(screen.getByRole("link", { name: other.title })).toHaveAttribute("href", other.url);
+    expect(screen.getByText("Learning resources").closest("summary")).toHaveTextContent("1 link");
+
+    const unrelated = flagshipBlueprint.resources.filter(item => item.id !== unit.primaryResourceId && item.id !== other.id);
+    rerender(<AdaptiveTodaySession {...props} blueprint={{ ...flagshipBlueprint, resources: unrelated }} />);
+    expect(screen.getByText("No learning resources are available for this task.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: other.title })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View skill in Stack" })).toHaveAttribute("href", `/stack?skill=${encodeURIComponent(unit.skillId)}&returnTo=%2Ftoday`);
   });
 
   it("uses exact safe-link attributes for primary and alternative sources", () => {

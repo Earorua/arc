@@ -112,9 +112,8 @@ a, button, summary { touch-action: manipulation; }
 }
 .adaptive-today-session > header { padding-bottom: 32px; }
 .adaptive-today-session header h1 { max-width: 26ch; margin-block: 8px 6px; }
-.adaptive-today-session .today-duration strong { font: 400 34px/1 var(--display); }
 .today-objective { color: var(--stone); }
-.today-deliverable h2, .adaptive-today-session .today-work h2 { font-weight: 500; letter-spacing: .025em; }
+.today-deliverable h2 { font-weight: 500; letter-spacing: .025em; }
 .adaptive-today-session .today-work label { transition: background-color 240ms ease; }
 .adaptive-today-session .today-work label:hover { background: color-mix(in srgb, var(--paper-deep) 55%, transparent); }
 .adaptive-today-session .today-work input { accent-color: var(--action); }
