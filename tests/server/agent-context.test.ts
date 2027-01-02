@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentRequest } from "../../app/contracts/agents";
 import { planningEventSchema, type DailyUnit, type PlanningWorkspace } from "../../app/contracts/planning";
 import { AgentServiceError, AgentSetupRequiredError, learningContext, promptContext } from "../../app/server/agents/context";
+import { buildPlanVersion } from "../../app/lib/planning/scheduler";
 import { agentFixture, legacyAgentFixture } from "../helpers/agent-fixture";
 import { researchAgentFixture } from "../helpers/research-agent-fixture";
 
@@ -35,6 +36,23 @@ describe("learning agent context", () => {
       timeZone: "Asia/Shanghai", completedUnits: 1, totalUnits: f.path.units.length,
       task: { id: required[1].id, scheduledDate: "2026-10-15" } });
     expect(context.units.some(unit => unit.id === required[0].id)).toBe(false);
+  });
+
+  it("follows the saved order of same-day tasks even when data arrives out of order", () => {
+    const { workspace, sourceContext, path } = researchAgentFixture();
+    workspace.availability.weekdays.wednesday = 180;
+    workspace.availability.weeklyMinutes += 120;
+    workspace.availabilityVersions = [workspace.availability];
+    const { plan, dailyUnits } = buildPlanVersion({
+      path, registry: sourceContext.registry, availability: workspace.availability,
+      planningDate: "2026-10-14", generation: "initial", baseVersionId: null, replanReason: null, completedUnitIds: new Set(),
+    });
+    workspace.planVersions = [plan];
+    workspace.activePlanVersionId = plan.id;
+    workspace.dailyUnits = [...dailyUnits].reverse();
+    complete(workspace, dailyUnits[0]!);
+    expect(plan.days[0].additionalPrimaryUnitIds).toHaveLength(2);
+    expect(learningContext({ workspace, sourceContext }, now).currentUnit?.id).toBe(dailyUnits[1]!.id);
   });
 
   it("uses the learner's local date at a UTC day boundary", () => {
@@ -85,7 +103,9 @@ describe("learning agent context", () => {
     const stretch = { ...required, id: "optional-stretch", required: false, slot: "stretch" as const };
     f.workspace.dailyUnits.push(stretch);
     f.workspace.planVersions[0].dailyUnitIds.push(stretch.id);
-    f.workspace.planVersions[0].days.find(day => day.date === stretch.scheduledDate)!.stretchUnitId = stretch.id;
+    const day = f.workspace.planVersions[0].days.find(day => day.date === stretch.scheduledDate)!;
+    day.budgetMinutes += stretch.estimatedMinutes;
+    day.stretchUnitId = stretch.id;
     complete(f.workspace, stretch);
     const context = learningContext({ workspace: f.workspace, sourceContext: f.sourceContext }, now);
     expect(context.learningContext.completedUnits).toBe(1);
@@ -99,6 +119,7 @@ describe("learning agent context", () => {
     const optional = { ...required[0], id: "optional-stretch", required: false, slot: "stretch" as const };
     f.workspace.dailyUnits.push(optional);
     f.workspace.planVersions[0].dailyUnitIds.push(optional.id);
+    f.workspace.planVersions[0].days[0].budgetMinutes += optional.estimatedMinutes;
     f.workspace.planVersions[0].days[0].stretchUnitId = optional.id;
     const context = learningContext({ workspace: f.workspace, sourceContext: f.sourceContext }, new Date("2026-10-14T00:00:00.000Z"));
     expect(context.currentUnit).toBeNull();

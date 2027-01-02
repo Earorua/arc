@@ -127,7 +127,8 @@ function maximumCardinalityWorkspace(): PlanningWorkspace {
     const planId = `security-plan-${planIndex}`;
     const unitIds = Array.from({ length: 4 }, (_, dayIndex) => `security-unit-${planIndex}-${dayIndex}`);
     const days = base.planVersions[0]!.days.map((day, dayIndex) => ({
-      ...day,
+      date: day.date,
+      budgetMinutes: day.budgetMinutes,
       status: dayIndex < 4 ? "scheduled" as const : day.budgetMinutes === 0 ? "rest" as const : "open" as const,
       primaryUnitId: unitIds[dayIndex] ?? null,
       stretchUnitId: null,
@@ -266,6 +267,23 @@ describe("planning contract resource and security boundaries", () => {
       ...maximum,
       exceptions: [...exceptions, { date: "2026-04-01", minutes: 60, reason: "Over" }],
     }).success).toBe(false);
+  });
+
+  it("rejects duplicate, unversioned and over-budget same-day placements", () => {
+    const workspace = baseWorkspace();
+    const plan = workspace.planVersions[0]!;
+    const day = plan.days[0]!;
+    expect(day.additionalPrimaryUnitIds?.length).toBeGreaterThan(0);
+    expect(planningWorkspaceSchema.safeParse(workspace).success).toBe(true);
+    const original = day.additionalPrimaryUnitIds!;
+    day.additionalPrimaryUnitIds = [day.primaryUnitId!, ...original];
+    expect(planningWorkspaceSchema.safeParse(workspace).success).toBe(false);
+    day.additionalPrimaryUnitIds = original;
+    delete plan.scheduleMode;
+    expect(planningWorkspaceSchema.safeParse(workspace).success).toBe(false);
+    plan.scheduleMode = "capacity";
+    day.budgetMinutes = workspace.dailyUnits[0]!.estimatedMinutes;
+    expect(planningWorkspaceSchema.safeParse(workspace).success).toBe(false);
   });
 
   it("accepts 500 plans with 2,000 Daily Units and rejects the first plan or unit above the cap", () => {

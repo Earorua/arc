@@ -512,7 +512,7 @@ function immutableGenerationStatements(
   ];
   statements.push(...workspace.pathVersions.map((path) => insertPath(db, ownerId, goalId, path, now)));
   statements.push(...workspace.planVersions.map((plan) => insertPlan(db, ownerId, goalId, plan, now)));
-  statements.push(...workspace.dailyUnits.map((unit) => insertUnit(db, ownerId, goalId, unit, now)));
+  statements.push(...workspace.dailyUnits.map((unit) => insertUnit(db, ownerId, goalId, workspace, unit, now)));
   return statements;
 }
 
@@ -534,7 +534,7 @@ function transitionStatements(
   statements.push(...next.pathVersions.filter(({ id }) => !previousPaths.has(id)).map((path) => insertPath(db, ownerId, goalId, path, now)));
   statements.push(...next.planVersions.filter(({ id }) => !previousPlans.has(id)).map((plan) => insertPlan(db, ownerId, goalId, plan, now)));
   statements.push(...next.dailyUnits.filter(({ planVersionId, id }) => !previousUnits.has(`${planVersionId}:${id}`))
-    .map((unit) => insertUnit(db, ownerId, goalId, unit, now)));
+    .map((unit) => insertUnit(db, ownerId, goalId, next, unit, now)));
   statements.push(db.prepare(`INSERT INTO planning_events
     (id,user_id,goal_id,workspace_id,sequence,mutation_id,target_plan_version_id,candidate_plan_version_id,
      unit_id,kind,payload_json,occurred_at,created_at)
@@ -565,12 +565,18 @@ function insertPlan(db: D1Database, ownerId: string, goalId: string, plan: PlanV
     serializeD1Value(plan), now);
 }
 
-function insertUnit(db: D1Database, ownerId: string, goalId: string, unit: DailyUnit, now: number) {
+function insertUnit(db: D1Database, ownerId: string, goalId: string, workspace: PlanningWorkspace, unit: DailyUnit, now: number) {
+  // D1 has a unique key per plan/date/slot. Keep the first slot and JSON contract
+  // unchanged and give subsequent primary rows a stable position within that date.
+  const plan = workspace.planVersions.find(p => p.id === unit.planVersionId);
+  const day = plan?.days.find(d => d.date === unit.scheduledDate);
+  const index = day?.additionalPrimaryUnitIds?.indexOf(unit.id) ?? -1;
+  const storageSlot = index === -1 ? unit.slot : `primary:${index + 2}`;
   return db.prepare(`INSERT INTO daily_units
     (id,user_id,goal_id,plan_version_id,unit_id,scheduled_date,slot,required,payload_json,created_at)
     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`).bind(
     `${unit.planVersionId}:${unit.id}`, ownerId, goalId, unit.planVersionId, unit.id,
-    unit.scheduledDate, unit.slot, unit.required ? 1 : 0, serializeD1Value(unit), now);
+    unit.scheduledDate, storageSlot, unit.required ? 1 : 0, serializeD1Value(unit), now);
 }
 
 function parseStoredMutation(value: string): StoredMutation {

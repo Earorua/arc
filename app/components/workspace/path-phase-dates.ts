@@ -23,7 +23,7 @@ export function phaseDateLabels(workspace: PlanningWorkspace, path: LearningPath
       const planningDate = addCalendarDays([...plan.days].map(day => day.date).sort().at(-1)!, 1);
       const scheduled = new Set([...completedUnitIds, ...dates.keys()]);
       const remainingAvailability = { ...availability, exceptions: availability.exceptions.filter(exception => exception.date >= planningDate) };
-      for (const placement of estimateUnitSchedule({ units: path.units, availability: remainingAvailability, planningDate, completedUnitIds: scheduled })) {
+      for (const placement of estimateUnitSchedule({ units: path.units, availability: remainingAvailability, planningDate, completedUnitIds: scheduled }, plan.scheduleMode ?? "single")) {
         dates.set(placement.unitId, placement.date);
         estimated.add(placement.unitId);
       }

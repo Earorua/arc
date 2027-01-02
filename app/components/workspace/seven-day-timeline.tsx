@@ -1,6 +1,6 @@
 import type { RoleBlueprint } from "../../contracts/intelligence";
 import type { UnitRegistry } from "../../contracts/planning";
-import { parsePlanningWorkspaceAtRepositoryBoundary } from "../../contracts/planning";
+import { primaryIdsForDay, parsePlanningWorkspaceAtRepositoryBoundary } from "../../contracts/planning";
 import { flagshipBlueprint } from "../../data/flagship-blueprint";
 import { flagshipUnitRegistry } from "../../data/flagship-unit-registry";
 import { studyRange } from "../../lib/planning/study-sessions";
@@ -10,21 +10,42 @@ export function SevenDayTimeline({ workspace: value, blueprint = flagshipBluepri
   const resolved = resolveTimeline(value, blueprint, registry);
   if (!resolved) return <PlanningVersionBoundary />;
   const { plan, units, templates, exceptions, path, completed } = resolved;
+  const parts = new Map(path.units.map(u => [u.id, u]));
+  const resources = new Map(blueprint.resources.map(resource => [resource.id, resource]));
   return <section className="seven-day-plan" aria-labelledby="seven-day-title">
     <div className="seven-day-heading"><p className="section-index">Current plan · Seven-day schedule</p><h2 id="seven-day-title">{plan.days[0]!.date} — {plan.days[6]!.date}</h2></div>
     <ol aria-label="Seven-day learning schedule" className="seven-day-timeline">
       {plan.days.map((day) => {
-        const primary = day.primaryUnitId ? units.get(day.primaryUnitId) : undefined;
+        const ids = primaryIdsForDay(day);
         const stretch = day.stretchUnitId ? units.get(day.stretchUnitId) : undefined;
         const exception = exceptions.get(day.date);
-        const part = primary && path.units.find(u => u.id === primary.id);
-        const slice = part?.studySlice;
-        const course = slice?.kind === "course" ? blueprint.resources.find(r => r.id === slice.sourceId) : null;
+        const firstSlice = ids.length > 1 ? parts.get(ids[0]!)?.studySlice : null;
+        const sharedCourse = firstSlice?.kind === "course" && ids.every(id => {
+          const slice = parts.get(id)?.studySlice;
+          return slice?.kind === "course" && slice.sourceId === firstSlice.sourceId;
+        }) ? resources.get(firstSlice.sourceId) : null;
+        const total = ids.reduce((sum, id) => sum + units.get(id)!.estimatedMinutes, 0);
         return <li key={day.date}>
           <time dateTime={day.date}>{day.date}</time>
-          <div><strong>{day.status === "rest" ? "Rest" : primary ? course?.title ?? templates.get(primary.templateId)?.title ?? primary.objective : "To be scheduled"}</strong>
-            {part && slice && <small>{studyRange(part)}</small>}
-            <p>{part && slice && <>{completed.has(part.id) ? "Completed · " : ""}{part.estimatedMinutes} min scheduled · </>}{day.budgetMinutes} min{slice && " available"}{exception && <><span> · </span><span>{exception.reason ? `Schedule exception: ${exception.reason}` : "Schedule exception · No reason given"}</span></>}</p>
+          <div className="day-assignments">
+            {!ids.length && <strong>{day.status === "rest" ? "Rest" : "To be scheduled"}</strong>}
+            {sharedCourse && <strong>{sharedCourse.title}</strong>}
+            {ids.length > 1 && <p>{ids.length} tasks · {total} min scheduled</p>}
+            {ids.map((id, index) => {
+              const primary = units.get(id)!;
+              const part = parts.get(id);
+              const slice = part?.studySlice;
+              const course = slice?.kind === "course" ? resources.get(slice.sourceId) : null;
+              const template = templates.get(primary.templateId);
+              const checkpointIndex = template?.checkpoints.findIndex(item => item.id === primary.checkpointId) ?? -1;
+              const number = ids.length > 1 ? `${index + 1}. ` : "";
+              return <div className={sharedCourse ? "course-session" : "day-assignment"} key={id}>
+                {!sharedCourse && <strong>{number}{course?.title ?? template?.title ?? primary.objective}
+                  {!course && checkpointIndex >= 0 && ` · Part ${checkpointIndex + 1} of ${template!.checkpoints.length}`}</strong>}
+                <small>{sharedCourse && number}{completed.has(id) && "Completed · "}{primary.estimatedMinutes} min{slice && part && ` · ${studyRange(part)}`}</small>
+              </div>;
+            })}
+            <p>{day.budgetMinutes} min available{exception && <><span> · </span><span>{exception.reason ? `Schedule exception: ${exception.reason}` : "Schedule exception · No reason given"}</span></>}</p>
             {stretch && <small>Optional stretch task · {templates.get(stretch.templateId)?.title ?? stretch.objective}</small>}
           </div>
         </li>;

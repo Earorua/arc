@@ -567,7 +567,7 @@ export const dailyUnits = sqliteTable("daily_units", {
   planVersionId: text("plan_version_id").notNull(),
   unitId: text("unit_id").notNull(),
   scheduledDate: text("scheduled_date").notNull(),
-  slot: text("slot", { enum: ["primary", "stretch"] }).notNull(),
+  slot: text("slot").$type<"primary" | `primary:${number}` | "stretch">().notNull(),
   required: integer("required", { mode: "boolean" }).notNull(),
   payloadJson: text("payload_json").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().default(nowMs),

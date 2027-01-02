@@ -167,6 +167,10 @@
 .seven-day-plan .seven-day-heading h2 { font: var(--workspace-heading); letter-spacing: -.02em; }
 .seven-day-plan .seven-day-heading .section-index { font-size: var(--workspace-meta); margin-bottom: 8px; }
 .seven-day-plan .seven-day-timeline li { grid-template-columns: 116px minmax(0, 1fr); gap: 24px; min-height: 0; padding: 18px 0; }
+.day-assignments { min-width: 0; overflow-wrap: anywhere; }
+.course-session small { font-variant-numeric: tabular-nums; }
+.day-assignment + .day-assignment { margin-top: 14px; }
+.day-assignments > p + .day-assignment { margin-top: 8px; }
 .seven-day-plan .seven-day-timeline time { font: 400 var(--workspace-meta)/1.75 var(--sans); font-variant-numeric: tabular-nums; }
 .seven-day-plan .seven-day-timeline strong { font-size: var(--workspace-body); font-weight: 500; line-height: 1.6; }
 .seven-day-plan .seven-day-timeline p, .seven-day-plan .seven-day-timeline small { display: block; margin: 5px 0 0; font-size: var(--workspace-meta); line-height: 1.6; }

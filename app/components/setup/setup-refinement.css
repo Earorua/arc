@@ -37,7 +37,32 @@
 .setup-flow .availability-day input { max-width: 160px; }
 .setup-flow .availability-day > span { color: var(--stone); font-size: var(--workspace-meta); }
 .setup-flow .exception-ledger { margin-top: 28px; }
-.setup-flow .scope-summary, .setup-flow .scope-choices label { gap: 16px; }
+.setup-flow .scope-summary { gap: 10px; flex-wrap: wrap; }
+.setup-flow .scope-choices { min-width: 0; width: 100%; display: grid; gap: 8px; }
+.setup-flow .scope-choices legend { margin-bottom: 12px; font: var(--workspace-heading); color: var(--charcoal); }
+.setup-flow .scope-choices label {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 12px;
+  border: 1px solid var(--hairline); border-radius: 14px; padding: 16px;
+  color: var(--charcoal); font-size: var(--workspace-body); line-height: 1.5; overflow-wrap: anywhere;
+}
+.setup-flow .scope-choices label:has(:checked) { border-color: var(--action); background: var(--workspace-highlight); }
+.setup-flow .scope-choices label:has(:disabled) { cursor: default; border-color: transparent; }
+.setup-flow .scope-choices input[type="radio"] {
+  margin: 3px 0 0; width: 18px; height: 18px; min-height: 0; accent-color: var(--action);
+}
+.setup-flow .scope-choices small { margin-top: 5px; line-height: 1.6; max-width: 72ch; }
+.setup-flow .scope-options { display: flex; gap: 4px 16px; flex-wrap: wrap; padding-inline-start: 48px; margin: -10px 0 12px; }
+.setup-flow .scope-options .text-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--hairline); border-radius: 999px;
+  font: 500 var(--workspace-meta)/1.4 var(--sans); color: var(--action);
+}
+.setup-flow .scope-options .text-action:first-child { background: var(--workspace-highlight); border-color: transparent; }
+.setup-flow .scope-options .text-action:hover { border-color: var(--action); }
+@media (max-width: 420px) {
+  .setup-flow .scope-options { padding-inline-start: 0; gap: 6px; }
+}
+.setup-flow .course-time { font-size: var(--workspace-meta); line-height: 1.65; max-width: 72ch; color: var(--stone); }
 .setup-flow .scope-summary strong, .setup-flow .scope-choices strong { font: 600 16px/1.5 var(--sans); }
 .setup-flow .build-ledger > p { min-height: 0; font: 16px/1.7 var(--sans); }
 .setup-flow .build-ledger > label { display: flex; align-items: flex-start; gap: 10px; line-height: 1.7; }

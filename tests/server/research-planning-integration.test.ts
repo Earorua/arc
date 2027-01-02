@@ -296,7 +296,7 @@ describe("Research planning source integration", () => {
       .rejects.toMatchObject({ name: "PlanningSourceUnavailableError" });
   });
 
-  it.each([false, true])("replays a locked Research Complete through fresh D1 repository instances after expiry (long course %s)", async longCourse => {
+  it.each([false, true, "multiple"] as const)("replays a locked Research Complete through fresh D1 repository instances after expiry (long course %s)", async longCourse => {
     const candidate = structuredClone(validResearchCandidate);
     const citations = structuredClone(validAnnotations);
     if (longCourse) {
@@ -341,10 +341,15 @@ describe("Research planning source integration", () => {
       sourceResolver: beforeResolver, createId: () => `planning-record-${++planningId}`,
       now: () => new Date("2026-09-01T00:00:00.000Z"),
     });
+    const generation = request();
+    if (longCourse === "multiple") {
+      generation.availability.weekdays.tuesday = 180;
+      generation.availability.weeklyMinutes += 120;
+    }
     const generated = await new PlanningService({
       repository: beforePlanning, sourceResolver: beforeResolver,
       createId: () => "research-workspace-1", now: () => new Date("2026-09-01T00:00:00.000Z"),
-    }).generate(ownerId, request());
+    }).generate(ownerId, generation);
     const replayResolution = vi.spyOn(beforeResolver, "resolveForReplay");
     replayResolution.mockClear();
     const loadedEnvelope = await new PlanningService({
@@ -356,6 +361,12 @@ describe("Research planning source integration", () => {
       expect(loadedEnvelope.sourceContext?.blueprint.resources[0]?.estimatedMinutes).toBe(2400);
       expect(loadedEnvelope.workspace?.pathVersions[0]?.units.filter(u => u.studySlice?.kind === "course")).toHaveLength(40);
       expect(loadedEnvelope.workspace?.dailyUnits[0]?.estimatedMinutes).toBe(60);
+    }
+    if (longCourse === "multiple") {
+      const slots = db.database.prepare("SELECT slot FROM daily_units WHERE scheduled_date = ?1 ORDER BY slot").all("2026-09-01");
+      expect(slots).toEqual([{ slot: "primary" }, { slot: "primary:2" }, { slot: "primary:3" }]);
+      expect(loadedEnvelope.workspace!.dailyUnits.filter(unit => unit.scheduledDate === "2026-09-01").map(unit => unit.slot))
+        .toEqual(["primary", "primary", "primary"]);
     }
     const storedGeneration = await beforePlanning.findMutation({
       ownerId, goalId, mutationId: "mutation-generate-1",
@@ -421,10 +432,11 @@ describe("Research planning source integration", () => {
     const delayedUnit = completed.workspace.dailyUnits.find(({ planVersionId, id }) =>
       planVersionId === completed.workspace.activePlanVersionId && id !== generated.workspace.dailyUnits[0]!.id);
     if (!delayedUnit) throw new Error("Expected another Research unit");
+    if (longCourse === "multiple") expect(delayedUnit.scheduledDate).toBe("2026-09-01");
     const proposed = await expiredService.appendEvent(ownerId, {
       mutationId: "mutation-delay-expired",
       baseVersionId: completed.workspace.activePlanVersionId,
-      event: { kind: "delayed", unitId: delayedUnit.id, planningDate: longCourse ? "2026-09-02" : "2026-09-01" },
+      event: { kind: "delayed", unitId: delayedUnit.id, planningDate: delayedUnit.scheduledDate },
     });
     expect(proposed.outcome).toBe("proposed");
     if (!proposed.workspace.pendingPlanVersionId) throw new Error("Expected Research replan proposal");

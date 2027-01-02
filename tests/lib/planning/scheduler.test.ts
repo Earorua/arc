@@ -545,7 +545,30 @@ describe("buildPlanVersion", () => {
     expect(result.plan.days[2]).toMatchObject({ primaryUnitId: "beta-unit" });
   });
 
-  it("places at most one eligible required primary per day without minute overrun", () => {
+  it("unlocks prerequisites within a day and spends only the remainder on stretch", () => {
+    const units = [
+      pathUnit({ id: "alpha-unit", minutes: 30 }),
+      pathUnit({ id: "beta-unit", minutes: 40, prerequisites: ["alpha-unit"] }),
+      pathUnit({ id: "gamma-unit", minutes: 20, prerequisites: ["beta-unit"] }),
+      pathUnit({ id: "delta-unit", minutes: 45, prerequisites: ["gamma-unit"] }),
+    ];
+    const schedule = availability({ exceptions: [{ date: PLANNING_DATE, minutes: 105, reason: null }] });
+    const input = buildInput(units, { availability: schedule });
+    const { plan, dailyUnits } = buildPlanVersion(input);
+    const forecast = estimateUnitSchedule({ units, availability: schedule, planningDate: PLANNING_DATE });
+    expect(forecast).toEqual(dailyUnits.filter(unit => unit.required).map(unit => ({ unitId: unit.id, date: unit.scheduledDate })));
+    expect(plan.days[0]).toMatchObject({ primaryUnitId: "alpha-unit", additionalPrimaryUnitIds: ["beta-unit", "gamma-unit"] });
+    expect(plan.days[1].primaryUnitId).toBe("delta-unit");
+    expect(dailyUnits.filter(unit => unit.scheduledDate === PLANNING_DATE).map(unit => [unit.required, unit.estimatedMinutes]))
+      .toEqual([[true, 30], [true, 40], [true, 20], [false, 15]]);
+    expect(plan.estimatedCompletionDate).toBe("2026-12-30");
+    const legacy = buildPlanVersion(input, "single");
+    expect(legacy.plan.scheduleMode).toBeUndefined();
+    expect(legacy.plan.days[1].primaryUnitId).toBe("beta-unit");
+    expect(legacy.plan.estimatedCompletionDate).toBe("2027-01-01");
+  });
+
+  it("keeps one required task when a second full task would exceed the day", () => {
     const units = [
       pathUnit({ id: "alpha-unit", minutes: 45 }),
       pathUnit({ id: "beta-unit", minutes: 45, prerequisites: ["alpha-unit"] }),

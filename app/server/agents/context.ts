@@ -1,4 +1,5 @@
 import { planningWorkspaceResponseSchema, type PlanningWorkspaceResponse } from "../../contracts/planning-api";
+import { getCurrentLearningUnit } from "../../lib/planning/current-learning-unit";
 import { applyPlanningEvent } from "../../lib/planning/event-reducer";
 import { planningEventSchema } from "../../contracts/planning";
 import type { AgentLearningContext, AgentRequest, PlannerAdvice } from "../../contracts/agents";
@@ -22,10 +23,7 @@ export function learningContext(response: PlanningWorkspaceResponse, now = new D
   const templates = new Map(registry.tracks.flatMap(track => track.templates).map(unit => [unit.id, unit]));
   const completed = new Set(workspace.events.filter(event => event.kind === "completed").map(event => event.unitId));
   const planningDate = planningDateForInstant(now.toISOString(), workspace.availability.timeZone);
-  const scheduledIds = new Set(plan.dailyUnitIds);
-  const currentUnit = workspace.dailyUnits.filter(unit => unit.planVersionId === plan.id && scheduledIds.has(unit.id)
-    && unit.required && !completed.has(unit.id) && unit.scheduledDate <= planningDate)
-    .sort((left, right) => left.scheduledDate.localeCompare(right.scheduledDate))[0] ?? null;
+  const currentUnit = getCurrentLearningUnit(workspace, planningDate);
   const units = path.units.filter(unit => !completed.has(unit.id)).map(unit => ({
     id: unit.id, title: templates.get(unit.templateId)?.title, skillId: unit.skillId,
     prerequisites: unit.prerequisiteUnitIds.filter(id => !completed.has(id)),

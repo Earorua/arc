@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { LearningResource, RoleBlueprint } from "../../contracts/intelligence";
-import { parsePlanningWorkspaceAtRepositoryBoundary, type DailyUnit, type PlanningEventInput, type PlanningWorkspace, type UnitRegistry } from "../../contracts/planning";
+import { primaryIdsForDay, parsePlanningWorkspaceAtRepositoryBoundary, type DailyUnit, type PlanningEventInput, type PlanningWorkspace, type UnitRegistry } from "../../contracts/planning";
 import { flagshipBlueprint } from "../../data/flagship-blueprint";
 import { flagshipUnitRegistry } from "../../data/flagship-unit-registry";
 import { planningDateForInstant } from "../../lib/planning/calendar";
@@ -43,7 +43,22 @@ export function AdaptiveTodaySession({ workspace: value, recovery = "none", reco
   const [completedUnitId, setCompletedUnitId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "status" | "alert"; text: string } | null>(null);
   if (!resolved) return <PlanningVersionBoundary />;
-  if (!resolved.primary) return <><section className="adaptive-today-session"><p className="eyebrow">Today · {resolved.today}</p><h1>{resolved.allComplete ? "You have completed this path." : "Take a rest day."}</h1><p>{resolved.allComplete ? "Review what you have learned or organize your proof of work." : "You have no required learning tasks today."}</p>{message && <p role={message.kind}>{message.text}{completedUnitId && message.text === completedPracticingMessage && <> <Link href={proofHref(completedUnitId)}>Add proof</Link></>}</p>}<Link href="/path">{resolved.allComplete ? "Review your learning path" : "View learning path →"}</Link></section><SevenDayTimeline workspace={resolved.workspace} blueprint={blueprint} registry={registry} /></>;
+  if (!resolved.primary) {
+    const { today, allComplete, workspace, plan } = resolved;
+    const studied = workspace.events.some(event => event.kind === "completed" && event.planningDate === today);
+    const next = plan.days.find(day => day.date > today && day.primaryUnitId);
+    return <>
+      <section className="adaptive-today-session">
+        <p className="eyebrow">Today · {today}</p>
+        <h1>{allComplete ? "You have completed this path." : studied ? "You’re done for today." : "Take a rest day."}</h1>
+        <p>{allComplete ? "Review what you have learned or organize your proof of work."
+          : next ? `Your next task is scheduled for ${next.date}.` : "You have no required learning tasks today."}</p>
+        {message && <p role={message.kind}>{message.text}{completedUnitId && message.text === completedPracticingMessage && <> <Link href={proofHref(completedUnitId)}>Add proof</Link></>}</p>}
+        <Link href="/path">{allComplete ? "Review your learning path" : "View learning path →"}</Link>
+      </section>
+      <SevenDayTimeline workspace={workspace} blueprint={blueprint} registry={registry} />
+    </>;
+  }
   const { id: unitId, steps: requiredSteps } = resolved.primary;
   const { days } = resolved.plan;
   const closeAdjustments = () => {
@@ -72,7 +87,7 @@ export function AdaptiveTodaySession({ workspace: value, recovery = "none", reco
   return <>
     <article className="adaptive-today-session" aria-labelledby="adaptive-today-title">
       <header>
-        <p className="eyebrow">Today · {resolved.today} · Main task</p>
+        <p className="eyebrow">Today · {resolved.today} · Main task{resolved.taskCount > 1 && ` ${resolved.taskIndex} of ${resolved.taskCount}`}</p>
         <p className="today-duration"><strong>{resolved.primary.estimatedMinutes}</strong><span>min</span></p>
         {resolved.primary.scheduledDate < resolved.today && <p className="today-overdue">Overdue task · Originally scheduled for {resolved.primary.scheduledDate}</p>}
         <h1 id="adaptive-today-title">{resolved.title}</h1>
@@ -166,17 +181,19 @@ function resolveToday(value: unknown, blueprint: RoleBlueprint, registry: UnitRe
     const units = new Map(workspace.dailyUnits.filter(({ planVersionId }) => planVersionId === plan.id).map((unit) => [unit.id, unit]));
     const nextRequired = getCurrentLearningUnit(workspace, today);
     const day = nextRequired
-      ? plan.days.find(({ primaryUnitId }) => primaryUnitId === nextRequired.id)
+      ? plan.days.find(day => primaryIdsForDay(day).includes(nextRequired.id))
       : plan.days.find(({ date }) => date === today);
     const resources = new Map(blueprint.resources.map((resource) => [resource.id, resource]));
     const primary = nextRequired;
     const templateTitle = registry.tracks.flatMap(({ templates }) => templates).find(({ id }) => id === primary?.templateId)?.title ?? "Today’s learning task";
     const slice = path.units.find(u => u.id === primary?.id)?.studySlice;
     const title = slice?.kind === "course" ? resources.get(slice.sourceId)?.title ?? templateTitle : templateTitle;
-    const stretch = day?.stretchUnitId ? units.get(day.stretchUnitId) ?? null : null;
+    const tasks = day ? primaryIdsForDay(day) : [];
+    const taskIndex = primary ? tasks.indexOf(primary.id) + 1 : 0;
+    const stretch = day?.stretchUnitId && taskIndex === tasks.length ? units.get(day.stretchUnitId) ?? null : null;
     const progress = getPathProgress(workspace, path);
-    return { workspace, plan, today, title, primary, stretch, allComplete: progress.completedUnits === progress.totalUnits, primaryResource: primary ? resources.get(primary.primaryResourceId) ?? null : null, alternativeResources: primary ? primary.alternativeResourceIds.map((id) => resources.get(id)).filter((resource): resource is LearningResource => Boolean(resource)) : [] } satisfies TodayResolution;
+    return { workspace, plan, today, title, primary, stretch, taskIndex, taskCount: tasks.length, allComplete: progress.completedUnits === progress.totalUnits, primaryResource: primary ? resources.get(primary.primaryResourceId) ?? null : null, alternativeResources: primary ? primary.alternativeResourceIds.map((id) => resources.get(id)).filter((resource): resource is LearningResource => Boolean(resource)) : [] } satisfies TodayResolution;
   } catch { return null; }
 }
 
-type TodayResolution = { workspace: PlanningWorkspace; plan: PlanningWorkspace["planVersions"][number]; today: string; title: string; primary: DailyUnit | null; stretch: DailyUnit | null; allComplete: boolean; primaryResource: LearningResource | null; alternativeResources: LearningResource[] };
+type TodayResolution = { taskIndex: number; taskCount: number; workspace: PlanningWorkspace; plan: PlanningWorkspace["planVersions"][number]; today: string; title: string; primary: DailyUnit | null; stretch: DailyUnit | null; allComplete: boolean; primaryResource: LearningResource | null; alternativeResources: LearningResource[] };

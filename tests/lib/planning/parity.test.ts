@@ -134,7 +134,8 @@ function generationRequest(): GeneratePlanningRequest {
 
 function requiredUnit(workspace: PlanningWorkspace) {
   const unit = workspace.dailyUnits.find((candidate) =>
-    candidate.planVersionId === workspace.activePlanVersionId && candidate.required);
+    candidate.planVersionId === workspace.activePlanVersionId && candidate.required
+    && !workspace.events.some(event => event.kind === "completed" && event.unitId === candidate.id));
   if (!unit) throw new Error("Expected an active required unit");
   return unit;
 }

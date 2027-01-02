@@ -1,7 +1,8 @@
-import type { AvailabilityVersion, PathUnit, PlanVersion, UnitTemplate, UnitStep } from "../../contracts/planning";
+import { primaryIdsForDay, type AvailabilityVersion, type PathUnit, type PlanVersion, type UnitTemplate, type UnitStep } from "../../contracts/planning";
 import { addCalendarDays, weekdayForDate } from "./calendar";
 import { deterministicId } from "./fingerprint";
 
+export type ScheduleMode = "single" | "capacity";
 export const SESSION_MINUTES = 60;
 export const SCHEDULE_HORIZON_DAYS = 3_660;
 export const PATH_UNIT_LIMIT = 2_000;
@@ -9,9 +10,16 @@ export const PATH_UNIT_LIMIT = 2_000;
 // A completed session stays in its immutable week for history and proof.
 export function remainingPlan(plan: PlanVersion, completed: ReadonlySet<string>): PlanVersion {
   if (!plan.dailyUnitIds.some(id => completed.has(id))) return plan;
-  const days = plan.days.map(day => day.primaryUnitId && completed.has(day.primaryUnitId)
-    ? { ...day, primaryUnitId: null, stretchUnitId: null, status: "open" as const } : day);
-  const dailyUnitIds = days.flatMap(d => [d.primaryUnitId, d.stretchUnitId]).filter((id): id is string => id !== null);
+  const days = plan.days.map(day => {
+    const tasks = primaryIdsForDay(day);
+    const pending = tasks.filter(id => !completed.has(id));
+    if (pending.length === tasks.length) return day;
+    const remaining = { ...day };
+    delete remaining.additionalPrimaryUnitIds;
+    if (!pending.length) return { ...remaining, primaryUnitId: null, stretchUnitId: null, status: "open" as const };
+    return { ...remaining, primaryUnitId: pending[0]!, ...(pending.length > 1 && { additionalPrimaryUnitIds: pending.slice(1) }) };
+  });
+  const dailyUnitIds = days.flatMap(d => [...primaryIdsForDay(d), ...(d.stretchUnitId ? [d.stretchUnitId] : [])]);
   return { ...plan, days, dailyUnitIds };
 }
 
@@ -32,20 +40,24 @@ export function studyRange(unit: Pick<PathUnit, "studySlice" | "estimatedMinutes
 // An internal block may be much longer than a path unit. Bound expansion by
 // the actual path and calendar limits, without allocating one entry per minute.
 export function divideStudyTime(units: PathUnit[], availability: AvailabilityVersion, startDate: string,
-  completed: ReadonlySet<string>, horizonExceeded: () => never) {
+  completed: ReadonlySet<string>, horizonExceeded: () => never, mode: ScheduleMode = "capacity") {
   const weeklyMax = Math.max(...Object.values(availability.weekdays));
   if (!units.some(unit => unit.studySlice || unit.estimatedMinutes > Math.min(SESSION_MINUTES, weeklyMax))) return units;
   const overrides = new Map(availability.exceptions.map(e => [e.date, e.minutes]));
   const output: PathUnit[] = [];
   const last = new Map<string, string>();
   let days = 0;
-  function nextBudget() {
-    while (days < SCHEDULE_HORIZON_DAYS) {
+  let remainingToday = 0;
+  function takeMinutes(needed: number) {
+    while (remainingToday === 0 && days < SCHEDULE_HORIZON_DAYS) {
       const date = addCalendarDays(startDate, days++);
-      const minutes = overrides.get(date) ?? availability.weekdays[weekdayForDate(date)];
-      if (minutes > 0) return Math.min(SESSION_MINUTES, weeklyMax, minutes);
+      remainingToday = overrides.get(date) ?? availability.weekdays[weekdayForDate(date)];
     }
-    return horizonExceeded();
+    if (!remainingToday) return horizonExceeded();
+    // A session from an unusually long day must also fit a regular day if deferred.
+    const minutes = Math.min(needed, SESSION_MINUTES, remainingToday, weeklyMax);
+    remainingToday = mode === "single" ? 0 : remainingToday - minutes;
+    return minutes;
   }
   for (let i = 0; i < units.length; i++) {
     const unit = units[i]!;
@@ -72,7 +84,7 @@ export function divideStudyTime(units: PathUnit[], availability: AvailabilityVer
     let prerequisites = unit.prerequisiteUnitIds.map(id => last.get(id) ?? id);
     for (let startMinute = slice.startMinute; startMinute < end;) {
       if (output.length >= PATH_UNIT_LIMIT) return horizonExceeded();
-      const estimatedMinutes = Math.min(end - startMinute, nextBudget());
+      const estimatedMinutes = takeMinutes(end - startMinute);
       const studySlice = { ...slice, startMinute };
       const id = deterministicId("study", { templateId: unit.templateId, version: unit.templateVersion, studySlice, estimatedMinutes });
       output.push({ ...unit, id, studySlice, prerequisiteUnitIds: prerequisites, estimatedMinutes });

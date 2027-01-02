@@ -8,6 +8,7 @@ const versionSchema = z.string().max(32).regex(/^\d{4}\.\d{2}\.\d+$/u);
 const fingerprintSchema = z.string().trim().min(1).max(256);
 const shortTextSchema = z.string().trim().min(1).max(1000);
 const minuteSchema = z.number().int().positive().max(720);
+export const MAX_WEEKLY_MINUTES = 2400;
 const availabilityMinuteSchema = z.union([z.literal(0), z.number().int().min(15).max(720)]);
 const calendarDateSchema = baseCalendarDateSchema.max(10);
 const publicHttpsUrlSchema = basePublicHttpsUrlSchema.max(2048);
@@ -119,7 +120,7 @@ export const availabilityVersionSchema = z.object({
   timeZone: z.string().min(1).max(128).refine(isSupportedTimeZone, "Unsupported IANA time zone"),
   weekdays: weekdayMinutesSchema,
   exceptions: z.array(availabilityExceptionSchema).max(90),
-  weeklyMinutes: z.number().int().min(30).max(2400),
+  weeklyMinutes: z.number().int().min(30).max(MAX_WEEKLY_MINUTES),
   inputFingerprint: fingerprintSchema,
 }).strict().superRefine((availability, ctx) => {
   issueDuplicateIds(ctx, availability.exceptions.map(({ date }) => date), ["exceptions"], "Exception dates must be unique");
@@ -314,6 +315,7 @@ export const pathBuildResultSchema = z.object({
   fullScope: learningPathVersionSchema,
   targetDate: learningPathVersionSchema.nullable(),
   infeasibleReason: z.string().trim().min(1).max(1000).nullable(),
+  coreWeeks: z.number().int().positive().optional(),
 }).strict().superRefine((result, ctx) => {
   if (result.fullScope.scopeMode !== "full-scope") ctx.addIssue({ code: "custom", path: ["fullScope", "scopeMode"], message: "Full-scope result must be full-scope" });
   if (result.targetDate?.scopeMode !== "target-date" && result.targetDate !== null) ctx.addIssue({ code: "custom", path: ["targetDate", "scopeMode"], message: "Target-date result must be target-date" });
@@ -356,12 +358,30 @@ export const planDaySchema = z.object({
   budgetMinutes: z.number().int().min(0).max(720),
   status: z.enum(["scheduled", "rest", "open"]),
   primaryUnitId: idSchema.nullable(),
+  // Older plans only have the first slot. Keep it intact for immutable history.
+  additionalPrimaryUnitIds: z.array(idSchema).min(1).max(719).optional(),
   stretchUnitId: idSchema.nullable(),
 }).strict().superRefine((day, ctx) => {
+  if (day.additionalPrimaryUnitIds && (!day.primaryUnitId || day.status !== "scheduled")) {
+    ctx.addIssue({ code: "custom", path: ["additionalPrimaryUnitIds"], message: "Additional tasks require a scheduled first task" });
+  }
   if (day.primaryUnitId !== null && day.primaryUnitId === day.stretchUnitId) ctx.addIssue({ code: "custom", path: ["stretchUnitId"], message: "Primary and stretch units must differ" });
 });
 
+export function primaryIdsForDay(day: PlanDay): string[] {
+  return day.primaryUnitId ? [day.primaryUnitId, ...(day.additionalPrimaryUnitIds ?? [])] : [];
+}
+
+function dayPlacements(day: PlanDay) {
+  return [
+    ...primaryIdsForDay(day).map(unitId => ({ slot: "primary" as const, unitId })),
+    ...(day.stretchUnitId ? [{ slot: "stretch" as const, unitId: day.stretchUnitId }] : []),
+  ];
+}
+
 export const planVersionSchema = z.object({
+  // Absent on historical plans, whose event log must replay under the original rules.
+  scheduleMode: z.literal("capacity").optional(),
   id: idSchema,
   schemaVersion: z.literal(PLANNING_SCHEMA_VERSION),
   generation: planGenerationSchema,
@@ -377,10 +397,11 @@ export const planVersionSchema = z.object({
 }).strict().superRefine((plan, ctx) => {
   issueDuplicateIds(ctx, plan.days.map(({ date }) => date), ["days"], "Plan dates must be unique");
   issueDuplicateIds(ctx, plan.dailyUnitIds, ["dailyUnitIds"], "Daily unit IDs must be unique");
-  const placements = plan.days.flatMap((day, dayIndex) => [
-    { dayIndex, slot: "primary" as const, unitId: day.primaryUnitId },
-    { dayIndex, slot: "stretch" as const, unitId: day.stretchUnitId },
-  ].filter((placement): placement is { dayIndex: number; slot: "primary" | "stretch"; unitId: string } => placement.unitId !== null));
+  const placements = plan.days.flatMap((day, dayIndex) =>
+    dayPlacements(day).map(placement => ({ ...placement, dayIndex })));
+  if (!plan.scheduleMode && plan.days.some(day => day.additionalPrimaryUnitIds)) {
+    ctx.addIssue({ code: "custom", path: ["days"], message: "Multiple tasks require capacity scheduling" });
+  }
   issueDuplicateIds(ctx, placements.map(({ unitId }) => unitId), ["days"], "A daily unit may be placed only once");
   const unitIds = new Set(plan.dailyUnitIds);
   placements.forEach(({ dayIndex, slot, unitId }) => {
@@ -507,16 +528,19 @@ export const planningWorkspaceSchema = z.object({
       const unit = units.get(`${plan.id}:${unitId}`);
       if (!unit) ctx.addIssue({ code: "custom", path: ["planVersions", planIndex, "dailyUnitIds", unitIndex], message: "Plan daily unit must resolve within its plan version" });
     });
-    plan.days.forEach((day, dayIndex) => ([
-      { slot: "primary" as const, unitId: day.primaryUnitId },
-      { slot: "stretch" as const, unitId: day.stretchUnitId },
-    ]).forEach(({ slot, unitId }) => {
-      if (unitId === null) return;
-      const unit = units.get(`${plan.id}:${unitId}`);
-      if (!unit || unit.scheduledDate !== day.date || unit.slot !== slot) {
-        ctx.addIssue({ code: "custom", path: ["planVersions", planIndex, "days", dayIndex, `${slot}UnitId`], message: "Placed daily unit must match its day and slot" });
+    plan.days.forEach((day, dayIndex) => {
+      let assignedMinutes = 0;
+      for (const { slot, unitId } of dayPlacements(day)) {
+        const unit = units.get(`${plan.id}:${unitId}`);
+        if (!unit || unit.scheduledDate !== day.date || unit.slot !== slot) {
+          ctx.addIssue({ code: "custom", path: ["planVersions", planIndex, "days", dayIndex, `${slot}UnitId`], message: "Placed daily unit must match its day and slot" });
+        }
+        assignedMinutes += unit?.estimatedMinutes ?? 0;
       }
-    }));
+      if (plan.scheduleMode && assignedMinutes > day.budgetMinutes) {
+        ctx.addIssue({ code: "custom", path: ["planVersions", planIndex, "days", dayIndex], message: "Tasks exceed available minutes" });
+      }
+    });
   });
   workspace.events.forEach((event, eventIndex) => {
     if (!plans.has(event.targetPlanVersionId)) ctx.addIssue({ code: "custom", path: ["events", eventIndex, "targetPlanVersionId"], message: "Event target plan must resolve" });

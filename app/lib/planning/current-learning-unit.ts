@@ -1,4 +1,4 @@
-import type { DailyUnit, PlanningWorkspace } from "../../contracts/planning";
+import { primaryIdsForDay, type DailyUnit, type PlanningWorkspace } from "../../contracts/planning";
 
 /** The first due primary in the active plan is the task the learner can act on in Today. */
 export function getCurrentLearningUnit(workspace: PlanningWorkspace, today: string): DailyUnit | null {
@@ -8,7 +8,8 @@ export function getCurrentLearningUnit(workspace: PlanningWorkspace, today: stri
   const pathUnitIds = new Set(path.units.map(unit => unit.id));
   const completed = new Set(workspace.events.flatMap(event => event.kind === "completed" ? [event.unitId] : []));
   const units = new Map(workspace.dailyUnits.filter(unit => unit.planVersionId === plan.id).map(unit => [unit.id, unit]));
-  return plan.days.map(day => day.primaryUnitId ? units.get(day.primaryUnitId) ?? null : null)
+  return [...plan.days].sort((a, b) => a.date.localeCompare(b.date))
+    .flatMap(primaryIdsForDay).map(id => units.get(id) ?? null)
     .find(unit => unit !== null && unit.required && unit.slot === "primary"
       && pathUnitIds.has(unit.id) && !completed.has(unit.id) && unit.scheduledDate <= today) ?? null;
 }

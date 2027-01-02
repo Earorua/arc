@@ -125,7 +125,7 @@ describe("navigation accessibility contracts", () => {
     expect(screen.getByLabelText("Automatic check")).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Proof type"), "repository");
     expect(screen.getByRole("option", {
-      name: `${firstUnit.scheduledDate} · ${firstUnit.slot === "primary" ? "Main task" : "Stretch task"} · ${firstUnit.objective}`,
+      name: `${firstUnit.scheduledDate} · Main task 1 of ${planning.dailyUnits.filter(unit => unit.required && unit.scheduledDate === firstUnit.scheduledDate).length} · ${firstUnit.objective}`,
     })).toBeInTheDocument();
     const save = screen.getByRole("button", { name: "Save draft" });
     const submit = screen.getByRole("button", { name: "Submit for review" });

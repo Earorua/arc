@@ -62,7 +62,7 @@ describe("personalized workspace state", () => {
     render(<Page />);
 
     if (page === "Today") {
-      expect(await screen.findByText(`Today · ${currentUtcDate} · Main task`)).toBeInTheDocument();
+      expect(await screen.findByText(`Today · ${currentUtcDate} · Main task 1 of 4`)).toBeInTheDocument();
       fireEvent.click(screen.getByText("View this week’s schedule"));
       expect(screen.getByRole("list", { name: "Seven-day learning schedule" })).toBeInTheDocument();
     } else {
@@ -129,8 +129,10 @@ describe("personalized workspace state", () => {
     const select = await screen.findByLabelText("Related learning unit");
     expect(within(select).getAllByRole("option")).toHaveLength(replanned.dailyUnits.length + 1);
     const firstUnit = replanned.dailyUnits[0]!;
+    const labels = within(select).getAllByRole("option").map(option => option.textContent);
+    expect(new Set(labels).size).toBe(labels.length);
     expect(within(select).getAllByRole("option", {
-      name: `${firstUnit.scheduledDate} · ${firstUnit.slot === "primary" ? "Main task" : "Stretch task"} · ${firstUnit.objective}`,
+      name: `${firstUnit.scheduledDate} · Main task 1 of 4 · ${firstUnit.objective}`,
     })).toHaveLength(1);
   });
 });

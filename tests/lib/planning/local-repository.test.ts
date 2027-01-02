@@ -502,11 +502,14 @@ describe("guest adaptive planning repository", () => {
     expect(envelope.nextSequence).toBe(2);
   });
 
-  it("returns a stable conflict for a stale base and leaves stored bytes unchanged", async () => {
+  it.each([null, 90])("rejects stale actions without changing storage after completion (%s actual minutes)", async actualMinutes => {
     const storage = new MemoryStorage();
     const repository = createRepository(storage);
     const generated = await repository.generate(generateRequest());
-    const completed = await repository.appendEvent(eventRequest(generated.workspace, "mutation-complete", "completed"));
+    const completion = eventRequest(generated.workspace, "mutation-complete", "completed");
+    if (completion.event.kind !== "completed") throw new Error("Expected a completion event");
+    completion.event.actualMinutes = actualMinutes;
+    const completed = await repository.appendEvent(completion);
     const stale = eventRequest(generated.workspace, "mutation-stale", "delayed");
     const before = storage.getItem(PLANNING_STORAGE_KEY);
     const writesBefore = storage.setCalls.length;
@@ -522,7 +525,10 @@ describe("guest adaptive planning repository", () => {
       code: "CONFLICT",
       message: "Planning state changed. Refresh and try again.",
     });
-    expect(completed.workspace.activePlanVersionId).not.toBe(generated.workspace.activePlanVersionId);
+    // On-time completion keeps the saved week. An overrun changes the remaining budget.
+    if (actualMinutes === null) expect(completed.workspace.activePlanVersionId).toBe(generated.workspace.activePlanVersionId);
+    else expect(completed.workspace.activePlanVersionId).not.toBe(generated.workspace.activePlanVersionId);
+    expect(completed.workspace.revision).toBe(generated.workspace.revision + 1);
     expect(storage.getItem(PLANNING_STORAGE_KEY)).toBe(before);
     expect(storage.setCalls).toHaveLength(writesBefore);
   });

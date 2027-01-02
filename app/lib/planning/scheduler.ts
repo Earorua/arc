@@ -27,7 +27,7 @@ import {
   weekdayForDate,
 } from "./calendar";
 import { canonicalJson, deterministicId, fingerprint } from "./fingerprint";
-import { courseWork, lessonSteps, SCHEDULE_HORIZON_DAYS, SESSION_MINUTES } from "./study-sessions";
+import { courseWork, lessonSteps, SCHEDULE_HORIZON_DAYS, SESSION_MINUTES, type ScheduleMode } from "./study-sessions";
 
 const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const NATIVE_SET_PROTOTYPE = Set.prototype;
@@ -69,16 +69,16 @@ export type PlanBuildInput = {
   completedUnitIds: ReadonlySet<string>;
 };
 
-export function estimateCompletionDate(input: CompletionEstimateInput): string {
+export function estimateCompletionDate(input: CompletionEstimateInput, mode: ScheduleMode = "capacity"): string {
   const parsed = parseEstimateInput(input);
-  return estimateParsedCompletionDate(parsed);
+  return estimateParsedUnitSchedule(parsed, mode).at(-1)?.date ?? parsed.planningDate;
 }
 
-export function estimateUnitSchedule(input: CompletionEstimateInput): { unitId: string; date: string }[] {
-  return estimateParsedUnitSchedule(parseEstimateInput(input));
+export function estimateUnitSchedule(input: CompletionEstimateInput, mode: ScheduleMode = "capacity"): { unitId: string; date: string }[] {
+  return estimateParsedUnitSchedule(parseEstimateInput(input), mode);
 }
 
-export function buildPlanVersion(input: PlanBuildInput): {
+export function buildPlanVersion(input: PlanBuildInput, mode: ScheduleMode = "capacity"): {
   plan: PlanVersion;
   dailyUnits: DailyUnit[];
 } {
@@ -90,15 +90,17 @@ export function buildPlanVersion(input: PlanBuildInput): {
     availability: parsed.availability,
     planningDate: parsed.planningDate,
     completedUnitIds: parsed.completedUnitIds,
-  });
+  }, mode);
   const estimatedCompletionDate = forecast.at(-1)?.date ?? parsed.planningDate;
   // With no task in the next seven days there would be no completion event
   // to advance the week. Keep the creation date but show the next active week.
   const firstDate = forecast[0]?.date;
-  const weekStart = firstDate && parsed.path.units.some(u => u.studySlice)
+  const weekStart = firstDate && (mode === "capacity" || parsed.path.units.some(u => u.studySlice))
     && firstDate > addCalendarDays(parsed.planningDate, 6) ? firstDate : parsed.planningDate;
   const completedUnitIds = [...parsed.completedUnitIds].sort(compareOrdinal);
+  const scheduling = mode === "capacity" ? { scheduleMode: "capacity" as const } : {};
   const inputFingerprint = fingerprint({
+    ...scheduling,
     path: parsed.path,
     registry: parsed.registry,
     availability: parsed.availability,
@@ -109,7 +111,9 @@ export function buildPlanVersion(input: PlanBuildInput): {
     completedUnitIds,
   });
   const planId = deterministicId("plan-version", { inputFingerprint });
-  const schedule = createScheduleState(parsed.graph, parsed.completedUnitIds);
+  // Materialize the same ordered placements used by the finish-date estimate.
+  const unitsById = new Map(parsed.path.units.map(unit => [unit.id, unit]));
+  let cursor = 0;
   const budget = createBudgetResolver(parsed.availability, weekStart);
   const placements: Placement[] = [];
   const days = sevenDates(weekStart).map((date, dayIndex) => {
@@ -124,22 +128,19 @@ export function buildPlanVersion(input: PlanBuildInput): {
       };
     }
 
-    const primaryIndex = schedule.nextIndex();
-    const primary = primaryIndex === null ? null : parsed.path.units[primaryIndex]!;
-    if (!primary || primary.estimatedMinutes > budgetMinutes) {
-      return {
-        date,
-        budgetMinutes,
-        status: "open" as const,
-        primaryUnitId: null,
-        stretchUnitId: null,
-      };
+    const tasks: PathUnit[] = [];
+    let remainingMinutes = budgetMinutes;
+    while (forecast[cursor]?.date === date) {
+      const task = unitsById.get(forecast[cursor++]!.unitId)!;
+      tasks.push(task);
+      remainingMinutes -= task.estimatedMinutes;
+      placements.push({ date, slot: "primary", pathUnit: task, template: templates.get(task.id)! });
+    }
+    const primary = tasks.at(-1);
+    if (!primary) {
+      return { date, budgetMinutes, status: "open", primaryUnitId: null, stretchUnitId: null };
     }
 
-    schedule.complete(primaryIndex!);
-    placements.push({ date, slot: "primary", pathUnit: primary, template: templates.get(primary.id)! });
-
-    const remainingMinutes = budgetMinutes - primary.estimatedMinutes;
     const reinforce = reinforceTemplate(parsed.registry, primary.skillId);
     const stretchKey = reinforce && (!primary.studySlice || (primary.studySlice.kind === "lesson" && reinforce.estimatedMinutes <= SESSION_MINUTES))
       && reinforce.estimatedMinutes <= remainingMinutes
@@ -160,13 +161,15 @@ export function buildPlanVersion(input: PlanBuildInput): {
       date,
       budgetMinutes,
       status: "scheduled" as const,
-      primaryUnitId: primary.id,
+      primaryUnitId: tasks[0]!.id,
+      ...(tasks.length > 1 && { additionalPrimaryUnitIds: tasks.slice(1).map(task => task.id) }),
       stretchUnitId,
     };
   });
 
   const dailyUnits = placements.map((placement) => dailyUnitFromPlacement(planId, placement));
   const plan = planVersionSchema.parse({
+    ...scheduling,
     id: planId,
     schemaVersion: parsed.path.schemaVersion,
     generation: parsed.generation,
@@ -370,11 +373,7 @@ function validateUnitGraph(units: readonly PathUnit[]): ValidatedUnitGraph {
   return { units, prerequisiteIndexes, dependentIndexes };
 }
 
-function estimateParsedCompletionDate(input: ParsedEstimateInput): string {
-  return estimateParsedUnitSchedule(input).at(-1)?.date ?? input.planningDate;
-}
-
-function estimateParsedUnitSchedule(input: ParsedEstimateInput): { unitId: string; date: string }[] {
+function estimateParsedUnitSchedule(input: ParsedEstimateInput, mode: ScheduleMode): { unitId: string; date: string }[] {
   const schedule = createScheduleState(input.graph, input.completedUnitIds);
   const placements: { unitId: string; date: string }[] = [];
   if (schedule.remaining === 0) return placements;
@@ -386,23 +385,20 @@ function estimateParsedUnitSchedule(input: ParsedEstimateInput): { unitId: strin
 
   let date = input.planningDate;
   for (let dayIndex = 0; dayIndex < SCHEDULE_HORIZON_DAYS; dayIndex += 1) {
-    const nextIndex = schedule.nextIndex();
-    assertNextUnitCanFit(
-      input.units,
-      nextIndex,
-      budget.maximumFrom(date, true),
-    );
-    if (nextIndex !== null
-      && input.units[nextIndex]!.estimatedMinutes <= budget.minutes(date, dayIndex)) {
+    let available = budget.minutes(date, dayIndex);
+    let nextIndex = schedule.nextIndex();
+    assertNextUnitCanFit(input.units, nextIndex, budget.maximumFrom(date, true));
+    while (nextIndex !== null && input.units[nextIndex]!.estimatedMinutes <= available) {
+      const unit = input.units[nextIndex]!;
+      available -= unit.estimatedMinutes;
       schedule.complete(nextIndex);
-      placements.push({ unitId: input.units[nextIndex]!.id, date });
+      placements.push({ unitId: unit.id, date });
       if (schedule.remaining === 0) return placements;
-      assertNextUnitCanFit(
-        input.units,
-        schedule.nextIndex(),
-        budget.maximumFrom(date, false),
-      );
+      nextIndex = schedule.nextIndex();
+      if (mode === "single") break;
     }
+    // Preserve prerequisite order. Never bypass a long task to fill a small gap.
+    assertNextUnitCanFit(input.units, nextIndex, budget.maximumFrom(date, false));
     if (dayIndex === SCHEDULE_HORIZON_DAYS - 1) break;
     try {
       date = addCalendarDays(date, 1);

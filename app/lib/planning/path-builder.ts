@@ -4,6 +4,7 @@ import {
   roleBlueprintSchema,
 } from "../../contracts/intelligence";
 import {
+  MAX_WEEKLY_MINUTES,
   availabilityVersionSchema,
   pathBuildResultSchema,
   planningTargetSchema,
@@ -21,11 +22,11 @@ import {
   type UnitTemplate,
 } from "../../contracts/planning";
 import { validateRoleBlueprint } from "../intelligence-validation";
-import { addCalendarDays, compareCalendarDates, validateAvailabilityHorizon } from "./calendar";
+import { addCalendarDays, compareCalendarDates, validateAvailabilityHorizon, weekdayForDate } from "./calendar";
 import { deterministicId, fingerprint } from "./fingerprint";
 import { validateUnitRegistry } from "./registry-validation";
 import { estimateCompletionDate, PlanningScheduleError } from "./scheduler";
-import { divideStudyTime } from "./study-sessions";
+import { divideStudyTime, formatStudyTime } from "./study-sessions";
 
 export type PathBuildInput = {
   blueprint: RoleBlueprint;
@@ -104,6 +105,7 @@ function buildValidatedPathAlternatives(
 
   let targetDate: LearningPathVersion | null = null;
   let infeasibleReason: string | null = null;
+  let coreWeeks: number | undefined;
 
   if (compareCalendarDates(fullCompletionDate, deadline) <= 0) {
     targetDate = buildPathVersion(parsed, "target-date", allUnits, [], fullCompletionDate);
@@ -111,6 +113,8 @@ function buildValidatedPathAlternatives(
     const retained = new Set(orderedSkills.map((skill) => skill.id));
     const protectedSkills = protectedCoreClosure(parsed.blueprint);
     const deferred: DeferredSkill[] = [];
+    let coreUnits = allUnits;
+    let coreFinish = fullCompletionDate;
 
     while (targetDate === null) {
       const candidate = nextDeferCandidate(parsed.blueprint, retained, protectedSkills);
@@ -130,17 +134,34 @@ function buildValidatedPathAlternatives(
         parsed.availability,
         parsed.planningDate,
       );
+      coreUnits = retainedUnits;
+      coreFinish = completionDate;
       if (compareCalendarDates(completionDate, deadline) <= 0) {
         targetDate = buildPathVersion(parsed, "target-date", retainedUnits, deferred, completionDate);
       }
     }
 
     if (targetDate === null) {
-      infeasibleReason = "The protected learning scope cannot be completed by the target date without shortening authored units.";
+      const weeks = parsed.target.targetWeeks;
+      coreWeeks = Math.floor((Date.parse(coreFinish) - Date.parse(parsed.planningDate)) / 604_800_000) + 1;
+      const { weeklyMinutes, weekdays, exceptions } = parsed.availability;
+      const overrides = exceptions.filter(e => e.date <= deadline);
+      const available = overrides.reduce((total, { date, minutes }) =>
+        total + minutes - weekdays[weekdayForDate(date)], weeklyMinutes * weeks);
+      const required = coreUnits.reduce((total, unit) => total + unit.estimatedMinutes, 0);
+      // This is a lower bound. Fixed dates and whole tasks can leave unusable gaps.
+      const extra = Math.ceil((required - available) / weeks);
+      const maxAvailable = overrides.reduce((total, e) => total + e.minutes, MAX_WEEKLY_MINUTES * weeks);
+      const advice = required > maxAvailable
+        ? `This would exceed the ${formatStudyTime(MAX_WEEKLY_MINUTES)} weekly limit. ${coreWeeks <= 52 ? "Allow more weeks or choose Full scope." : "Choose Full scope to continue past your target."}`
+        : extra > 0
+          ? `You need at least ${formatStudyTime(extra)} more per week on average.`
+          : "Try longer study days so each required task fits.";
+      infeasibleReason = `Core skills and prerequisites take ${coreWeeks} weeks, through ${coreFinish}. Your target date is ${deadline} (${weeks} weeks). ${advice}`;
     }
   }
 
-  return deepFreeze(pathBuildResultSchema.parse({ fullScope, targetDate, infeasibleReason }));
+  return deepFreeze(pathBuildResultSchema.parse({ fullScope, targetDate, infeasibleReason, ...(coreWeeks && { coreWeeks }) }));
 }
 
 type ValidatedPathInput = {

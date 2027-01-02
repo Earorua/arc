@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DailyUnit } from "../../contracts/planning";
 import type {
   CreateProofRequest,
@@ -42,6 +42,7 @@ const artifactKinds: readonly { value: ProofArtifactKind; label: string }[] = [
 ];
 
 export function ProofEditor({ canUpload, dailyUnits, disabled, draftKey, contextualUnit, initial, onCancel, onSave, onUpload, skills }: Props) {
+  const unitLabels = useMemo(() => dailyUnitLabels(dailyUnits), [dailyUnits]);
   const [restored] = useState(() => readEditorDraft(draftKey, skills.map(({ id }) => id), dailyUnits));
   const [dirty, setDirty] = useState(false);
   const [title, setTitle] = useState(restored?.title ?? initial?.title ?? "");
@@ -145,7 +146,7 @@ export function ProofEditor({ canUpload, dailyUnits, disabled, draftKey, context
         }} value={kind}>{artifactKinds.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         {kind !== "reflection" && <label>Public HTTPS link<input disabled={disabled || assetId !== null} inputMode="url" maxLength={2048} onChange={(event) => setArtifactUrl(event.target.value)} placeholder="https://" type="url" value={artifactUrl} /></label>}
         <label>Related skill<select disabled={disabled} onChange={(event) => { setSkillId(event.target.value); setDailyUnitId(""); }} value={skillId}><option value="">Choose a skill</option>{skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}</select></label>
-        <label>Related learning unit<select disabled={disabled} onChange={(event) => setDailyUnitId(event.target.value)} value={dailyUnitId}><option value="">No linked learning unit</option>{dailyUnits.filter((unit) => !skillId || unit.skillId === skillId).map((unit) => <option key={unit.id} value={unit.id}>{formatDailyUnitLabel(unit)}</option>)}</select></label>
+        <label>Related learning unit<select disabled={disabled} onChange={(event) => setDailyUnitId(event.target.value)} value={dailyUnitId}><option value="">No linked learning unit</option>{dailyUnits.filter((unit) => !skillId || unit.skillId === skillId).map((unit) => <option key={unit.id} value={unit.id}>{unitLabels.get(unit.id)}</option>)}</select></label>
         <label>Visibility<select disabled={disabled} onChange={(event) => setVisibility(event.target.value as ProofVisibility)} value={visibility}><option value="private">Private</option><option value="public">Public</option></select></label>
         {kind === "test_report" && <label>Automatic check<select disabled={disabled} onChange={(event) => setValidatorKey(event.target.value === "proof.test-report.v1" ? "proof.test-report.v1" : "")} value={validatorKey}><option value="">Skip automatic checks for now</option><option value="proof.test-report.v1">Arc JSON test report</option></select></label>}
       </div>
@@ -168,8 +169,23 @@ export function ProofEditor({ canUpload, dailyUnits, disabled, draftKey, context
   );
 }
 
-function formatDailyUnitLabel(unit: DailyUnit): string {
-  return `${unit.scheduledDate} · ${unit.slot === "primary" ? "Main task" : "Stretch task"} · ${unit.objective}`;
+// Number tasks before filtering by skill so the label stays the same as in Today.
+function dailyUnitLabels(units: readonly DailyUnit[]) {
+  const counts = new Map<string, number>();
+  const positions = new Map<string, number>();
+  for (const unit of units) {
+    if (unit.required) counts.set(unit.scheduledDate, (counts.get(unit.scheduledDate) ?? 0) + 1);
+  }
+  return new Map(units.map(unit => {
+    const date = unit.scheduledDate;
+    let label = unit.required ? "Main task" : "Stretch task";
+    if (unit.required && counts.get(date)! > 1) {
+      const position = (positions.get(date) ?? 0) + 1;
+      positions.set(date, position);
+      label += ` ${position} of ${counts.get(date)}`;
+    }
+    return [unit.id, `${date} · ${label} · ${unit.objective}`];
+  }));
 }
 
 function isPublicHttpsUrl(value: string): boolean {

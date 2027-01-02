@@ -10,9 +10,9 @@ import { buildLearningPaths } from "../../app/lib/planning/path-builder";
 import { buildPlanVersion } from "../../app/lib/planning/scheduler";
 import { applyPlanningEvent } from "../../app/lib/planning/event-reducer";
 
-function workspace() {
+function workspace(firstDayMinutes?: number) {
   const audit = { id: "audit-today", schemaVersion: PLANNING_SCHEMA_VERSION, blueprintId: flagshipBlueprint.id, blueprintVersion: flagshipBlueprint.version, answers: flagshipBlueprint.skills.map(({ id }) => ({ skillId: id, level: "unseen" as const, evidenceRefs: [] })), evidence: [], createdBy: "learner", inputFingerprint: "audit-today-fingerprint" };
-  const availability = { id: "availability-today", schemaVersion: PLANNING_SCHEMA_VERSION, timeZone: "UTC", weekdays: { monday: 180, tuesday: 180, wednesday: 180, thursday: 180, friday: 180, saturday: 180, sunday: 180 }, exceptions: [], weeklyMinutes: 1260, inputFingerprint: "availability-today-fingerprint" };
+  const availability = { id: "availability-today", schemaVersion: PLANNING_SCHEMA_VERSION, timeZone: "UTC", weekdays: { monday: 180, tuesday: 180, wednesday: 180, thursday: 180, friday: 180, saturday: 180, sunday: 180 }, exceptions: firstDayMinutes === undefined ? [] : [{ date: "2026-08-14", minutes: firstDayMinutes, reason: null }], weeklyMinutes: 1260, inputFingerprint: "availability-today-fingerprint" };
   const target = { id: "target-today", schemaVersion: PLANNING_SCHEMA_VERSION, targetWeeks: 18, inputFingerprint: "target-today-fingerprint" };
   const path = buildLearningPaths({ blueprint: flagshipBlueprint, registry: flagshipUnitRegistry, audit, availability, target, planningDate: "2026-08-14" }).fullScope;
   const built = buildPlanVersion({ path, registry: flagshipUnitRegistry, availability, planningDate: "2026-08-14", generation: "initial", baseVersionId: null, replanReason: null, completedUnitIds: new Set() });
@@ -40,6 +40,13 @@ describe("AdaptiveTodaySession", () => {
     const state = { ...current, pathVersions: [path], activePathVersionId: path.id, planVersions: [plan], activePlanVersionId: plan.id, dailyUnits };
     render(<AdaptiveTodaySession workspace={state} blueprint={blueprint} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Long course" })).toBeInTheDocument();
+    expect(screen.getByText(/Main task 1 of 3/)).toBeInTheDocument();
+    const timeline = screen.getByRole("list", { name: "Seven-day learning schedule", hidden: true });
+    const day = timeline.querySelector("li")!;
+    expect(within(day).getAllByText("Long course")).toHaveLength(1);
+    expect(day).toHaveTextContent("3 tasks");
+    expect(day).toHaveTextContent("180 min scheduled");
+    expect(day).toHaveTextContent("Course · 2 hr–3 hr of 40 hr");
     expect(screen.getByText(/Course · 0 min–1 hr of 40 hr\./)).toBeInTheDocument();
     expect(screen.getByText(/Full course · 40 hr/)).toBeInTheDocument();
     expect(screen.getByText(/Course · 1 hr–2 hr of 40 hr/)).toBeInTheDocument();
@@ -200,19 +207,44 @@ describe("AdaptiveTodaySession", () => {
     expect(screen.queryByText(/This skill is now Practicing|Add proof/iu)).not.toBeInTheDocument();
   });
 
-  it("reveals optional stretch only after the primary checklist is complete", async () => {
+  it("advances to a fresh checklist and only offers stretch after the last main checklist", async () => {
     const user = userEvent.setup();
-    const current = workspace();
-    const active = current.planVersions.find(({ id }) => id === current.activePlanVersionId)!;
-    const firstDay = active.days[0]!;
+    const current = workspace(105);
+    const firstDay = current.planVersions[0].days[0]!;
+    expect(firstDay.additionalPrimaryUnitIds).toHaveLength(1);
     expect(firstDay.stretchUnitId).not.toBeNull();
-
-    render(<AdaptiveTodaySession workspace={current} now={fixedNow} record={vi.fn()} accept={vi.fn()} discard={vi.fn()} />);
-
-    const article = screen.getByRole("article");
-    expect(within(article).queryByText(/Optional stretch task/)).not.toBeInTheDocument();
+    const record = vi.fn().mockResolvedValue(true);
+    const props = { now: fixedNow, record, accept: vi.fn(), discard: vi.fn() };
+    const { rerender } = render(<AdaptiveTodaySession workspace={current} {...props} />);
+    expect(screen.getByText(/Main task 1 of 2/)).toBeInTheDocument();
     for (const box of screen.getAllByRole("checkbox")) await user.click(box);
-    expect(within(article).getByText(/Optional stretch task/)).toBeInTheDocument();
+    expect(within(screen.getByRole("article")).queryByText(/Optional stretch task/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Complete task" }));
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ unitId: firstDay.primaryUnitId, kind: "completed" }));
+    const updated = applyPlanningEvent({
+      workspace: current, blueprint: flagshipBlueprint, registry: flagshipUnitRegistry,
+      event: { ...record.mock.calls[0]![0], eventId: "event-first", mutationId: "mutation-first",
+        sequence: 1, targetPlanVersionId: current.activePlanVersionId, occurredAt: fixedNow().toISOString() },
+    });
+    rerender(<AdaptiveTodaySession workspace={updated.workspace} {...props} />);
+    expect(screen.getByText(/Main task 2 of 2/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add proof" }).getAttribute("href")).toContain(`unit=${firstDay.primaryUnitId}`);
+    expect(screen.getByRole("button", { name: "Complete task" })).toBeDisabled();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box).not.toBeChecked();
+      await user.click(box);
+    }
+    expect(within(screen.getByRole("article")).getByText(/Optional stretch task/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Complete task" }));
+    const done = applyPlanningEvent({
+      workspace: updated.workspace, blueprint: flagshipBlueprint, registry: flagshipUnitRegistry,
+      event: { ...record.mock.calls[1]![0], eventId: "event-second", mutationId: "mutation-second",
+        sequence: 2, targetPlanVersionId: updated.workspace.activePlanVersionId, occurredAt: fixedNow().toISOString() },
+    });
+    rerender(<AdaptiveTodaySession workspace={done.workspace} {...props} />);
+    expect(screen.getByRole("heading", { name: "You’re done for today." })).toBeInTheDocument();
+    expect(screen.getByText(/Your next task is scheduled for 2026-08-15/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Complete task" })).not.toBeInTheDocument();
   });
 
   it("uses the current availability-zone date for overdue work and event rollover", async () => {

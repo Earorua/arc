@@ -1,7 +1,8 @@
 import { getTableName } from "drizzle-orm";
 import { DatabaseSync } from "node:sqlite";
 import { getTableConfig, SQLiteSyncDialect, type SQLiteTable } from "drizzle-orm/sqlite-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { dailyUnitSchema } from "../../app/contracts/planning";
 import * as schema from "../../db/schema";
 
 const expectedTableNames = [
@@ -509,7 +510,9 @@ describe("Arc beta persistence schema", () => {
       "completed", "delayed", "skipped", "too_hard", "already_known", "availability_changed", "agent_replanned",
       "replan_accepted", "replan_discarded",
     ]);
-    expect(schema.dailyUnits.slot.enumValues).toEqual(["primary", "stretch"]);
+    // Only the physical slot key can contain a same-day position.
+    expectTypeOf<typeof schema.dailyUnits.$inferSelect["slot"]>().toEqualTypeOf<"primary" | `primary:${number}` | "stretch">();
+    expect(dailyUnitSchema.shape.slot.options).toEqual(["primary", "stretch"]);
     expect(schema.planningEvents.kind.enumValues).toEqual([
       "completed", "delayed", "skipped", "too_hard", "already_known", "availability_changed", "agent_replanned",
       "replan_accepted", "replan_discarded",

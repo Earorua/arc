@@ -117,7 +117,7 @@ function propose(
   kind: "delayed" | "skipped" | "too_hard" | "already_known",
 ): Extract<PlanningTransition, { kind: "proposed" }> {
   const alpha = activeUnit(state, "alpha");
-  const result = applyPlanningEvent({ workspace: state, blueprint, registry, event: event(state, { kind, unitId: alpha.id, planningDate: PLANNING_DATE }) });
+  const result = applyPlanningEvent({ workspace: state, blueprint, registry, event: event(state, { kind, unitId: alpha.id, planningDate: alpha.scheduledDate }) });
   if (result.kind !== "proposed") throw new Error("Expected proposed transition");
   return result;
 }
@@ -325,7 +325,7 @@ describe("applyPlanningEvent", () => {
     const beta = activeUnit(afterCompletion, "beta");
     const hard = applyPlanningEvent({
       workspace: afterCompletion, blueprint, registry,
-      event: event(afterCompletion, { kind: "too_hard", unitId: beta.id, planningDate: "2026-08-13" }),
+      event: event(afterCompletion, { kind: "too_hard", unitId: beta.id, planningDate: beta.scheduledDate }),
     });
     if (hard.kind !== "proposed") throw new Error("Expected proposed transition");
     const candidatePlan = hard.workspace.planVersions.find(({ id }) => id === hard.workspace.pendingPlanVersionId)!;
@@ -388,7 +388,7 @@ describe("applyPlanningEvent", () => {
     const unfinishedUnit = activeUnit(afterCompletion, "alpha");
     const knownProposal = applyPlanningEvent({
       workspace: afterCompletion, blueprint, registry: multiRegistry,
-      event: event(afterCompletion, { kind: "already_known", unitId: unfinishedUnit.id, planningDate: "2026-08-13" }),
+      event: event(afterCompletion, { kind: "already_known", unitId: unfinishedUnit.id, planningDate: unfinishedUnit.scheduledDate }),
     });
     if (knownProposal.kind !== "proposed") throw new Error("Expected proposed transition");
     const candidatePlan = knownProposal.workspace.planVersions.find(({ id }) => id === knownProposal.workspace.pendingPlanVersionId)!;
@@ -412,7 +412,7 @@ describe("applyPlanningEvent", () => {
     const activeCalibration = activeUnit(accepted, "alpha");
     const secondProposal = applyPlanningEvent({
       workspace: accepted, blueprint, registry: multiRegistry,
-      event: event(accepted, { kind: "already_known", unitId: activeCalibration.id, planningDate: "2026-08-13" }),
+      event: event(accepted, { kind: "already_known", unitId: activeCalibration.id, planningDate: activeCalibration.scheduledDate }),
     }).workspace;
     const secondCandidate = secondProposal.planVersions.find(({ id }) => id === secondProposal.pendingPlanVersionId)!;
     const secondPath = secondProposal.pathVersions.find(({ id }) => id === secondCandidate.pathVersionId)!;

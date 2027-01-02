@@ -62,6 +62,20 @@ describe("TargetStep", () => {
     expect(screen.getByText(/Core prerequisites cannot fit/i)).toBeInTheDocument();
   });
 
+  it("offers a feasible duration, or a time adjustment when the core exceeds 52 weeks", async () => {
+    const user = userEvent.setup();
+    const onTargetChange = vi.fn(), onEditTime = vi.fn();
+    const data = { ...result, targetDate: null, coreWeeks: 32, infeasibleReason: "Core skills need more study time." };
+    const view = render(<TargetStep {...props} onTargetChange={onTargetChange} onEditTime={onEditTime} result={data} />);
+    await user.click(screen.getByRole("button", { name: "Use 32 weeks" }));
+    expect(onTargetChange).toHaveBeenCalledWith(32);
+    view.rerender(<TargetStep {...props} target={createTarget(52)} onEditTime={onEditTime} result={{ ...data, coreWeeks: 56 }} />);
+    expect(screen.queryByRole("button", { name: "Use 56 weeks" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Edit weekly time/ }));
+    expect(onEditTime).toHaveBeenCalledOnce();
+    expect(screen.getByRole("radio", { name: /By target date/ })).toBeDisabled();
+  });
+
   it("renders a safe parent computation error without attempting its own build", () => {
     render(<TargetStep {...props} error="Arc could not compare the paths. Check your settings and try again." result={null} />);
     expect(screen.getByRole("alert")).toHaveTextContent("could not compare");

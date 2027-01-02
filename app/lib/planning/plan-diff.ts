@@ -1,4 +1,5 @@
 import {
+  primaryIdsForDay,
   planDiffSchema,
   planVersionSchema,
   type PlanDiff,
@@ -112,7 +113,7 @@ function parseNativeStringSet(value: unknown): Set<string> {
 function indexPlacements(plan: PlanVersion): Map<string, string> {
   const dates = new Map<string, string>();
   for (const day of plan.days) {
-    if (day.primaryUnitId !== null) dates.set(day.primaryUnitId, day.date);
+    for (const unitId of primaryIdsForDay(day)) dates.set(unitId, day.date);
     if (day.stretchUnitId !== null) dates.set(day.stretchUnitId, day.date);
   }
   return dates;
